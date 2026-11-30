@@ -673,3 +673,39 @@ Alternatives considered: option — why not.
 - **Separate engines per institution type:** three copies of every academic engine, and a dual-mandate college fits none of them.
 - **The university model only, others later:** the data model every later product points at would be reshaped once the other types arrive, often under append-only records.
 - **Branching on the institution's type in code:** violates invariant 4, and a dual-mandate college would need both branches at once.
+
+## ADR-040 — Spreadsheets are read by our own XLSX reader, on zip.js and sax
+**Status:** Accepted (2026-11-30) with [spec 0043](specs/0043-import-framework.md) (P2-S2, the import framework; approved by the owner).
+
+**Context:**
+- The import framework reads XLSX files from institutions' staff, typed by many offices over years.
+- The common libraries (SheetJS, ExcelJS) read and write every feature, formulas included, and bring a large dependency tree. SheetJS's npm releases are no longer maintained there.
+- A spreadsheet is a ZIP of XML, so zip bombs and XML entity attacks are the known routes in (T42).
+
+**Decision:**
+- **A reader of only what an import needs,** in the API's import module:
+  - the sheets, and which are hidden;
+  - the shared strings, and cells as text, numbers, dates and booleans;
+  - merged ranges;
+  - a formula's saved value, never the formula itself;
+  - strike-through.
+- **Built on `@zip.js/zip.js`** (already pinned, ADR-037) **and `sax`** (1.6.x, pinned exactly):
+  - no dependencies;
+  - BlueOak-1.0.0, on the licence allowlist;
+  - maintained;
+  - run in strict mode.
+- **Limits before anything is inflated:**
+  - at most 1,000 entries;
+  - 200 MB uncompressed in all;
+  - a compression ratio of 100:1.
+- **Refused:** a `DOCTYPE`, and a `vbaProject` part. External parts are never fetched.
+- **CSV is read by our own RFC 4180 parser.**
+
+**Consequences:**
+- A few hundred lines owned and tested, with fixtures for each messiness in the owner's synthetic pilot set, and for the bomb and entity cases.
+- One new dependency, reviewed and pinned.
+
+**Alternatives considered:**
+- **ExcelJS or SheetJS:** far more code than reading cells needs, and formula and writing support the import never uses.
+- **`saxes`:** it has a dependency, and no release since 2022.
+- **Templates only, no XLSX reading:** each institution would reshape its files by hand, which isn't "without code changes" (spec 0040 acceptance 2).

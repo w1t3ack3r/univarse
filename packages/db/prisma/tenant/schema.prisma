@@ -41,22 +41,23 @@ enum RecordStatus {
   ARCHIVED
 }
 
-/// Spec 0042 Q16: `kind`, `type` and `status` are the old columns, still written with values the earlier images can
-/// read (packages/domain `legacyColumns`) until the contract release drops them. Read `unitType` and `state`.
+/// Spec 0042 Q16, spec 0043 Q18: `kind`, `type` and `status` are the old columns. Since the contract's first step the
+/// code neither reads nor writes them (`@ignore`): their defaults keep every row readable by the earlier images, and a
+/// later release drops them once no rollback target uses them. Read `unitType` and `state`.
 model OrgUnit {
   id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
   tenantId     String         @map("tenant_id") @db.Uuid
   /// Q8: null until assigned. Unique among every code the institution has used (`org_unit_code`).
   code         String?
   name         String
-  kind         OrgUnitKind
-  type         OrgUnitType
+  kind         OrgUnitKind    @default(ACADEMIC) @ignore
+  type         OrgUnitType    @default(UNIT) @ignore
   /// Q1: the institution's own type; null exactly for the root (a CHECK).
   typeId       String?        @map("type_id") @db.Uuid
   parentId     String?        @map("parent_id") @db.Uuid
   /// Materialized path of ancestor ids, e.g. "/<root>/<faculty>/<dept>/" — used for scope checks.
   path         String
-  status       RecordStatus   @default(ACTIVE)
+  status       RecordStatus   @default(ACTIVE) @ignore
   /// Q5: the unit's status.
   state        OrgUnitStatus  @default(ACTIVE)
   description  String?

@@ -2,7 +2,7 @@
 // university profile's unit types if the institution has none, then each unit with its type, its path, its code's
 // reservation and its CREATED change, so the database's own checks pass at commit.
 import { ensureRoot, lagosDay, projectUnitTypes, withTenantTx, type TenantShardClient } from '@univarse/db';
-import { childPath, legacyColumns, TEMPLATES } from '@univarse/domain';
+import { childPath, TEMPLATES } from '@univarse/domain';
 
 export interface TestUnit {
   /** The name the test refers to it by. */
@@ -28,7 +28,7 @@ export async function testTree(shard: TenantShardClient, tenantId: string, units
       if (!parentId) throw new Error(`no unit ${u.parent ?? 'ROOT'} yet`);
       const parent = await tx.orgUnit.findUniqueOrThrow({ where: { id: parentId }, select: { path: true } });
       const row = await tx.orgUnit.create({
-        data: { tenantId, code: u.code ?? null, name: u.name, typeId: type.id, parentId, path: parent.path, state: 'ACTIVE', ...legacyColumns(type.kind, type.key, 'ACTIVE') },
+        data: { tenantId, code: u.code ?? null, name: u.name, typeId: type.id, parentId, path: parent.path, state: 'ACTIVE' },
         select: { id: true },
       });
       await tx.orgUnit.update({ where: { id: row.id }, data: { path: childPath(parent.path, row.id) } });
