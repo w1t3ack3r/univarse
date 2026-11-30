@@ -187,6 +187,19 @@ export async function setProductEnabled(slug: Slug, product: string, enabled: bo
   await platform.tenantProduct.update({ where: { tenantId_product: { tenantId: tid, product } }, data: { enabled } });
 }
 
+/**
+ * Spec 0042: units are never deleted (Q5), so a test archives the ones it made, by a fragment of their names (its run
+ * tag), whether it passed or not. Archived units are hidden from the chart unless asked for. The old `status` column is
+ * kept in step (Q16).
+ */
+export async function archiveUnitsNamed(slug: Slug, fragment: string): Promise<number> {
+  const r = await forTenant(shard, await tenantId(slug)).orgUnit.updateMany({
+    where: { name: { contains: fragment }, parentId: { not: null }, state: { not: 'ARCHIVED' } },
+    data: { state: 'ARCHIVED', status: 'ARCHIVED' },
+  });
+  return r.count;
+}
+
 export async function cleanup(): Promise<void> {
   for (const c of created.splice(0)) await forTenant(shard, c.tenantId).userAccount.deleteMany({ where: { id: c.userId } });
   await shard.$disconnect();

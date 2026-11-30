@@ -7,11 +7,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { animationsSettled, cleanup, clearReplayGuardFor, currentTotp, hostUrl, makeUser, navTo, PASSWORD, randomClientIp } from './fixtures';
+import { animationsSettled, archiveUnitsNamed, cleanup, clearReplayGuardFor, currentTotp, hostUrl, makeUser, navTo, PASSWORD, randomClientIp } from './fixtures';
 
 const DEMO = hostUrl('demo-uni');
 
+/** Each run's tags, so its units are archived at the end whether it passed or not. */
+const tags: string[] = [];
+
 test.afterAll(async () => {
+  for (const tag of tags) await archiveUnitsNamed('demo-uni', `E2E Faculty ${tag}`).then(() => archiveUnitsNamed('demo-uni', `E2E Department ${tag}`));
   await cleanup();
 });
 
@@ -58,6 +62,7 @@ test('[P2-S1] the Registrar builds, moves, reads as at a day and archives part o
   test.setTimeout(300_000); // a step-up, a dozen writes, axe five times, on a busy machine
   const phone = info.project.name === 'mobile';
   const tag = randomBytes(2).toString('hex').toUpperCase();
+  tags.push(tag);
   const facultyName = `E2E Faculty ${tag}`;
   const deptName = `E2E Department ${tag}`;
   const { page, u } = await signedIn(browser, 'REGISTRAR', viewport);
@@ -103,7 +108,11 @@ test('[P2-S1] the Registrar builds, moves, reads as at a day and archives part o
   if (phone) {
     await panel.getByRole('button', { name: 'Move unit' }).click();
   } else {
+    // The run's tag narrows the chart to its own units and the path to them, so both ends of the drag are on screen
+    // however big the institution's tree has grown.
+    await page.getByLabel('Find a unit').fill(tag);
     await chart.getByRole('button', { name: new RegExp(`^${deptName}`) }).dragTo(chart.getByRole('button', { name: new RegExp(`^${facultyName}`) }));
+    await page.getByLabel('Find a unit').fill('');
   }
   await expect(panel.getByRole('heading', { name: `Move ${deptName} (renamed)` })).toBeVisible();
   if (phone) await panel.getByRole('radio', { name: new RegExp(facultyName) }).check();

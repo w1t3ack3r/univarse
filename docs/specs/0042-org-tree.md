@@ -283,3 +283,21 @@ A unit's names and codes aren't personal data. The history records who made each
 | Q-B7 | **The lint rule on typed API paths now knows `PATCH`** (it listed GET, POST, PUT and DELETE). | `PATCH /org/units/{id}` is the first PATCH the web app calls. |
 | Q-B8 | **The trunk is deep green,** the rail's colour, not a white card. | "The institution leads" (PRODUCT.md); one card reads as the institution itself. |
 | Q-B9 | **E2E units are archived at the end of each run,** and stay in `demo-uni`'s history. | Units are never deleted (Q5); archived ones are hidden unless asked for. |
+
+### The fix after the first P2-S1 release (2026-11-30)
+
+The release's E2E failed on the desktop drag. Two causes:
+
+- **A bug in the page.** The drag's hint was added above the chart when a drag began, which pushed the chart down by about 44px. Chromium checks, after `dragstart`, that the dragged card is still under the point where the mouse went down, and cancels the drag when it isn't. So a drag begun on the top half of a card never started, for people too.
+  - The fix: the hint floats at the foot of the window, out of the layout.
+  - Its live region is now always on the page, so screen readers announce it.
+- **The test depended on the tree's size.** `demo-uni` had grown with leftover E2E units, so the two cards weren't both on screen.
+  - The fix: before the drag, the test searches for its run's tag, so the chart shows only its own units and the path to them.
+  - It also archives its units in `afterAll`, so a failed run leaves nothing behind.
+
+Mutation-checked: with the hint back in the layout, the desktop journey hangs at the drag.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| Q-B10 | **The drag's hint is a deep-green pill fixed at the foot of the window,** not a line above the chart. It never takes a drop. | A drag's start must not move the chart under the pointer. The hint also stays in view when the drag starts far down a long chart. |
+| Q-B11 | **The E2E archives its units in `afterAll`,** whether or not the journey passed (Q-B9 covered only a passing run). | Failed runs had left units in `demo-uni` that grew the tree. |

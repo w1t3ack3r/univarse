@@ -56,11 +56,33 @@
   padding: 0;
   vertical-align: baseline;
 }
-.org__hint,
 .org__empty {
   margin: 0;
   font-size: var(--uv-text-sm);
   color: var(--uv-text-muted);
+}
+/* The drag's hint floats at the foot of the window: out of the layout, so the chart never moves under the pointer,
+   and in view however far down the chart the drag began. It never takes a drop. */
+.org__hint {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: var(--uv-space-6);
+  max-width: min(560px, calc(100vw - 2 * var(--uv-space-4)));
+  margin: 0;
+  padding: var(--uv-space-3) var(--uv-space-5);
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+  color: var(--uv-white);
+  font-size: var(--uv-text-sm);
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: var(--uv-shadow-raised);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.org__hint:empty {
+  display: none;
 }
 
 /* ---------- Chart and panel ---------- */
