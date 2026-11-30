@@ -55,6 +55,13 @@ flowchart LR
 
 - **Images ([spec 0013](specs/0013-container-images-scan-sign.md), [ADR-030](19-decision-log.md)):**
   - **In CI:** the read-only `build-test` job builds the API/worker and web images once. It verifies the base image's upstream signature, inspects the images, runs the Trivy gates (zero HIGH/CRITICAL, fixed or not; secrets; misconfiguration), produces SBOMs, and runs the hardened smoke run and the browser journeys against the containers.
+    - **Its time limit is 55 minutes** (2026-11-30). A green run takes 32 to 40 minutes, depending on the runner; at 40, slow runners were cancelling green runs.
+    - **The smoke run fails fast** (`tools/images/smoke.mjs`, 2026-11-30):
+      - every `docker` call has a 60-second limit;
+      - each phase prints a line with the time so far;
+      - a wait ends as soon as its container has stopped, naming it and how it ended;
+      - the waits share a 10-minute deadline, and the CI step has its own 15-minute limit (the three start-refusal checks follow the waits, a minute each at most); a green run takes seconds.
+      - A stall is then a failure with the containers' logs, not a silent wait until the job is cancelled. One such stall, on 2026-11-26, was cancelled with a `docker` command still running.
   - **No push or sign in CI:** there's no CI job with `packages`, `id-token` or `attestations` write.
   - **Signing and publication are local:** they happen through `pnpm images:release`, against a local registry, with the owner's key.
 - **Turborepo remote cache** keeps PR CI under ~10 min. Affected-only execution for lint/test on large changes.
