@@ -165,7 +165,7 @@ jobs:
 
   build-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # spec 0013 adds two image builds and their checks
+    timeout-minutes: 55 # spec 0013 adds two image builds and their checks; a green run takes 32 to 40 minutes
     services:
       postgres:
         image: postgres:18
@@ -466,6 +466,7 @@ jobs:
       - name: Gate proofs — every gate fails for its intended reason (spec 0013 CS13)
         run: node tools/images/gate-proofs.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Hardened runtime smoke — read-only, UID 65532, no capabilities (spec 0013 CS4)
+        timeout-minutes: 15 # its waits share a 10-minute deadline, then three bounded refusal checks; a green run takes seconds
         run: node tools/images/smoke.mjs --api univarse-api:ci --web univarse-web:ci --console univarse-console:ci
       - name: Migrate job smoke — bootstrap, migrations, rls:check, seed and keys on a fresh database, hardened, twice (spec 0019 LS4)
         run: |
