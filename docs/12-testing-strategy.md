@@ -158,6 +158,9 @@ k6 scenarios in `tools/load/`, run against staging with a large-tenant dataset (
 - Factories (`packages/db/test/factories`) build valid aggregates with sensible defaults. Tests override only what matters.
 - Each integration test runs in a transaction that's rolled back, or on a per-worker schema clone. Tests don't depend on order.
 - Time is injected (`Clock` port). Tests never call `Date.now()` directly. Time-window tests freeze time in `Africa/Lagos`.
+- **An E2E on a seeded institution** (`demo-uni`, `test-poly`) shares that institution with development and with earlier runs.
+  - It finds its own records by its run's tag, and never assumes how much else is there. For example, the Structure journey searches for its tag before it drags, so both cards are on screen however big the tree has grown.
+  - What it can't delete (org units are never deleted), it archives in `afterAll`, whether the run passed or failed.
 - External providers are **faked at the port boundary** (payment gateway fake with scripted outcomes, SMS/email sinks). There's also a nightly contract test against real gateway **sandbox** environments.
 
 ## 8. Definition of Done (every feature/PR)

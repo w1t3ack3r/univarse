@@ -1,6 +1,6 @@
 # Spec 0042: Phase 2's P2-S1, the org tree
 
-**Status:** **Approved by the owner on 2026-11-26, all as written** (Q1 to Q16, and the `[VERIFY]` limits until the pilot's real files test them). **PR A merged (#206, 2026-11-27); its decisions Q-A1 to Q-A14 approved on 2026-11-27.** PR B (the screens) is built, for review ("PR B: what was built", below).
+**Status:** **Done (2026-11-30).** Released as `0460be6` and deployed; criterion 9 passed on the stack (see "Done" below). **Approved by the owner on 2026-11-26, all as written** (Q1 to Q16, and the `[VERIFY]` limits until the pilot's real files test them). **PR A merged (#206, 2026-11-27); its decisions Q-A1 to Q-A14 approved on 2026-11-27.** **PR B merged (#207); its decisions Q-B1 to Q-B9 approved by the owner on 2026-11-27.** The release's E2E fix merged (#208, 2026-11-30); Q-B10 and Q-B11 are for the owner's approval.
 **Phase:** 2, slice **P2-S1** of [spec 0040](0040-phase-2-institution-setup.md) ("The org tree").
 **Builds on:**
 
@@ -122,7 +122,8 @@ A unit's names and codes aren't personal data. The history records who made each
 
 - ~~Approve or change Q1 to Q16.~~ Approved 2026-11-26.
 - The `[VERIFY]` limits (Q3), 8 levels below the root and 5,000 units per institution, stand until the pilot's real files test them.
-- After the release and deploy: criterion 9 on the stack.
+- ~~After the release and deploy: criterion 9 on the stack.~~ Passed 2026-11-30.
+- Approve or change Q-B10 and Q-B11 (the fix after the first release).
 
 ## Affected docs
 
@@ -301,3 +302,14 @@ Mutation-checked: with the hint back in the layout, the desktop journey hangs at
 | --- | --- | --- |
 | Q-B10 | **The drag's hint is a deep-green pill fixed at the foot of the window,** not a line above the chart. It never takes a drop. | A drag's start must not move the chart under the pointer. The hint also stays in view when the drag starts far down a long chart. |
 | Q-B11 | **The E2E archives its units in `afterAll`,** whether or not the journey passed (Q-B9 covered only a passing run). | Failed runs had left units in `demo-uni` that grew the tree. |
+
+## Done: the release, the deploy and criterion 9
+
+- **Released and deployed on 2026-11-30** as `0460be6` (record `releases/2026-11-30-0460be6.json`):
+  - five images built, scanned, signed, attested and verified offline;
+  - the five running on the stack are the release's own digests;
+  - the migrate job applied `20261127120000_org_tree` to every shard.
+- **On the way there:** the first release, from `beeb8bc`, stopped at its E2E. The desktop drag never opened the move form. That was a bug in the page, fixed in #208 (see "The fix after the first P2-S1 release"). The second release passed every gate with no new exception.
+- **Criterion 9, the owner's check on the stack, passed (2026-11-30):**
+  - in `demo-uni`, a small tree was built (a faculty, two departments, the registry), a department was moved, and the tree read as at yesterday showed it under its old faculty;
+  - in `test-poly`, the types read "School".
