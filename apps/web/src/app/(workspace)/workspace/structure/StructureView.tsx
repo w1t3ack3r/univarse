@@ -301,13 +301,15 @@ export function StructureView({
       {hits && matchCount === 0 ? (
         <p className="org__empty">No unit’s name or code holds “{query.trim()}”.</p>
       ) : null}
-      {dragging ? (
-        <p className="org__hint" aria-live="polite">
-          {dragging.targets.size > 0
+      {/* Always on the page, so the live region is announced; it floats, so a drag's start never shifts the chart
+          (Chromium cancels a drag whose card has moved out from under the pointer). */}
+      <p className="org__hint" aria-live="polite">
+        {dragging
+          ? dragging.targets.size > 0
             ? 'Drop it on the unit it should sit under. Nothing moves until you confirm.'
-            : 'There’s nowhere this unit can move to.'}
-        </p>
-      ) : null}
+            : 'There’s nowhere this unit can move to.'
+          : ''}
+      </p>
 
       <div className={`org__layout${selected ? ' org__layout--open' : ''}`}>
         <section className="org__chart" aria-label="Organisation chart">
