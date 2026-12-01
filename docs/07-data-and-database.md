@@ -169,6 +169,9 @@ The integration suite creates two tenants with identical data shapes and asserts
     - they have defaults, so a rollback image still reads every row;
     - the migration clears the codes the checks refuse (development leftovers only) and validates both checks.
   - **Step 2 (later):** drops the three columns and the `OrgUnitKind` and `OrgUnitType` enums. It ships once both of the stack's rollback releases (`releases/deploy-state.json`) are Step 1's or later.
+  - **Two retired platform columns take the same path:** `shard.is_active` (spec 0039 Q-A12) and `platform_user.totp_secret_enc` (spec 0028 Q2).
+    - They've been `@ignore` in the schema since 2026-12-01, so no client built since loads them.
+    - Step 2 drops them too, under the same condition.
 
 ### 6.1 Platform invalidation capture ([spec 0016](specs/0016-platform-invalidation-outbox.md), ADR-031)
 
