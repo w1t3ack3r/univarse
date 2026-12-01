@@ -13,7 +13,7 @@ import type { TenantTx } from './tenant.js';
 export async function ensureRoot(tx: TenantTx, tenantId: string, institutionName: string): Promise<string> {
   const existing = await tx.orgUnit.findUnique({ where: { tenantId_code: { tenantId, code: 'ROOT' } }, select: { id: true } });
   if (existing) return existing.id;
-  const root = await tx.orgUnit.create({ data: { tenantId, code: 'ROOT', name: institutionName, kind: 'ACADEMIC', type: 'INSTITUTION', path: '/' }, select: { id: true } });
+  const root = await tx.orgUnit.create({ data: { tenantId, code: 'ROOT', name: institutionName, path: '/' }, select: { id: true } });
   await tx.orgUnit.update({ where: { id: root.id }, data: { path: `/${root.id}/` } });
   await tx.orgUnitCode.create({ data: { tenantId, code: 'ROOT', unitId: root.id } });
   await tx.orgUnitChange.create({ data: { tenantId, unitId: root.id, kind: 'CREATED', code: 'ROOT', name: institutionName, state: 'ACTIVE', effectiveFrom: lagosDay() } });

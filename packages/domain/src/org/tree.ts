@@ -180,16 +180,3 @@ export function typeKeyFromName(name: string, taken: ReadonlySet<string>): strin
   for (let n = 2; taken.has(key); n += 1) key = `${start}_${String(n)}`;
   return key;
 }
-
-/** The old enum's values (Q16). */
-export type LegacyUnitType = 'INSTITUTION' | 'COLLEGE' | 'FACULTY' | 'SCHOOL' | 'DEPARTMENT' | 'INSTITUTE' | 'CENTRE' | 'UNIT';
-const LEGACY_TYPES: ReadonlySet<string> = new Set(['college', 'faculty', 'school', 'department', 'institute', 'centre', 'unit']);
-
-/**
- * Q16: what the old `kind`, `type` and `status` columns hold, in values the earlier images can read, until the
- * contract release drops them.
- */
-export function legacyColumns(typeKind: UnitTypeKind | null, typeKey: string | null, state: UnitState): { kind: 'ACADEMIC' | 'ADMINISTRATIVE'; type: LegacyUnitType; status: 'ACTIVE' | 'ARCHIVED' } {
-  const type: LegacyUnitType = typeKey === null ? 'INSTITUTION' : LEGACY_TYPES.has(typeKey) ? (typeKey.toUpperCase() as LegacyUnitType) : 'UNIT';
-  return { kind: typeKind === 'ADMINISTRATIVE' ? 'ADMINISTRATIVE' : 'ACADEMIC', type, status: state === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE' };
-}

@@ -396,19 +396,19 @@ describe('[Q6, Q5] the database’s own rules, as the app meets them', () => {
     // A path that isn't the parent's plus its own id.
     await expect(
       withTenantTx(appShard, i.id, async (tx) => {
-        await tx.orgUnit.create({ data: { tenantId: i.id, name: 'Stray', typeId: i.types.faculty, parentId: i.root, path: `/${randomUUID()}/`, kind: 'ACADEMIC', type: 'FACULTY' } });
+        await tx.orgUnit.create({ data: { tenantId: i.id, name: 'Stray', typeId: i.types.faculty, parentId: i.root, path: `/${randomUUID()}/` } });
       }),
     ).rejects.toThrow(/path must be its parent/);
     // A placement the types forbid (a directorate may not hold a faculty), written past the API.
     const dir = await withTenantTx(appShard, i.id, async (tx) => {
-      const d = await tx.orgUnit.create({ data: { tenantId: i.id, name: 'Works', typeId: i.types.directorate, parentId: i.root, path: `/${i.root}/`, kind: 'ADMINISTRATIVE', type: 'UNIT' }, select: { id: true } });
+      const d = await tx.orgUnit.create({ data: { tenantId: i.id, name: 'Works', typeId: i.types.directorate, parentId: i.root, path: `/${i.root}/` }, select: { id: true } });
       await tx.orgUnit.update({ where: { id: d.id }, data: { path: `/${i.root}/${d.id}/` } });
       await tx.orgUnitChange.create({ data: { tenantId: i.id, unitId: d.id, kind: 'CREATED', name: 'Works', typeId: i.types.directorate, parentId: i.root, state: 'ACTIVE', effectiveFrom: new Date(`${today()}T00:00:00Z`) } });
       return d.id;
     });
     await expect(
       withTenantTx(appShard, i.id, async (tx) => {
-        const f = await tx.orgUnit.create({ data: { tenantId: i.id, name: 'Faculty in works', typeId: i.types.faculty, parentId: dir, path: `/${i.root}/${dir}/`, kind: 'ACADEMIC', type: 'FACULTY' }, select: { id: true } });
+        const f = await tx.orgUnit.create({ data: { tenantId: i.id, name: 'Faculty in works', typeId: i.types.faculty, parentId: dir, path: `/${i.root}/${dir}/` }, select: { id: true } });
         await tx.orgUnit.update({ where: { id: f.id }, data: { path: `/${i.root}/${dir}/${f.id}/` } });
       }),
     ).rejects.toThrow(/may not contain its type/);
@@ -418,6 +418,35 @@ describe('[Q6, Q5] the database’s own rules, as the app meets them', () => {
         await tx.orgUnit.update({ where: { id: dir }, data: { code: 'ZZZ' } });
       }),
     ).rejects.toThrow(/ForeignKeyConstraintViolation|org_unit_code_reserved_fkey|foreign key/);
+  });
+});
+
+describe('[spec 0043 Q18] the old columns’ first contract step', () => {
+  it('the code writes no old column, yet every unit stays readable by the earlier images; the two code checks are validated', async () => {
+    const i = await institution();
+    const admin = await person(i, 'INSTITUTION_ADMIN');
+    const sid = await signIn(i, admin, true);
+    const fac = await create(i, sid, { parentId: i.root, typeId: i.types.faculty, name: 'Faculty of Old Columns', code: 'OLC' });
+    const dir = await create(i, sid, { parentId: i.root, typeId: i.types.directorate, name: 'Directorate of Defaults' });
+    expect([fac.res.status, dir.res.status]).toEqual([201, 201]);
+    // The P2-S1 release reads each whole row: every old column holds a value its client knows.
+    const rows = await withTenantTx(appShard, i.id, (tx) =>
+      tx.$queryRaw<{ kind: string; type: string; status: string }[]>`SELECT kind::text, type::text, status::text FROM org_unit WHERE tenant_id = ${i.id}::uuid`,
+    );
+    expect(rows.length).toBe(3);
+    for (const r of rows) {
+      expect(['ACADEMIC', 'ADMINISTRATIVE']).toContain(r.kind);
+      expect(['INSTITUTION', 'COLLEGE', 'FACULTY', 'SCHOOL', 'DEPARTMENT', 'INSTITUTE', 'CENTRE', 'UNIT']).toContain(r.type);
+      expect(['ACTIVE', 'ARCHIVED']).toContain(r.status);
+    }
+    // Q-A10: no longer NOT VALID, so they hold for every row, including those from before the org tree.
+    const checks = await shard.$queryRaw<{ conname: string; convalidated: boolean }[]>`
+      SELECT conname, convalidated FROM pg_constraint
+      WHERE conrelid = 'org_unit'::regclass AND conname IN ('org_unit_code_check', 'org_unit_code_reserved_fkey') ORDER BY conname`;
+    expect(checks).toEqual([
+      { conname: 'org_unit_code_check', convalidated: true },
+      { conname: 'org_unit_code_reserved_fkey', convalidated: true },
+    ]);
   });
 });
 

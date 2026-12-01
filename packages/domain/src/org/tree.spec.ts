@@ -10,7 +10,6 @@ import {
   isCalendarDate,
   isWithin,
   lagosToday,
-  legacyColumns,
   moveProblem,
   normaliseCode,
   ORG_LIMITS,
@@ -198,15 +197,5 @@ describe('type keys (Q2)', () => {
     expect(typeKeyFromName('!!!', new Set())).toBe('type');
     expect(typeKeyFromName('X', new Set())).toBe('x_type');
     for (const k of ['teaching_hospital', 'type_3d_studio', 'type', 'x_type']) expect(k).toMatch(/^[a-z][a-z0-9_]{1,39}$/);
-  });
-});
-
-describe('the old columns (Q16)', () => {
-  it('writes values the earlier images can read', () => {
-    expect(legacyColumns(null, null, 'ACTIVE')).toEqual({ kind: 'ACADEMIC', type: 'INSTITUTION', status: 'ACTIVE' });
-    expect(legacyColumns('ACADEMIC', 'faculty', 'INACTIVE')).toEqual({ kind: 'ACADEMIC', type: 'FACULTY', status: 'ACTIVE' });
-    expect(legacyColumns('RESEARCH', 'centre', 'ARCHIVED')).toEqual({ kind: 'ACADEMIC', type: 'CENTRE', status: 'ARCHIVED' });
-    expect(legacyColumns('ADMINISTRATIVE', 'directorate', 'ACTIVE')).toEqual({ kind: 'ADMINISTRATIVE', type: 'UNIT', status: 'ACTIVE' });
-    expect(legacyColumns('ACADEMIC', 'academic_unit', 'ACTIVE').type).toBe('UNIT');
   });
 });

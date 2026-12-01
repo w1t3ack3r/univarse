@@ -12,7 +12,6 @@ import {
   deactivateProblem,
   effectiveDateProblem,
   lagosToday,
-  legacyColumns,
   mayContain,
   moveProblem,
   normaliseCode,
@@ -314,7 +313,6 @@ export class OrgUnitService {
             path: parent.path, // completed below, once the id exists; the tree's check runs at commit
             state: 'ACTIVE',
             creationKey,
-            ...legacyColumns(childType.kind, childType.key, 'ACTIVE'),
           },
           select: { id: true },
         });
@@ -424,11 +422,9 @@ export class OrgUnitService {
       }
       if (kinds.length === 0) return unit.id;
       const effective = await this.effectiveDate(tx, body.effectiveFrom, now, unit.id);
-      const type = newType ?? (unit.typeId ? types.get(unit.typeId) : undefined);
       const row = await this.reload(tx, unit.id, {
         ...data,
         version: unit.version + 1,
-        ...legacyColumns(type?.kind ?? null, type?.key ?? null, unit.state),
       });
       if (code) {
         if (code.to) await this.reserve(tx, tenant.tenantId, code.to, row.id);
@@ -574,12 +570,9 @@ export class OrgUnitService {
       }
       if (p) throw refuse(p);
       const effective = await this.effectiveDate(tx, body.effectiveFrom, now, unit.id);
-      const types = await this.types(tx);
-      const type = unit.typeId ? types.get(unit.typeId) : undefined;
       const row = await this.reload(tx, unit.id, {
         state,
         version: unit.version + 1,
-        ...legacyColumns(type?.kind ?? null, type?.key ?? null, state),
       });
       await this.record(
         tx,
