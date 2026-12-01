@@ -161,7 +161,14 @@ The integration suite creates two tenants with identical data shapes and asserts
   - a unit's current code is one of its `org_unit_code` reservations (a deferred foreign key), and a code is unique among every code the institution has used;
   - **the code lock:** `code_locked_at` is never cleared, and a locked unit's reservations are never released (triggers), so a code on an issued identifier never comes to mean another unit.
 
-  The code's two checks were added `NOT VALID` (expand only: they bind every row written since, and old test leftovers in a development database stay untouched); the contract release validates them, with the old `kind`, `type` and `status` columns' drop.
+  The code's two checks were added `NOT VALID` (expand only: they bind every row written since, and old test leftovers in a development database stay untouched).
+
+  **The old `kind`, `type` and `status` columns' contract** ([spec 0043](specs/0043-import-framework.md) Q18):
+  - **Step 1 (P2-S2's PR 0):**
+    - the code neither reads nor writes them (`@ignore` in the schema);
+    - they have defaults, so a rollback image still reads every row;
+    - the migration clears the codes the checks refuse (development leftovers only) and validates both checks.
+  - **Step 2 (later):** drops the three columns and the `OrgUnitKind` and `OrgUnitType` enums. It ships once both of the stack's rollback releases (`releases/deploy-state.json`) are Step 1's or later.
 
 ### 6.1 Platform invalidation capture ([spec 0016](specs/0016-platform-invalidation-outbox.md), ADR-031)
 

@@ -1,6 +1,6 @@
 # Spec 0043: Phase 2's P2-S2, the import framework
 
-**Status:** **For the owner's approval** (Q1 to Q18, ADR-040).
+**Status:** **Approved by the owner on 2026-11-30, all as written** (Q1 to Q18, ADR-040). **PR 0** (the old `org_unit` columns' first step) is built, for review ("PR 0: what was built", below).
 **Phase:** 2, slice **P2-S2** of [spec 0040](0040-phase-2-institution-setup.md) ("The import framework").
 **Builds on:**
 
@@ -221,9 +221,38 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - the tests and the docs.
 - **PR B, the screens:** Imports, the mapping, the preview and the commit, through `/impeccable`; "Import units" on the Structure page; the top-bar token; E2E and axe.
 
+## PR 0: what was built
+
+- **The code no longer reads or writes `org_unit`'s old `kind`, `type` and `status`.**
+  - The schema marks them `@ignore`, so they're kept in the schema for the later migration that drops them, but they're absent from the generated client.
+  - `legacyColumns` is gone from `packages/domain`.
+  - The service, the seed, the institution's root, the test helper and the E2E clean-up no longer set them.
+  - **The institution's export** no longer carries them: they're classed as plumbing, since they hold only defaults now.
+- **The migration** (`20261130120000_org_unit_legacy_step1`):
+  - gives `kind` and `type` defaults (`ACADEMIC`, `UNIT`; `status` already had `ACTIVE`);
+  - clears a code that isn't in the format, or that has no reservation of its own and can't be given one. This applies only to an unlocked unit;
+  - validates `org_unit_code_check` and `org_unit_code_reserved_fkey`.
+  - It lifts `FORCE` row-level security for its fix and puts it back, as the org tree's migration did.
+- **On the development database:** none of the platform's institutions had a unit the fix would touch (3 institutions in pool 01, 97 units). The migration applied, and both checks validated against every row.
+- **Tests:**
+  - `org.int.spec.ts` gains "the old columns' first contract step": units created by the API hold, in every old column, a value the earlier client knows, and both checks are validated;
+  - the org, purge, profiles, provisioning, export and route-sweep integration suites pass, as do the database's isolation sweeps;
+  - the route sweep's two file cases need ClamAV, and run in CI.
+- **Rollback:** neither the P2-S1 release (`0460be6`) nor the one before it (`e94e732`) reads the old columns except as part of the whole row, so the defaults keep a rollback working.
+
+### Decisions made while building PR 0, for the owner's approval
+
+| # | Decision | Why |
+| --- | --- | --- |
+| Q-01 | **`@ignore` in the schema, rather than removing the three fields.** | The schema still describes the database, and the drop stays a migration of its own (Step 2). |
+| Q-02 | **Plain defaults, not values that follow each unit** (a new root's old `type` is `UNIT`, not `INSTITUTION`). | Neither image a rollback can run reads them beyond loading the row, so any valid value works. A trigger keeping them in step would be code to remove again in Step 2. |
+| Q-03 | **The migration clears a code the checks refuse, rather than failing.** It applies only to an unlocked unit, and it touches no row on the stack. | Old test leftovers mustn't block a developer's `db:migrate`; no unit's code is locked before Phase 3. |
+| Q-04 | **The export drops the three columns now, not at Step 2.** | Since Step 1 they hold defaults, not the institution's data; exporting them would suggest a meaning they no longer have. |
+
 ## The owner's steps
 
-- Approve or change Q1 to Q18 and ADR-040.
+- ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
+- Approve or change Q-01 to Q-04 (PR 0).
 - After the release and deploy: criterion 13 on the stack.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets. S2 is built and tested on the synthetic set until they arrive.
 

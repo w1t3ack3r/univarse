@@ -39,12 +39,12 @@ export const FIRST_ID = ZERO;
 export const EXPORTED_TABLES: readonly ExportedTable[] = [
   {
     table: 'org_unit',
-    // Spec 0042: `kind`, `type` and `status` are the old columns (Q16), exported while they exist.
-    columns: ['id', 'tenant_id', 'code', 'name', 'description', 'kind', 'type', 'type_id', 'parent_id', 'path', 'status', 'state', 'code_locked_at', 'created_at', 'updated_at', 'version'],
-    // The request key a create was retried with (Q-A2): meaningless outside the API.
-    excluded: { creation_key: 'plumbing' },
+    columns: ['id', 'tenant_id', 'code', 'name', 'description', 'type_id', 'parent_id', 'path', 'state', 'code_locked_at', 'created_at', 'updated_at', 'version'],
+    // The request key a create was retried with (spec 0042 Q-A2): meaningless outside the API. The old `kind`, `type`
+    // and `status` (spec 0043 Q18): written by no code since the contract's first step, so they hold only defaults.
+    excluded: { creation_key: 'plumbing', kind: 'plumbing', type: 'plumbing', status: 'plumbing' },
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
-      SELECT id::text, tenant_id::text, code, name, description, kind::text, type::text, type_id::text, parent_id::text, path, status::text, state::text,
+      SELECT id::text, tenant_id::text, code, name, description, type_id::text, parent_id::text, path, state::text,
         code_locked_at, created_at, updated_at, version
       FROM org_unit WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },

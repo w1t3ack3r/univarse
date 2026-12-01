@@ -5,7 +5,7 @@
  */
 import type { ProductKey } from '@univarse/contracts';
 import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectUnitTypes, seedTenantBase, withTenantTx, type TenantTx } from '@univarse/db';
-import { canonicalJson, childPath, legacyColumns, TEMPLATES, templateForType } from '@univarse/domain';
+import { canonicalJson, childPath, TEMPLATES, templateForType } from '@univarse/domain';
 import { TENANTS } from './seed-tenants.js';
 
 /** The development domain; the stack seeds `stack.univarse.localhost` (spec 0019 D6). */
@@ -52,7 +52,7 @@ async function seedTree(tx: TenantTx, tenantId: string, units: (typeof DEMO_TREE
     if (!type) throw new Error(`Seed unit type ${u.type} is missing`);
     const parent = await tx.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId, code: u.parent ?? 'ROOT' } }, select: { id: true, path: true } });
     const row = await tx.orgUnit.create({
-      data: { tenantId, code: u.code, name: u.name, typeId: type.id, parentId: parent.id, path: parent.path, ...legacyColumns(type.kind, type.key, 'ACTIVE') },
+      data: { tenantId, code: u.code, name: u.name, typeId: type.id, parentId: parent.id, path: parent.path },
       select: { id: true },
     });
     await tx.orgUnit.update({ where: { id: row.id }, data: { path: childPath(parent.path, row.id) } });
