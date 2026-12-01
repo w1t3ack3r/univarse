@@ -276,7 +276,9 @@ export class ImportsService {
       });
     } catch (err) {
       // Q11: one commit per importer per institution at a time (a unique index); the same key raced in: its replay.
+      // The busy index's name (`import_job_one_commit_key`) also holds "commit_key", so it's told apart first.
       const target = uniqueTarget(err);
+      if (target?.includes('one_commit')) throw new ProblemError(409, 'import.commit_busy', 'Another commit is running');
       if (target?.includes('commit_key')) return { view: await this.view(tenant, actor, id), replayed: true };
       if (target !== null) throw new ProblemError(409, 'import.commit_busy', 'Another commit is running');
       throw err;
