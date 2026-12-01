@@ -622,6 +622,8 @@ model FileObject {
   @@unique([tenantId, bucketKey])
   @@index([tenantId, ownerType, ownerId])
   @@index([tenantId, state, nextScanAt], map: "file_object_tenant_state_next")
+  importJobs ImportJob[]
+
   @@index([tenantId, uploadedById], map: "file_object_tenant_uploader")
   @@map("file_object")
 }
@@ -707,4 +709,111 @@ model DataExport {
   @@unique([tenantId, id])
   @@index([tenantId, requestedAt])
   @@map("data_export")
+}
+
+// ───────────────────────── Imports (spec 0043) ─────────────────────────
+
+enum ImportState {
+  READING
+  MAPPING
+  VALIDATING
+  PREVIEW_READY
+  COMMITTING
+  DONE
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum ImportRowOutcome {
+  CREATE
+  EXISTS
+  SKIPPED
+  ERROR
+}
+
+/// Spec 0043: an import. Its steps only go forward (a trigger), except a commit that finds the data changed (Q12).
+model ImportJob {
+  id           String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  /// The importer's key (`org.units`), defined by the module that owns the records (Q17).
+  importer     String
+  fileId       String      @map("file_id") @db.Uuid
+  fileSha256   Bytes       @map("file_sha256")
+  state        ImportState @default(READING)
+  createdBy    String      @map("created_by") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  sheets       Json?
+  mapping      Json?
+  rows         Int?
+  toCreate     Int?        @map("to_create")
+  existing     Int?
+  skipped      Int?
+  errors       Int?
+  takesEffect  DateTime?   @map("takes_effect") @db.Date
+  skipErrors   Boolean?    @map("skip_errors")
+  commitKey    String?     @map("commit_key") @db.Uuid
+  committedBy  String?     @map("committed_by") @db.Uuid
+  committedAt  DateTime?   @map("committed_at") @db.Timestamptz(3)
+  createdCount Int?        @map("created_count")
+  /// A code, never a message (Q15).
+  failure      String?
+  attempts     Int         @default(0)
+  leaseUntil   DateTime?   @map("lease_until") @db.Timestamptz(3)
+  leaseToken   String?     @map("lease_token") @db.Uuid
+  expiresAt    DateTime    @map("expires_at") @db.Timestamptz(3)
+  endedAt      DateTime?   @map("ended_at") @db.Timestamptz(3)
+  purgeAfter   DateTime?   @map("purge_after") @db.Timestamptz(3)
+  rowsPurgedAt DateTime?   @map("rows_purged_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  version      Int         @default(0)
+
+  file      FileObject  @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict, map: "import_job_file_fkey")
+  rowsRead  ImportRow[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, commitKey])
+  @@index([tenantId, createdBy, createdAt])
+  @@index([tenantId, importer, createdAt])
+  @@index([tenantId, fileSha256])
+  @@map("import_job")
+}
+
+/// Spec 0043: a row read from an import's file, with its outcome once checked. Deleted with the retention (Q14).
+model ImportRow {
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  importId   String            @map("import_id") @db.Uuid
+  sheet      Int
+  n          Int
+  /// Every cell as the text it shows: the institution's data, never logged (Q15).
+  cells      Json
+  outcome    ImportRowOutcome?
+  notes      Json?
+  preview    Json?
+  createdIds String[]          @map("created_ids") @db.Uuid
+
+  job ImportJob @relation(fields: [tenantId, importId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict, map: "import_row_import_fkey")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, importId, sheet, n])
+  @@index([tenantId, importId, outcome])
+  @@map("import_row")
+}
+
+/// Spec 0043 Q6: a mapping the institution saved, applied to a file whose headers match.
+model ImportMapping {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  importer  String
+  name      String
+  signature String
+  mapping   Json
+  savedBy   String   @map("saved_by") @db.Uuid
+  savedAt   DateTime @default(now()) @map("saved_at") @db.Timestamptz(3)
+  version   Int      @default(0)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, importer, signature])
+  @@map("import_mapping")
 }
