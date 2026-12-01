@@ -109,11 +109,21 @@ Returned as `RateLimit-*` headers (IETF draft) and `429` with `Retry-After`.
 
 ## 8. Long-running work
 
+Built for imports in [spec 0043](specs/0043-import-framework.md):
+- a request starts or advances the work and answers `202` with the resource and its ETag;
+- the worker does the work;
+- the client reads the resource again for its state. Postgres holds the state, so nothing is lost if a worker stops.
+
 ```
-POST /api/v1/imports            → 202 { "jobId": "...", "status": "VALIDATING" }
-GET  /api/v1/jobs/{jobId}       → { status, progress: 0.42, resultUrl?, errorReportUrl? }
-GET  /api/v1/jobs/{jobId}/events  (SSE, optional)
+POST /api/v1/imports                       → 202 ImportView { state: "READING", … }
+GET  /api/v1/imports/{id}/sheets/{sheet}   → the first 50 rows, the suggested header row, a saved mapping
+PUT  /api/v1/imports/{id}/mapping          → 202 { state: "VALIDATING" }   (If-Match)
+GET  /api/v1/imports/{id}/rows?outcome=    → each row's outcome (paged)
+GET  /api/v1/imports/{id}/report           → the rows in error, as a CSV (formulas neutralised)
+POST /api/v1/imports/{id}/commit           → 202 { state: "COMMITTING" } (Idempotency-Key, If-Match, step-up)
 ```
+
+An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5).
 
 ## 9. Files
 

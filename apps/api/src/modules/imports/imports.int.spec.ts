@@ -65,7 +65,7 @@ async function call(host: string, method: Method, url: string, opts: { cookie?: 
       ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
     });
   const set = res.headers['set-cookie'];
-  let body: Res['body'] = {};
+  let body: Res['body'];
   try {
     body = res.body ? (JSON.parse(res.body) as Res['body']) : {};
   } catch {
@@ -369,7 +369,8 @@ describe('[Q14, Q15] what’s kept, and where values never go', () => {
     const id = await started(i, reg, sid, ['Name,Code,Type', `"=HYPERLINK(""http://x.test"",""${marker}"")",HYP,Teaching Hospital`, '@SUM(1),SUM,Faculty'].join('\n'));
     await checked(i, sid, id, list);
     const report = await call(i.host, 'GET', `/api/v1/imports/${id}/report`, { cookie: sid });
-    const lines = report.text.replace(/^﻿/, '').trim().split('\r\n');
+    // trim() also takes the byte-order mark the report starts with.
+    const lines = report.text.trim().split('\r\n');
     expect(lines[0]).toBe('"Row","Why it can’t be imported","Name","Code","Type"');
     expect(lines[1]).toMatch(/^"2","Not one of the institution’s unit types\. \(Teaching Hospital\)","'=HYPERLINK/);
 
