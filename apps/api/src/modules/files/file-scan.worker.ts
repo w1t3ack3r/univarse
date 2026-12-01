@@ -36,6 +36,8 @@ export interface Claimed {
   scan_attempts: number;
   lease_token: string;
   traceparent: string | null;
+  /** Spec 0043: 'import' for an import's file, which the scan checks against the import types. */
+  owner_type: string | null;
 }
 
 export type ScanOutcome = 'clean' | 'infected' | 'rejected' | 'retry' | 'failed' | 'lost';
@@ -60,7 +62,7 @@ export function claimDue(tx: TenantTx, tenantId: string, token: string): Promise
           OR (state = 'SCANNING' AND lease_until < now()))
       ORDER BY next_scan_at NULLS FIRST, id
       LIMIT ${SCAN_BATCH} FOR UPDATE SKIP LOCKED)
-    RETURNING id::text, quarantine_key, mime, size_bytes, scan_attempts, lease_token::text, traceparent`;
+    RETURNING id::text, quarantine_key, mime, size_bytes, scan_attempts, lease_token::text, traceparent, owner_type`;
 }
 
 @Injectable()
@@ -169,7 +171,7 @@ export class FileScanWorker {
     if (read.kind === 'missing') return this.finishRejected(t, f, 'upload_missing');
     if (read.kind === 'too_large') return this.finishRejected(t, f, 'too_large');
     const bytes = read.bytes;
-    const { detected, problem } = contentProblem(bytes, f.mime);
+    const { detected, problem } = contentProblem(bytes, f.mime, f.owner_type === 'import' ? 'import' : 'document');
     if (problem || !detected)
       return this.finishRejected(t, f, problem ?? 'type_not_allowed', detected);
 

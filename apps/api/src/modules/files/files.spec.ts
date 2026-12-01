@@ -1,7 +1,7 @@
 // Spec 0010: the pure pieces. The real-service behaviour is in files.int.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { parseClamdReply, ScannerUnavailable } from './clamd-scanner.js';
-import { contentDisposition, contentProblem, declaredTypeProblem, detectType, sanitiseFileName } from './file-types.js';
+import { contentDisposition, contentProblem, declaredTypeProblem, detectType, maxBytesFor, sanitiseFileName, XLSX_MIME } from './file-types.js';
 
 describe('[FU3][FU16] clamd replies', () => {
   it('only an explicit "stream: OK" is clean', () => {
@@ -41,6 +41,26 @@ describe('[FU5] content checks', () => {
     expect(contentProblem(png, 'application/pdf')).toEqual({ detected: 'image/png', problem: 'type_mismatch' });
     expect(contentProblem(Buffer.from('MZ'), 'application/pdf')).toEqual({ detected: null, problem: 'type_not_allowed' });
     expect(contentProblem(pdf, 'application/pdf')).toEqual({ detected: 'application/pdf', problem: null });
+  });
+
+  it('[spec 0043 Q2] an import takes CSV or XLSX only, and a document never does', () => {
+    const csv = Buffer.from('﻿Faculty,Code\r\nScience,SCI\r\n');
+    const xlsx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0]);
+    expect(declaredTypeProblem('units.csv', 'text/csv', 'import')).toBeNull();
+    expect(declaredTypeProblem('units.XLSX', XLSX_MIME, 'import')).toBeNull();
+    expect(declaredTypeProblem('units.xls', 'application/vnd.ms-excel', 'import')).toBe('type_not_allowed');
+    expect(declaredTypeProblem('units.xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12', 'import')).toBe('type_not_allowed');
+    expect(declaredTypeProblem('units.pdf', 'application/pdf', 'import')).toBe('type_not_allowed');
+    expect(declaredTypeProblem('units.csv', 'text/csv')).toBe('type_not_allowed');
+    expect(contentProblem(csv, 'text/csv', 'import')).toEqual({ detected: 'text/csv', problem: null });
+    expect(contentProblem(xlsx, XLSX_MIME, 'import')).toEqual({ detected: XLSX_MIME, problem: null });
+    // A CSV that isn't UTF-8 text, or holds a NUL (a PNG), isn't a CSV; a ZIP declared as CSV is caught.
+    expect(contentProblem(png, 'text/csv', 'import').problem).toBe('type_not_allowed');
+    expect(contentProblem(Buffer.from([0x46, 0xe9, 0x2c]), 'text/csv', 'import').problem).toBe('type_not_allowed');
+    expect(contentProblem(xlsx, 'text/csv', 'import')).toEqual({ detected: XLSX_MIME, problem: 'type_mismatch' });
+    // An import's types never come through a document upload.
+    expect(contentProblem(xlsx, XLSX_MIME).problem).toBe('type_not_allowed');
+    expect([maxBytesFor('document'), maxBytesFor('import')]).toEqual([5 * 1024 * 1024, 20 * 1024 * 1024]);
   });
 
   it('names are safe for storage and headers: no paths, controls, quotes or header injection', () => {
