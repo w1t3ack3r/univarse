@@ -101,7 +101,7 @@ async function openArchive(bytes: Uint8Array): Promise<{ entries: Map<string, En
   const spent = { bytes: 0 };
   const text = async (path: string): Promise<string | null> => {
     const e = entries.get(path);
-    if (!e || e.directory) return null;
+    if (!e) return null;
     try {
       return await e.getData(new CappedTextWriter(e.uncompressedSize, spent), { checkSignature: true });
     } catch (err) {
@@ -128,17 +128,16 @@ export async function readXlsx(bytes: Uint8Array, limits: ReadLimits): Promise<R
   if ([...entries.keys()].some((p) => /vbaProject\.bin$/i.test(p))) throw new ReadError('import.file.macros');
   const types = await text('[Content_Types].xml');
   if (types === null) throw new ReadError('import.file.not_workbook');
-  let isWorkbook = false;
-  let macroEnabled = false;
+  const found = { workbook: false, macros: false };
   parseXml(types, {
     open: (t) => {
       const ct = attr(t, 'ContentType') ?? '';
-      if (WORKBOOK_TYPES.has(ct)) isWorkbook = true;
-      if (/macroEnabled/i.test(ct)) macroEnabled = true;
+      if (WORKBOOK_TYPES.has(ct)) found.workbook = true;
+      if (/macroEnabled/i.test(ct)) found.macros = true;
     },
   });
-  if (macroEnabled) throw new ReadError('import.file.macros');
-  if (!isWorkbook) throw new ReadError('import.file.not_workbook');
+  if (found.macros) throw new ReadError('import.file.macros');
+  if (!found.workbook) throw new ReadError('import.file.not_workbook');
 
   // The sheets, in the workbook's order, and where each lives.
   const wb = await text('xl/workbook.xml');
@@ -314,7 +313,7 @@ function readSheet(name: string, hidden: boolean, xml: string, shared: readonly 
   const rows: SourceRow[] = [...grid.entries()]
     .sort(([a], [b]) => a - b)
     .filter(([, cells]) => !isBlankRow(cells))
-    .map(([n, cells]) => ({ n, cells: Array.from(cells, (c) => c ?? '') }));
+    .map(([n, cells]) => ({ n, cells: [...cells] }));
   if (rows.length > limits.maxRows) throw new ReadError('import.file.too_many_rows');
   return { name, hidden, rows, formulasWithoutValue, struck };
 }

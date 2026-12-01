@@ -758,6 +758,8 @@ model ImportJob {
   createdCount Int?        @map("created_count")
   /// A code, never a message (Q15).
   failure      String?
+  /// Q12: why the last commit went back to the preview (a code).
+  commitProblem String?    @map("commit_problem")
   attempts     Int         @default(0)
   leaseUntil   DateTime?   @map("lease_until") @db.Timestamptz(3)
   leaseToken   String?     @map("lease_token") @db.Uuid

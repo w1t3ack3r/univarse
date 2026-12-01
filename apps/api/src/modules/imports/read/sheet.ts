@@ -24,6 +24,7 @@ export const READ_ERRORS = [
   'import.file.not_utf8',
   'import.file.not_text',
   'import.file.too_many_rows',
+  'import.file.too_many_sheets',
   'import.file.zip_limits',
   'import.file.encrypted',
   'import.file.doctype',

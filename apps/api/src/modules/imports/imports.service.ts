@@ -1,0 +1,395 @@
+// Spec 0043 (P2-S2): the import framework's use cases on the request path. An import is started from an uploaded
+// file, read by the worker, mapped by the person, checked by the worker, previewed, and committed by the worker; every
+// step is audited, and nothing about a row ever reaches a log (Q15). Heavy work never runs here (Q17).
+import { Injectable } from '@nestjs/common';
+import { importNoteMessage, type CommitImportBody, type CreateImportBody, type ImportMappingBody, type ImportRowsQuery, type ImportsQuery } from '@univarse/contracts';
+import { TenantModels, type TenantTx } from '@univarse/db';
+import { headerSignature, isCalendarDate, lagosToday, suggestHeaderRow } from '@univarse/domain';
+import type { z } from 'zod';
+import { AuditWriter } from '../../shared/audit/audit-writer.js';
+import { ShardRegistry } from '../../shared/db/db.module.js';
+import { ProblemError } from '../../shared/errors/problem.js';
+import { stale } from '../../shared/http/etag.js';
+import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
+import { RateLimiter } from '../../shared/infra/rate-limiter.js';
+import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
+import type { Actor } from '../identity/actor.js';
+import { holdsSomewhere, INSTITUTION, PolicyService } from '../identity/policy.js';
+import { SessionService, type SessionMeta } from '../identity/session.service.js';
+import { toCsv } from './csv-write.js';
+import { ImporterRegistry, type Importer } from './importer.js';
+
+type JobRow = TenantModels.Prisma.ImportJobGetPayload<object>;
+type Mapping = Omit<z.infer<typeof ImportMappingBody>, 'saveAs'>;
+
+/** Q14: an unfinished import expires; a finished one's rows and file go after the retention. */
+export const IMPORT_EXPIRY_MS = 7 * 86_400_000;
+export const IMPORT_RETENTION_MS = 30 * 86_400_000;
+const TERMINAL = new Set(['DONE', 'FAILED', 'CANCELLED', 'EXPIRED']);
+/** Q2: a workbook with more sheets than this is refused (each is staged). */
+export const MAX_SHEETS = 30;
+/** docs/06 §7: `export/import`, 10 an hour per user. */
+const IMPORT_LIMIT = [{ limit: 10, windowSec: 3600 }] as const;
+
+const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
+const wrongState = () => new ProblemError(409, 'import.wrong_state', 'The import has moved on');
+
+export interface SheetInfo {
+  readonly index: number;
+  readonly name: string;
+  readonly hidden: boolean;
+  readonly rows: number;
+  readonly formulasWithoutValue: number;
+}
+
+@Injectable()
+export class ImportsService {
+  constructor(
+    private readonly shards: ShardRegistry,
+    private readonly registry: ImporterRegistry,
+    private readonly policy: PolicyService,
+    private readonly audit: AuditWriter,
+    private readonly limiter: RateLimiter,
+  ) {}
+
+  // ─── Importers
+
+  /** The importers the person may use: they hold its permission somewhere (Q13). */
+  importers(actor: Actor) {
+    return {
+      data: this.registry
+        .all()
+        .filter((i) => holdsSomewhere(actor, i.permission))
+        .map((i) => ({ key: i.key, title: i.title, maxRows: i.maxRows, fields: i.fields.map((f) => ({ ...f, synonyms: [...f.synonyms] })), layouts: [...i.layouts] })),
+    };
+  }
+
+  template(actor: Actor, key: string): Buffer {
+    const i = this.usable(actor, key);
+    return toCsv([i.fields.map((f) => f.label)]);
+  }
+
+  private usable(actor: Actor, key: string): Importer {
+    const i = this.registry.get(key);
+    if (!i || !holdsSomewhere(actor, i.permission)) throw new ProblemError(404, 'import.importer_unknown', 'Importer not found');
+    return i;
+  }
+
+  // ─── An import
+
+  async create(tenant: TenantContext, actor: Actor, body: z.infer<typeof CreateImportBody>, meta: SessionMeta, now = new Date()) {
+    const importer = this.usable(actor, body.importer);
+    await this.limit(tenant, actor);
+    const id = await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      // Only the person's own file, uploaded for an import (Q2), and only once it's clean.
+      const file = await tx.fileObject.findFirst({ where: { id: body.fileId, uploadedById: actor.userId, ownerType: 'import' } });
+      if (!file || file.state === 'DELETED' || file.state === 'ABANDONED') throw new ProblemError(404, 'import.file_not_found', 'File not found');
+      if (file.state === 'INFECTED' || file.state === 'REJECTED' || file.state === 'SCAN_FAILED') throw new ProblemError(422, 'import.file_not_import', 'File not usable');
+      if (file.state !== 'CLEAN' || !file.sha256) throw new ProblemError(409, 'import.file_not_ready', 'File not ready');
+      const busy = await tx.importJob.count({ where: { fileId: file.id, state: { notIn: ['DONE', 'FAILED', 'CANCELLED', 'EXPIRED'] } } });
+      if (busy) throw new ProblemError(409, 'import.file_in_use', 'File in use');
+      const job = await tx.importJob.create({
+        data: { tenantId: tenant.tenantId, importer: importer.key, fileId: file.id, fileSha256: file.sha256, createdBy: actor.userId, expiresAt: new Date(now.getTime() + IMPORT_EXPIRY_MS) },
+      });
+      await this.auditWrite(tx, tenant, actor, meta, 'import.created', job, { importer: importer.key, fileId: file.id });
+      return job.id;
+    });
+    return this.view(tenant, actor, id);
+  }
+
+  async list(tenant: TenantContext, actor: Actor, q: z.infer<typeof ImportsQuery>) {
+    const limit = q.limit ?? 50;
+    // Q13: the person's own imports, and every import of an importer they hold across the institution.
+    const across = this.registry.all().filter((i) => this.policy.holds(actor, i.permission, INSTITUTION)).map((i) => i.key);
+    const mine = this.registry.all().filter((i) => holdsSomewhere(actor, i.permission)).map((i) => i.key);
+    const after = q.cursor ? decodeCursor(q.cursor) : null;
+    if (q.cursor && !after) throw new ProblemError(400, 'request.invalid_cursor', 'Invalid cursor');
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
+      const rows = await db.importJob.findMany({
+        where: {
+          ...(q.importer ? { importer: q.importer } : {}),
+          OR: [{ createdBy: actor.userId, importer: { in: mine } }, { importer: { in: across } }],
+          ...(after ? { id: { lt: after } } : {}),
+        },
+        orderBy: { id: 'desc' },
+        take: limit + 1,
+      });
+      const page = rows.slice(0, limit);
+      const names = await this.names(db, page.map((r) => r.createdBy));
+      const files = await this.fileNames(db, page.map((r) => r.fileId));
+      const last = page.at(-1);
+      return {
+        data: page.map((r) => {
+          const { sheets: _s, mapping: _m, ...rest } = this.toView(r, names, files, null);
+          return rest;
+        }),
+        page: { nextCursor: rows.length > limit && last ? encodeCursor(last.id) : null, limit, hasMore: rows.length > limit },
+      };
+    });
+  }
+
+  async view(tenant: TenantContext, actor: Actor, id: string) {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
+      const job = await this.visible(db, actor, id);
+      const before = await db.importJob.findFirst({
+        where: { importer: job.importer, fileSha256: job.fileSha256, state: 'DONE', id: { not: job.id } },
+        orderBy: { committedAt: 'desc' },
+        select: { id: true, committedAt: true },
+      });
+      return this.toView(job, await this.names(db, [job.createdBy]), await this.fileNames(db, [job.fileId]), before?.committedAt ? { id: before.id, at: before.committedAt.toISOString() } : null);
+    });
+  }
+
+  /** The mapping screen's sheet: its first 50 rows, the suggested header row, and a saved mapping for its headers. */
+  async sheet(tenant: TenantContext, actor: Actor, id: string, sheetParam: string) {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
+      const job = await this.visible(db, actor, id);
+      if (job.state === 'READING' || TERMINAL.has(job.state)) throw wrongState();
+      const index = /^\d{1,3}$/.test(sheetParam) ? Number(sheetParam) : -1;
+      const info = this.sheets(job).find((s) => s.index === index);
+      if (!info) throw notFound();
+      const importer = this.registry.get(job.importer);
+      if (!importer) throw notFound();
+      const rows = await db.importRow.findMany({ where: { importId: job.id, sheet: index }, orderBy: { n: 'asc' }, take: 50, select: { n: true, cells: true } });
+      const asRows = rows.map((r) => ({ n: r.n, cells: cellsOf(r.cells) }));
+      const suggested = suggestHeaderRow(asRows, importer.fields.flatMap((f) => [f.label, f.key, ...f.synonyms]));
+      const header = asRows.find((r) => r.n === suggested);
+      const saved = header
+        ? await db.importMapping.findFirst({ where: { importer: job.importer, signature: headerSignature(header.cells) }, select: { id: true, name: true, mapping: true } })
+        : null;
+      return {
+        sheet: info,
+        rows: asRows,
+        suggestedHeaderRow: suggested,
+        savedMapping: saved ? { id: saved.id, name: saved.name, mapping: saved.mapping as Mapping } : null,
+      };
+    });
+  }
+
+  /** Q6: the mapping; the worker then checks every row. A preview may be checked again with a new mapping. */
+  async map(tenant: TenantContext, actor: Actor, id: string, expected: number, body: z.infer<typeof ImportMappingBody>, meta: SessionMeta, now = new Date()) {
+    await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const job = await this.lockVisible(tx, actor, id);
+      if (job.version !== expected) throw stale();
+      if (job.state !== 'MAPPING' && job.state !== 'PREVIEW_READY') throw wrongState();
+      const importer = this.registry.get(job.importer);
+      const sheet = this.sheets(job).find((s) => s.index === body.sheet);
+      if (!importer || !sheet) throw new ProblemError(422, 'import.mapping_invalid', 'Mapping invalid');
+      const header = await tx.importRow.findFirst({ where: { importId: job.id, sheet: body.sheet, n: body.headerRow }, select: { cells: true } });
+      if (!header) throw new ProblemError(422, 'import.mapping_invalid', 'Mapping invalid');
+      const { saveAs, ...mapping } = body;
+      await tx.importJob.update({
+        where: { id: job.id },
+        data: { mapping, state: 'VALIDATING', rows: null, toCreate: null, existing: null, skipped: null, errors: null, commitProblem: null, updatedAt: now, version: { increment: 1 } },
+      });
+      await tx.importRow.updateMany({ where: { importId: job.id }, data: { outcome: null, notes: TenantModels.Prisma.DbNull, preview: TenantModels.Prisma.DbNull } });
+      if (saveAs) {
+        const signature = headerSignature(cellsOf(header.cells));
+        await tx.importMapping.upsert({
+          where: { tenantId_importer_signature: { tenantId: tenant.tenantId, importer: job.importer, signature } },
+          create: { tenantId: tenant.tenantId, importer: job.importer, name: saveAs, signature, mapping, savedBy: actor.userId },
+          update: { name: saveAs, mapping, savedBy: actor.userId, savedAt: now, version: { increment: 1 } },
+        });
+      }
+      await this.auditWrite(tx, tenant, actor, meta, 'import.mapped', job, { sheet: body.sheet, headerRow: body.headerRow, layout: body.layout.kind, saved: Boolean(saveAs) });
+    });
+    return this.view(tenant, actor, id);
+  }
+
+  /** The preview, row by row (Q5: every source row below the header has an outcome). */
+  async rows(tenant: TenantContext, actor: Actor, id: string, q: z.infer<typeof ImportRowsQuery>) {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
+      const job = await this.visible(db, actor, id);
+      if (!['PREVIEW_READY', 'COMMITTING', 'DONE'].includes(job.state) || job.rowsPurgedAt) throw wrongState();
+      const m = job.mapping as Mapping | null;
+      if (!m) throw wrongState();
+      const limit = q.limit ?? 50;
+      const after = q.cursor ? decodeCursor(q.cursor) : null;
+      if (q.cursor && !after) throw new ProblemError(400, 'request.invalid_cursor', 'Invalid cursor');
+      const rows = await db.importRow.findMany({
+        where: { importId: job.id, sheet: m.sheet, n: { gt: m.headerRow }, outcome: q.outcome ? q.outcome : { not: null }, ...(after ? { id: { gt: after } } : {}) },
+        orderBy: { id: 'asc' },
+        take: limit + 1,
+      });
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
+      return {
+        data: page.map((r) => {
+          const notes = (r.notes ?? { errors: [], warnings: [] }) as { errors: { code: string; detail?: string }[]; warnings: { code: string; detail?: string }[] };
+          return { n: r.n, outcome: r.outcome ?? 'SKIPPED', cells: cellsOf(r.cells), unit: (r.preview ?? null) as never, errors: notes.errors, warnings: notes.warnings };
+        }),
+        page: { nextCursor: rows.length > limit && last ? encodeCursor(last.id) : null, limit, hasMore: rows.length > limit },
+      };
+    });
+  }
+
+  /** Q15: the rows in error, with their values and messages, as a CSV the person downloads. Audited. */
+  async report(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta): Promise<{ name: string; body: Buffer }> {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const job = await this.lockVisible(tx, actor, id, false);
+      const m = job.mapping as Mapping | null;
+      if (!m || !['PREVIEW_READY', 'COMMITTING', 'DONE'].includes(job.state) || job.rowsPurgedAt) throw wrongState();
+      const header = await tx.importRow.findFirst({ where: { importId: job.id, sheet: m.sheet, n: m.headerRow }, select: { cells: true } });
+      const rows = await tx.importRow.findMany({ where: { importId: job.id, sheet: m.sheet, n: { gt: m.headerRow }, outcome: 'ERROR' }, orderBy: { n: 'asc' } });
+      const lines = [
+        ['Row', 'Why it can’t be imported', ...(header ? cellsOf(header.cells) : [])],
+        ...rows.map((r) => {
+          const notes = (r.notes ?? { errors: [] }) as { errors: { code: string; detail?: string }[] };
+          const why = notes.errors.map((e) => (e.detail ? `${importNoteMessage(e.code)} (${e.detail})` : importNoteMessage(e.code))).join(' ');
+          return [String(r.n), why, ...cellsOf(r.cells)];
+        }),
+      ];
+      await this.auditWrite(tx, tenant, actor, meta, 'import.report.downloaded', job, { rows: rows.length });
+      return { name: `import-${job.id.slice(0, 8)}-errors.csv`, body: toCsv(lines) };
+    });
+  }
+
+  /** Q10: the commit, with step-up (the route's) and an Idempotency-Key; the worker writes it (Q11). */
+  async commit(tenant: TenantContext, actor: Actor, id: string, expected: number, body: z.infer<typeof CommitImportBody>, key: string, meta: SessionMeta, now = new Date()) {
+    const replay = await this.shards.tx(tenant.shardId, tenant.tenantId, (tx) => tx.importJob.findUnique({ where: { tenantId_commitKey: { tenantId: tenant.tenantId, commitKey: key } }, select: { id: true, committedBy: true } }));
+    if (replay) {
+      if (replay.id !== id || replay.committedBy !== actor.userId) throw new ProblemError(409, 'import.key_reused', 'Key reused');
+      return { view: await this.view(tenant, actor, id), replayed: true };
+    }
+    await this.limit(tenant, actor);
+    if (!isCalendarDate(body.takesEffect)) throw new ProblemError(422, 'org.unit.effective_date_invalid', 'Invalid date');
+    if (body.takesEffect > lagosToday(now)) throw new ProblemError(422, 'org.unit.effective_date_future', 'Future date');
+    try {
+      await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+        const job = await this.lockVisible(tx, actor, id);
+        if (job.version !== expected) throw stale();
+        if (job.state !== 'PREVIEW_READY') throw wrongState();
+        if ((job.errors ?? 0) > 0 && !body.skipRowsInError) throw new ProblemError(422, 'import.has_errors', 'Rows in error');
+        if ((job.toCreate ?? 0) === 0) throw new ProblemError(422, 'import.nothing_to_commit', 'Nothing to commit');
+        // Q-A3: the worker acts as the person committing, with the MFA and step-up this request carried, at this moment.
+        await tx.importJob.update({
+          where: { id: job.id },
+          data: { state: 'COMMITTING', commitKey: key, committedBy: actor.userId, committedAt: now, takesEffect: new Date(`${body.takesEffect}T00:00:00Z`), skipErrors: body.skipRowsInError, commitProblem: null, attempts: 0, leaseUntil: null, leaseToken: null, updatedAt: now, version: { increment: 1 } },
+        });
+        await this.auditWrite(tx, tenant, actor, meta, 'import.commit.requested', job, { takesEffect: body.takesEffect, skipRowsInError: body.skipRowsInError, toCreate: job.toCreate, errors: job.errors });
+      });
+    } catch (err) {
+      // Q11: one commit per importer per institution at a time (a unique index); the same key raced in: its replay.
+      const target = uniqueTarget(err);
+      if (target?.includes('commit_key')) return { view: await this.view(tenant, actor, id), replayed: true };
+      if (target !== null) throw new ProblemError(409, 'import.commit_busy', 'Another commit is running');
+      throw err;
+    }
+    return { view: await this.view(tenant, actor, id), replayed: false };
+  }
+
+  async cancel(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta, now = new Date()) {
+    await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const job = await this.lockVisible(tx, actor, id);
+      if (!['READING', 'MAPPING', 'VALIDATING', 'PREVIEW_READY'].includes(job.state)) throw wrongState();
+      await tx.importJob.update({
+        where: { id: job.id },
+        data: { state: 'CANCELLED', endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS), leaseUntil: null, leaseToken: null, updatedAt: now, version: { increment: 1 } },
+      });
+      await this.auditWrite(tx, tenant, actor, meta, 'import.cancelled', job, {});
+    });
+    return this.view(tenant, actor, id);
+  }
+
+  // ─── Saved mappings
+
+  async mappings(tenant: TenantContext, actor: Actor) {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
+      const keys = this.registry.all().filter((i) => holdsSomewhere(actor, i.permission)).map((i) => i.key);
+      const rows = await db.importMapping.findMany({ where: { importer: { in: keys } }, orderBy: { savedAt: 'desc' } });
+      const names = await this.names(db, rows.map((r) => r.savedBy));
+      return { data: rows.map((r) => ({ id: r.id, importer: r.importer, name: r.name, savedAt: r.savedAt.toISOString(), savedBy: { id: r.savedBy, displayName: names.get(r.savedBy) ?? '' } })) };
+    });
+  }
+
+  async forgetMapping(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta): Promise<void> {
+    await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const m = await tx.importMapping.findUnique({ where: { id } });
+      const importer = m ? this.registry.get(m.importer) : undefined;
+      if (!m || !importer || !holdsSomewhere(actor, importer.permission)) throw notFound();
+      await tx.importMapping.delete({ where: { id } });
+      await this.audit.write(tx, tenant.tenantId, { actorType: 'USER', actorId: actor.userId, action: 'import.mapping.forgotten', entityType: 'import_mapping', entityId: id, after: { importer: m.importer }, ...SessionService.auditMeta(meta) });
+    });
+  }
+
+  // ─── Helpers
+
+  /** Q13: the creator, or anyone holding the importer's permission across the institution. Otherwise 404. */
+  private canSee(actor: Actor, job: Pick<JobRow, 'createdBy' | 'importer'>): boolean {
+    const importer = this.registry.get(job.importer);
+    if (!importer) return false;
+    if (job.createdBy === actor.userId) return holdsSomewhere(actor, importer.permission);
+    return this.policy.holds(actor, importer.permission, INSTITUTION);
+  }
+
+  private async visible(db: TenantTx, actor: Actor, id: string): Promise<JobRow> {
+    if (!UUID.test(id)) throw notFound();
+    const job = await db.importJob.findUnique({ where: { id } });
+    if (!job || !this.canSee(actor, job)) throw notFound();
+    return job;
+  }
+
+  private async lockVisible(tx: TenantTx, actor: Actor, id: string, lock = true): Promise<JobRow> {
+    if (!UUID.test(id)) throw notFound();
+    if (lock) await tx.$queryRaw`SELECT 1 FROM import_job WHERE id = ${id}::uuid FOR UPDATE`;
+    return this.visible(tx, actor, id);
+  }
+
+  private sheets(job: JobRow): SheetInfo[] {
+    return Array.isArray(job.sheets) ? (job.sheets as unknown as SheetInfo[]) : [];
+  }
+
+  private async limit(tenant: TenantContext, actor: Actor): Promise<void> {
+    const r = await this.limiter.hit(`${tenant.tenantId}:export-import:user:${actor.userId}`, IMPORT_LIMIT);
+    if (!r.allowed) throw Object.assign(new ProblemError(429, 'request.rate_limited', 'Too many imports. Try again later.'), { retryAfterSec: r.retryAfterSec });
+  }
+
+  private async names(db: TenantTx, ids: readonly string[]): Promise<Map<string, string>> {
+    const users = await db.userAccount.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, displayName: true } });
+    return new Map(users.map((u) => [u.id, u.displayName]));
+  }
+
+  private async fileNames(db: TenantTx, ids: readonly string[]): Promise<Map<string, string>> {
+    const files = await db.fileObject.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, originalName: true } });
+    return new Map(files.map((f) => [f.id, f.originalName]));
+  }
+
+  private toView(job: JobRow, names: ReadonlyMap<string, string>, files: ReadonlyMap<string, string>, before: { id: string; at: string } | null) {
+    const counts = job.rows === null ? null : { rows: job.rows, toCreate: job.toCreate ?? 0, existing: job.existing ?? 0, skipped: job.skipped ?? 0, errors: job.errors ?? 0 };
+    return {
+      id: job.id,
+      importer: job.importer,
+      state: job.state,
+      fileName: files.get(job.fileId) ?? '',
+      createdAt: job.createdAt.toISOString(),
+      createdBy: { id: job.createdBy, displayName: names.get(job.createdBy) ?? '' },
+      sheets: job.sheets === null ? null : this.sheets(job),
+      mapping: (job.mapping ?? null) as Mapping | null,
+      counts,
+      sameFileBefore: before,
+      takesEffect: job.takesEffect ? job.takesEffect.toISOString().slice(0, 10) : null,
+      committedAt: job.state === 'DONE' && job.committedAt ? job.committedAt.toISOString() : null,
+      createdCount: job.createdCount,
+      failure: job.failure ?? job.commitProblem,
+      expiresAt: job.expiresAt.toISOString(),
+      version: job.version,
+    };
+  }
+
+  private async auditWrite(tx: TenantTx, tenant: TenantContext, actor: Actor, meta: SessionMeta, action: string, job: Pick<JobRow, 'id' | 'importer'>, after: Record<string, unknown>): Promise<void> {
+    await this.audit.write(tx, tenant.tenantId, { actorType: 'USER', actorId: actor.userId, action, entityType: 'import_job', entityId: job.id, after: { importer: job.importer, ...after }, ...SessionService.auditMeta(meta) });
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A row's cells as stored (a JSON array of strings). */
+export function cellsOf(v: unknown): string[] {
+  return Array.isArray(v) ? v.map((c) => (typeof c === 'string' ? c : '')) : [];
+}
+
+function uniqueTarget(err: unknown): string | null {
+  const e = err as { code?: unknown; meta?: { target?: unknown; constraint?: unknown; driverAdapterError?: { cause?: { constraint?: { fields?: unknown } } } }; message?: unknown };
+  if (e.code !== 'P2002') return null;
+  return JSON.stringify([e.meta?.target, e.meta?.constraint, e.meta?.driverAdapterError?.cause?.constraint?.fields, e.message]);
+}

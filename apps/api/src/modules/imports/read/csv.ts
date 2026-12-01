@@ -32,7 +32,7 @@ export function parseCsv(text: string, onRow: (cells: string[]) => void): void {
     row = [];
   };
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+    const ch = text.charAt(i);
     if (quoted) {
       if (ch === '"') {
         if (text[i + 1] === '"') {

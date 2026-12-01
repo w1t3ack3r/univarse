@@ -36,6 +36,8 @@ CREATE TABLE "import_job" (
     "created_count" INTEGER,
     -- A code, never a message (it may hold data, Q15).
     "failure" TEXT,
+    -- Q12: why the last commit went back to the preview (a code), until the next one.
+    "commit_problem" TEXT,
     -- The worker's lease (Q11), as the file scan's.
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "lease_until" TIMESTAMPTZ(3),
@@ -56,6 +58,7 @@ CREATE TABLE "import_job" (
     ),
     CONSTRAINT "import_job_failure_check" CHECK (("state" = 'FAILED') = ("failure" IS NOT NULL)),
     CONSTRAINT "import_job_failure_code_check" CHECK ("failure" IS NULL OR "failure" ~ '^[a-z][a-z0-9_.]{2,80}$'),
+    CONSTRAINT "import_job_commit_problem_check" CHECK ("commit_problem" IS NULL OR "commit_problem" ~ '^[a-z][a-z0-9_.]{2,80}$'),
     CONSTRAINT "import_job_ended_check" CHECK (("state" IN ('DONE', 'FAILED', 'CANCELLED', 'EXPIRED')) = ("ended_at" IS NOT NULL)),
     CONSTRAINT "import_job_done_check" CHECK ("state" <> 'DONE' OR ("committed_at" IS NOT NULL AND "committed_by" IS NOT NULL AND "created_count" IS NOT NULL AND "takes_effect" IS NOT NULL))
 );
@@ -158,7 +161,7 @@ CREATE TRIGGER import_job_guard_update BEFORE UPDATE ON public.import_job
 -- are deleted with the retention; its cells never change once read. Mappings are the institution's to keep or drop.
 REVOKE UPDATE, DELETE, TRUNCATE ON import_job FROM univarse_app;
 GRANT UPDATE ("state", "sheets", "mapping", "rows", "to_create", "existing", "skipped", "errors", "takes_effect", "skip_errors", "commit_key",
-  "committed_by", "committed_at", "created_count", "failure", "attempts", "lease_until", "lease_token", "expires_at", "ended_at", "purge_after",
+  "committed_by", "committed_at", "created_count", "failure", "commit_problem", "attempts", "lease_until", "lease_token", "expires_at", "ended_at", "purge_after",
   "rows_purged_at", "updated_at", "version") ON import_job TO univarse_app;
 REVOKE UPDATE, TRUNCATE ON import_row FROM univarse_app;
 GRANT UPDATE ("outcome", "notes", "preview", "created_ids") ON import_row TO univarse_app;
