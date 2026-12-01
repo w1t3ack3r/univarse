@@ -13,7 +13,8 @@ import { stale } from '../../shared/http/etag.js';
 import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import { RateLimiter } from '../../shared/infra/rate-limiter.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
-import type { Actor } from '../identity/actor.js';
+import { REFUSALS } from '../identity/access.guard.js';
+import { isPrivileged, type Actor } from '../identity/actor.js';
 import { holdsSomewhere, INSTITUTION, PolicyService } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { toCsv } from './csv-write.js';
@@ -65,7 +66,9 @@ export class ImportsService {
   }
 
   template(actor: Actor, key: string): Buffer {
-    const i = this.usable(actor, key);
+    // A path parameter: an unknown key, or one the person may not use, is the route's plain 404.
+    const i = this.registry.get(key);
+    if (!i || !holdsSomewhere(actor, i.permission)) throw notFound();
     return toCsv([i.fields.map((f) => f.label)]);
   }
 
@@ -257,6 +260,9 @@ export class ImportsService {
     try {
       await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
         const job = await this.lockVisible(tx, actor, id);
+        // Q-A5: the route is for a signed-in person, so the importer's privileged write asks for MFA here (step-up is the route's).
+        const importer = this.registry.get(job.importer);
+        if (importer && isPrivileged(importer.permission) && actor.mfaAt === null) throw REFUSALS.mfa_required();
         if (job.version !== expected) throw stale();
         if (job.state !== 'PREVIEW_READY') throw wrongState();
         if ((job.errors ?? 0) > 0 && !body.skipRowsInError) throw new ProblemError(422, 'import.has_errors', 'Rows in error');
@@ -303,6 +309,7 @@ export class ImportsService {
   }
 
   async forgetMapping(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta): Promise<void> {
+    if (!UUID.test(id)) throw notFound();
     await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const m = await tx.importMapping.findUnique({ where: { id } });
       const importer = m ? this.registry.get(m.importer) : undefined;

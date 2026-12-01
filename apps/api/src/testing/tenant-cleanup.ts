@@ -8,6 +8,10 @@ import { createPlatformClient, createTenantShardClient, withTenantTx } from '@un
 /** Children before parents, as the tenant database's foreign keys need. */
 const TENANT_TABLES = [
   'data_export',
+  // Spec 0043: an import's staged rows, the imports (before their files) and saved mappings.
+  'import_row',
+  'import_job',
+  'import_mapping',
   'contact_change',
   'notice_dismissal',
   'mfa_challenge',

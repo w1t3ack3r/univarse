@@ -311,7 +311,8 @@ export class OrgUnitService {
       description?: string | null | undefined;
       effectiveFrom?: string | undefined;
     },
-    opts: { creationKey: string | null; meta: SessionMeta; now: Date; importId?: string },
+    /** `meta` is the request's; an import's commit runs on the worker and has none. */
+    opts: { creationKey: string | null; meta: SessionMeta | undefined; now: Date; importId?: string },
   ): Promise<string> {
     const parent = await this.lock(tx, body.parentId, 'org.unit.parent_not_found');
     enforceOn(actor, 'org.unit.manage', orgUnit(parent), 'org.unit.parent_not_found');
@@ -886,7 +887,7 @@ export class OrgUnitService {
     tx: TenantTx,
     tenant: { readonly tenantId: string },
     actor: Actor,
-    meta: SessionMeta,
+    meta: SessionMeta | undefined,
     action: string,
     row: UnitRow,
     before: unknown,

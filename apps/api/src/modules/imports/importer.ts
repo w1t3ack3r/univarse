@@ -42,7 +42,8 @@ export interface ImportContext {
 export interface CommitOptions {
   readonly importId: string;
   readonly takesEffect: string;
-  readonly meta: SessionMeta;
+  /** The request's details; a commit on the worker has none (its audit records no address). */
+  readonly meta: SessionMeta | undefined;
 }
 
 /** A mapping that doesn't fit the institution (a type it doesn't have, say): the import says why, as a 422. */

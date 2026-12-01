@@ -256,7 +256,7 @@ describe('[OA5][OA6] authentication, step-up, CSRF and path parameters as enforc
     // Spec 0038: data.export.request is stepUp-flagged, so all three export routes need one (the page confirms it first).
     // Spec 0042 Q12: org.unit.restructure and org.unit_type.manage are stepUp-flagged (a move, an archive, a locked code's
     // change, a unit type). Reactivating from archived needs it too, decided on the loaded unit (documented on the route).
-    expect(ids((o) => o['x-step-up'] === true)).toEqual(['archiveOrgUnit', 'changeOrgUnitCode', 'correctContact', 'disableTotp', 'downloadExport', 'listExports', 'moveOrgUnit', 'productsOverview', 'regenerateRecoveryCodes', 'requestContactChange', 'requestExport', 'saveUnitType', 'setProductEnabled']);
+    expect(ids((o) => o['x-step-up'] === true)).toEqual(['archiveOrgUnit', 'changeOrgUnitCode', 'commitImport', 'correctContact', 'disableTotp', 'downloadExport', 'listExports', 'moveOrgUnit', 'productsOverview', 'regenerateRecoveryCodes', 'requestContactChange', 'requestExport', 'saveUnitType', 'setProductEnabled']);
   });
 
   it('[OA5] enrolment-only sessions are allowed exactly where @AllowRestricted is (spec 0001 M15′)', () => {
@@ -357,7 +357,7 @@ describe('[OA4] every response, including every error', () => {
 describe('[OA5][OA6] headers, cookies, ETags, binary and empty responses', () => {
   it('[OA6] 204 responses document no content', () => {
     for (const { op } of ops) expect(responses(op)['204']?.content, op.operationId).toBeUndefined();
-    expect(ids((o) => '204' in responses(o))).toEqual(['confirmActivation', 'confirmContactChange', 'confirmContactCorrection', 'confirmPasswordReset', 'deleteFile', 'dismissNotice', 'logout', 'undoContactChange']);
+    expect(ids((o) => '204' in responses(o))).toEqual(['confirmActivation', 'confirmContactChange', 'confirmContactCorrection', 'confirmPasswordReset', 'deleteFile', 'deleteImportMapping', 'dismissNotice', 'logout', 'undoContactChange']);
   });
 
   it('[OA6] the download is binary: PDF, PNG or JPEG, attachment, verified length, sandboxed', () => {

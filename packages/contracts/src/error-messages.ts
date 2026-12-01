@@ -140,6 +140,7 @@ export const ERROR_MESSAGES = {
   'import.key_reused': 'That request was already used. Reload the page and try again.',
   'import.has_errors': 'Some rows can’t be imported. Fix them, or choose to skip them.',
   'import.nothing_to_commit': 'There’s nothing new to import: every row is already there or skipped.',
+  'import.data_changed': 'The structure changed since the preview: some rows can’t be imported now. Check the preview again.',
   'import.file.not_utf8': 'The file isn’t UTF-8 text. In Excel, save it as “CSV UTF-8”.',
   'import.file.not_text': 'The file isn’t a CSV. Save it as CSV or XLSX.',
   'import.file.too_many_rows': 'The file has more rows than this import takes. Split it, then import each part.',
