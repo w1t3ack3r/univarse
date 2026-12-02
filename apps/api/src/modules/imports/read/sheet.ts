@@ -25,6 +25,7 @@ export const READ_ERRORS = [
   'import.file.not_text',
   'import.file.too_many_rows',
   'import.file.too_many_sheets',
+  'import.file.too_wide',
   'import.file.zip_limits',
   'import.file.encrypted',
   'import.file.doctype',
@@ -40,6 +41,9 @@ export class ReadError extends Error {
     this.name = 'ReadError';
   }
 }
+
+/** A mapping names columns 0 to 255 (the contract's `Column`); a wider sheet is refused, never cut silently. */
+export const MAX_COLUMNS = 256;
 
 export interface ReadLimits {
   /** Rows per sheet, blank ones not counted (Q2: the importer's limit). */

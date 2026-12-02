@@ -145,6 +145,7 @@ export const ERROR_MESSAGES = {
   'import.file.not_text': 'The file isn’t a CSV. Save it as CSV or XLSX.',
   'import.file.too_many_rows': 'The file has more rows than this import takes. Split it, then import each part.',
   'import.file.too_many_sheets': 'The workbook has too many sheets. Keep the ones to import in a workbook of their own.',
+  'import.file.too_wide': 'The sheet has more than 256 columns. Remove the columns that aren’t needed and save it again.',
   'import.file.zip_limits': 'The workbook is too large when unpacked. Remove what isn’t needed and save it again.',
   'import.file.encrypted': 'The workbook is password-protected. Save a copy without the password.',
   'import.file.doctype': 'The workbook holds something UniVarse doesn’t read. Save it again from Excel as XLSX.',

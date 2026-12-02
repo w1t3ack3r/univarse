@@ -5,7 +5,7 @@
 import { configure, Uint8ArrayReader, Writer, ZipReader, type Entry } from '@zip.js/zip.js';
 import sax from 'sax';
 import type { SourceRow } from '@univarse/domain';
-import { cellRef, isBlankRow, ReadError, type ReadBook, type ReadLimits, type ReadSheet } from './sheet.js';
+import { cellRef, isBlankRow, MAX_COLUMNS, ReadError, type ReadBook, type ReadLimits, type ReadSheet } from './sheet.js';
 
 // zip.js's web workers are a browser feature; in Node it runs inline.
 configure({ useWebWorkers: false });
@@ -250,6 +250,8 @@ function readSheet(name: string, hidden: boolean, xml: string, shared: readonly 
   let rowNo = 0;
   let col = -1;
   const put = (row: number, c: number, v: string) => {
+    // A cell past the last column a mapping can name refuses the file before anything is padded to reach it.
+    if (c >= MAX_COLUMNS) throw new ReadError('import.file.too_wide');
     const cells = grid.get(row) ?? [];
     while (cells.length < c) cells.push('');
     cells[c] = v;

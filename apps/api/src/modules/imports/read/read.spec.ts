@@ -102,6 +102,15 @@ describe('XLSX (Q4, Q5)', () => {
     expect(await refused(readXlsx(await book({}).then(() => zip({ '[Content_Types].xml': CONTENT_TYPES }, { password: 'not-a-real-secret' })), LIMITS))).toBe('import.file.encrypted');
   });
 
+  it('refuses a sheet wider than a mapping can name, before padding a row to reach the far cell', async () => {
+    const wide = SHEET2.replace('<c r="A1" t="s"><v>9</v></c>', '<c r="A1" t="s"><v>9</v></c><c r="XFD1" t="s"><v>9</v></c>');
+    expect(await refused(readXlsx(await book({ 'xl/worksheets/sheet2.xml': wide }), LIMITS))).toBe('import.file.too_wide');
+    expect(() => readCsv(enc(`${'x,'.repeat(256)}x
+`), LIMITS)).toThrow('import.file.too_wide');
+    expect(readCsv(enc(`${'x,'.repeat(255)}x
+`), LIMITS).sheets[0]?.rows[0]?.cells).toHaveLength(256);
+  });
+
   it('refuses more rows than the importer takes', async () => {
     expect(await refused(readXlsx(await book(), { maxRows: 3 }))).toBe('import.file.too_many_rows');
   });
