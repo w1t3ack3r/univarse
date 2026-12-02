@@ -283,7 +283,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - Mutation check: 6 mutants, all caught.
 - **Not in PR A:** the batched commit and the 50,000-row speed test (Q-A4), and the screens (PR B).
 
-### Decisions made while building PR A, for the owner's approval
+### Decisions made while building PR A (Q-A1 approved by the owner on 2026-12-01, Q-A2 to Q-A6 on 2026-12-02)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -333,7 +333,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 
 - ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
 - ~~Approve or change Q-01 to Q-04 (PR 0).~~ Approved 2026-12-01.
-- Approve or change Q-A2 to Q-A6 (PR A).
+- ~~Approve or change Q-A2 to Q-A6 (PR A).~~ Approved 2026-12-02.
 - Approve or change Q-B1 to Q-B7 (PR B).
 - After the release and deploy: criterion 13 on the stack.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets. S2 is built and tested on the synthetic set until they arrive.
