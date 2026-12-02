@@ -45,24 +45,7 @@ export class SessionService {
 
   /** Grants currently in force for a user (role assignments within their validity window). */
   async loadGrants(tx: TenantTx, userId: string, now = new Date()): Promise<{ grants: Grant[]; roleKeys: string[] }> {
-    const assignments = await tx.roleAssignment.findMany({
-      where: {
-        userId,
-        revokedAt: null,
-        validFrom: { lte: now },
-        OR: [{ validTo: null }, { validTo: { gt: now } }],
-      },
-      include: { role: true },
-    });
-    const grants = assignments.flatMap((a) =>
-      a.role.permissions.filter(isPermission).map((permission) => ({
-        permission,
-        scopeType: a.scopeType,
-        scopeId: a.scopeId,
-        roleKey: a.role.key,
-      })),
-    );
-    return { grants, roleKeys: assignments.map((a) => a.role.key) };
+    return loadGrants(tx, userId, now);
   }
 
   /** Creates a session (new token every login ⇒ no session fixation) and trims old ones. */
@@ -248,4 +231,29 @@ export function readSessionCookie(header: string | undefined, cookieName: string
     }
   }
   return null;
+}
+
+/**
+ * Grants currently in force for a user (role assignments within their validity window). Also for work done on a
+ * person's behalf outside a request (spec 0043's import worker).
+ */
+export async function loadGrants(tx: TenantTx, userId: string, now = new Date()): Promise<{ grants: Grant[]; roleKeys: string[] }> {
+  const assignments = await tx.roleAssignment.findMany({
+    where: {
+      userId,
+      revokedAt: null,
+      validFrom: { lte: now },
+      OR: [{ validTo: null }, { validTo: { gt: now } }],
+    },
+    include: { role: true },
+  });
+  const grants = assignments.flatMap((a) =>
+    a.role.permissions.filter(isPermission).map((permission) => ({
+      permission,
+      scopeType: a.scopeType,
+      scopeId: a.scopeId,
+      roleKey: a.role.key,
+    })),
+  );
+  return { grants, roleKeys: assignments.map((a) => a.role.key) };
 }

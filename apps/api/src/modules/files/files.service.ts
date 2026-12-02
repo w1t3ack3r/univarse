@@ -11,7 +11,7 @@ import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service
 import type { Actor } from '../identity/actor.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { declaredTypeProblem, MAX_FILE_BYTES, sanitiseFileName } from './file-types.js';
+import { declaredTypeProblem, maxBytesFor, sanitiseFileName, type UploadPurpose } from './file-types.js';
 import { FileStorage, UPLOAD_TTL_SEC } from './file-storage.js';
 
 type FileRow = TenantModels.Prisma.FileObjectGetPayload<object>;
@@ -76,11 +76,12 @@ export class FilesService {
   ) {}
 
   /** FU5 + FU13: validate, reserve atomically, create the record, then presign one bounded POST. */
-  async requestUpload(tenant: TenantContext, actor: Actor, input: { name: string; mime: string; sizeBytes: number }, meta: SessionMeta): Promise<UploadSlot> {
-    if (!Number.isSafeInteger(input.sizeBytes) || input.sizeBytes < 1 || input.sizeBytes > MAX_FILE_BYTES) {
+  async requestUpload(tenant: TenantContext, actor: Actor, input: { name: string; mime: string; sizeBytes: number; purpose?: UploadPurpose | undefined }, meta: SessionMeta): Promise<UploadSlot> {
+    const purpose = input.purpose ?? 'document';
+    if (!Number.isSafeInteger(input.sizeBytes) || input.sizeBytes < 1 || input.sizeBytes > maxBytesFor(purpose)) {
       throw new ProblemError(422, 'file.too_large', 'File too large');
     }
-    if (declaredTypeProblem(input.name, input.mime)) throw new ProblemError(422, 'file.type_not_allowed', 'File type not allowed');
+    if (declaredTypeProblem(input.name, input.mime, purpose)) throw new ProblemError(422, 'file.type_not_allowed', 'File type not allowed');
     const quota = BigInt(await this.settings.get(tenant, 'files.storageQuotaBytes'));
     const id = randomUUID();
     const key = quarantineKey(tenant.tenantId, id);
@@ -106,6 +107,8 @@ export class FilesService {
           uploadedById: actor.userId,
           uploadExpiresAt: expiresAt,
           state: 'PENDING_UPLOAD',
+          // Spec 0043: an import's file is marked as such; the scan checks it against the import types.
+          ...(purpose === 'import' ? { ownerType: 'import' } : {}),
         },
       });
       await this.audit.write(tx, tenant.tenantId, {
@@ -114,7 +117,7 @@ export class FilesService {
         action: 'files.upload.requested',
         entityType: 'file_object',
         entityId: id,
-        after: { name: created.originalName, mime: input.mime, sizeBytes: input.sizeBytes },
+        after: { name: created.originalName, mime: input.mime, sizeBytes: input.sizeBytes, purpose },
         ...SessionService.auditMeta(meta),
       });
       return created;
@@ -151,7 +154,8 @@ export class FilesService {
   async list(tenant: TenantContext, actor: Actor): Promise<FileView[]> {
     const db = await this.shards.forTenant(tenant.shardId, tenant.tenantId);
     const rows = await db.fileObject.findMany({
-      where: { uploadedById: actor.userId, state: { notIn: ['DELETED', 'ABANDONED'] } },
+      // An import's file belongs to its import (spec 0043), not to the person's documents.
+      where: { uploadedById: actor.userId, state: { notIn: ['DELETED', 'ABANDONED'] }, OR: [{ ownerType: null }, { ownerType: { not: 'import' } }] },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });

@@ -41,6 +41,10 @@ import {
 } from './modules/settings/settings.service.js';
 import { TenantProfileController } from './modules/tenant-profile/tenant-profile.controller.js';
 import { OrgController } from './modules/org/org.controller.js';
+import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
+import { ImporterRegistry } from './modules/imports/importer.js';
+import { ImportsController } from './modules/imports/imports.controller.js';
+import { ImportsService } from './modules/imports/imports.service.js';
 import { OrgUnitService } from './modules/org/org-units.service.js';
 import { UnitTypeService } from './modules/org/unit-types.service.js';
 import { NoticesController } from './modules/notices/notices.controller.js';
@@ -72,6 +76,7 @@ export const API_CONTROLLERS = [
   FilesController,
   ExportsController,
   OrgController,
+  ImportsController,
 ] as const;
 
 export interface AppOverrides {
@@ -142,6 +147,10 @@ export class AppModule {
         ExportsService,
         OrgUnitService,
         UnitTypeService,
+        // Spec 0043: the import framework, and the importers the modules define (Q17).
+        ImporterRegistry,
+        OrgUnitsImporter,
+        ImportsService,
         overrides.settingsRegistry
           ? { provide: SETTINGS_REGISTRY, useValue: overrides.settingsRegistry }
           : settingsRegistryProvider,

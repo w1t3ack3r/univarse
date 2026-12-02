@@ -1,0 +1,407 @@
+/**
+ * Spec 0043 (P2-S2): the import framework against the real database and storage, through the tenant API and the
+ * worker's runner (driven step by step here). Institutions here are their own (slug `imp-…`), removed at the end.
+ */
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { INestApplicationContext } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { keyProviderFrom, provisionTenantKey } from '@univarse/crypto';
+import { createPlatformClient, createTenantShardClient, forTenant, projectUnitTypes, seedTenantBase, withTenantTx, type PlatformClient, type TenantShardClient } from '@univarse/db';
+import { lagosToday, TEMPLATES } from '@univarse/domain';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../bootstrap.js';
+import { loadConfig } from '../../config/config.js';
+import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-helpers.js';
+import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
+import { WorkerModule } from '../../worker.module.js';
+import { FileStorage } from '../files/file-storage.js';
+import { hashPassword } from '../identity/password.js';
+import { ImportRunner } from './import-runner.js';
+
+const rootEnv = new URL('../../../../../.env', import.meta.url);
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
+const PREFIX = 'imp-';
+const PASSWORD = 'Correct-Horse-Battery-9';
+
+let app: NestFastifyApplication;
+let worker: INestApplicationContext;
+let runner: ImportRunner;
+let storage: FileStorage;
+let migrator: PlatformClient;
+let shard: TenantShardClient;
+let poolId: string;
+
+const today = () => lagosToday(new Date());
+const ip = () => `127.${String(randomInt(1, 255))}.${String(randomInt(0, 255))}.${String(randomInt(1, 255))}`;
+
+interface Res {
+  status: number;
+  headers: Record<string, string | string[] | number | undefined>;
+  body: Record<string, unknown> & { code?: string; data?: unknown[] };
+  text: string;
+  setCookie: string[];
+}
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+async function call(host: string, method: Method, url: string, opts: { cookie?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<Res> {
+  const res = await app
+    .getHttpAdapter()
+    .getInstance()
+    .inject({
+      method,
+      url,
+      remoteAddress: ip(),
+      headers: {
+        host,
+        ...(method === 'GET' ? {} : { 'sec-fetch-site': 'same-origin' }),
+        ...(opts.cookie ? { cookie: opts.cookie } : {}),
+        ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...opts.headers,
+      },
+      ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
+    });
+  const set = res.headers['set-cookie'];
+  let body: Res['body'];
+  try {
+    body = res.body ? (JSON.parse(res.body) as Res['body']) : {};
+  } catch {
+    body = {};
+  }
+  return { status: res.statusCode, headers: res.headers, body, text: res.body, setCookie: Array.isArray(set) ? set : set ? [set] : [] };
+}
+const cookie = (r: Res, name: string) => (r.setCookie.find((c) => c.startsWith(`${name}=`) && c.length > name.length + 10) ?? '').split(';')[0] ?? '';
+
+interface Person {
+  id: string;
+  username: string;
+  secret: Buffer | null;
+}
+interface Inst {
+  id: string;
+  host: string;
+  root: string;
+  types: Map<string, string>;
+  roles: Map<string, string>;
+}
+
+async function institution(): Promise<Inst> {
+  const slug = `${PREFIX}${randomBytes(4).toString('hex')}`;
+  const host = `${slug}.univarse.localhost`;
+  const t = await migrator.tenant.create({ data: { slug, legalName: `Import Test University ${slug}`, shortName: 'ITU', type: 'UNIVERSITY', ownership: 'PRIVATE', status: 'ACTIVE', shardId: poolId }, select: { id: true } });
+  await migrator.tenantDomain.create({ data: { tenantId: t.id, hostname: host, kind: 'SUBDOMAIN', verifiedAt: new Date() } });
+  await provisionTenantKey(migrator, keyProviderFrom(loadConfig({ ...process.env, NODE_ENV: 'test' })), t.id);
+  const roles = await withTenantTx(shard, t.id, async (tx) => {
+    const ids = await seedTenantBase(tx, t.id, 'Import Test Root');
+    await projectUnitTypes(tx, t.id, TEMPLATES.university.profile.unitTypes);
+    const scoped = await tx.role.create({ data: { tenantId: t.id, key: 'UNIT_MANAGER', name: 'Unit manager', permissions: ['org.unit.view', 'org.unit.manage'] }, select: { id: true } });
+    ids.set('UNIT_MANAGER', scoped.id);
+    return ids;
+  });
+  const db = forTenant(shard, t.id);
+  const root = (await db.orgUnit.findFirstOrThrow({ where: { parentId: null }, select: { id: true } })).id;
+  const types = new Map((await db.unitType.findMany({ select: { id: true, key: true } })).map((x) => [x.key, x.id]));
+  return { id: t.id, host, root, types, roles };
+}
+
+async function person(i: Inst, role: string, opts: { unit?: string } = {}): Promise<Person> {
+  const db = forTenant(shard, i.id);
+  const username = `IT-${randomBytes(3).toString('hex').toUpperCase()}`;
+  const u = await db.userAccount.create({ data: { tenantId: i.id, username, displayName: `Person ${username}`, status: 'ACTIVE', email: `${username.toLowerCase()}@test.local`, passwordHash: await hashPassword(PASSWORD) }, select: { id: true } });
+  const roleId = i.roles.get(role);
+  if (!roleId) throw new Error(`no role ${role}`);
+  await db.roleAssignment.create({ data: { tenantId: i.id, userId: u.id, roleId, ...(opts.unit ? { scopeType: 'ORG_UNIT', scopeId: opts.unit } : { scopeType: 'INSTITUTION' }) } });
+  return { id: u.id, username, secret: await enrolTestTotp(shard, i.id, u.id) };
+}
+
+async function signIn(i: Inst, p: Person, stepUp = false): Promise<string> {
+  const login = await call(i.host, 'POST', '/api/v1/auth/login', { body: { username: p.username, password: PASSWORD } });
+  expect(login.status).toBe(200);
+  let sid = cookie(login, '__Host-uv_sid');
+  if (p.secret) {
+    await resetReplayGuard(shard, i.id, p.id);
+    const v = await call(i.host, 'POST', '/api/v1/auth/mfa/verify', { cookie: cookie(login, '__Host-uv_mfa'), body: { code: totpCode(p.secret) } });
+    expect(v.status).toBe(200);
+    sid = cookie(v, '__Host-uv_sid');
+    if (stepUp) {
+      await resetReplayGuard(shard, i.id, p.id);
+      const up = await call(i.host, 'POST', '/api/v1/auth/step-up', { cookie: sid, body: { password: PASSWORD, code: totpCode(p.secret) } });
+      expect(up.status).toBe(200);
+      sid = cookie(up, '__Host-uv_sid');
+    }
+  }
+  return sid;
+}
+
+/** An import's file as the upload and scan would leave it: clean, in the clean bucket, the person's own. */
+async function importFile(i: Inst, p: Person, text: string): Promise<string> {
+  const bytes = Buffer.from(text, 'utf8');
+  const id = randomUUID();
+  const key = `tenants/${i.id}/c/${id}/${randomUUID()}`;
+  await storage.put(storage.clean, key, bytes, 'text/csv');
+  await forTenant(shard, i.id).fileObject.create({
+    data: { id, tenantId: i.id, bucketKey: key, cleanKey: key, originalName: 'units.csv', mime: 'text/csv', sizeBytes: BigInt(bytes.length), state: 'CLEAN', sha256: createHash('sha256').update(bytes).digest(), detectedType: 'text/csv', ownerType: 'import', uploadedById: p.id },
+  });
+  return id;
+}
+
+const tref = (i: Inst) => ({ id: i.id, shardId: poolId });
+const job = (i: Inst, id: string) => forTenant(shard, i.id).importJob.findUniqueOrThrow({ where: { id } });
+const step = async (i: Inst, id: string) => runner.step(tref(i), id, (await job(i, id)).state);
+const etag = async (i: Inst, sid: string, id: string) => String((await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: sid })).headers.etag);
+
+/** Starts an import of `text` and reads it; returns its id, in MAPPING. */
+async function started(i: Inst, p: Person, sid: string, text: string): Promise<string> {
+  const fileId = await importFile(i, p, text);
+  const res = await call(i.host, 'POST', '/api/v1/imports', { cookie: sid, body: { importer: 'org.units', fileId } });
+  expect(res.status, res.text).toBe(202);
+  const id = String(res.body.id);
+  await step(i, id);
+  expect((await job(i, id)).state).toBe('MAPPING');
+  return id;
+}
+
+/** Maps it and checks every row; returns the import, in PREVIEW_READY. */
+async function checked(i: Inst, sid: string, id: string, layout: Record<string, unknown>, headerRow = 1, saveAs?: string) {
+  const m = await call(i.host, 'PUT', `/api/v1/imports/${id}/mapping`, { cookie: sid, body: { sheet: 0, headerRow, layout, ...(saveAs ? { saveAs } : {}) }, headers: { 'if-match': await etag(i, sid, id) } });
+  expect(m.status, m.text).toBe(202);
+  await step(i, id);
+  return job(i, id);
+}
+
+async function commit(i: Inst, sid: string, id: string, skip = false, key = randomUUID()) {
+  return call(i.host, 'POST', `/api/v1/imports/${id}/commit`, { cookie: sid, body: { takesEffect: today(), skipRowsInError: skip }, headers: { 'if-match': await etag(i, sid, id), 'idempotency-key': key } });
+}
+
+// A levels sheet, shaped like the pilot's: a title, the header on row 3, a faculty with "Name (CODE)" repeated down its
+// departments, one department without a code, a directorate under the institution (a dash for the faculty), a note.
+const LEVELS_CSV = [
+  'PILOT UNIVERSITY: FACULTIES AND DEPARTMENTS',
+  '',
+  'S/N,Faculty,Department,Dept. Code',
+  '1,Faculty of Science (SCI),Computer Science,CSC',
+  '2,Faculty of Science (SCI),Physics,PHY',
+  '3,Faculty of Law (LAW),Public Law,',
+  '4,—,Directorate of General Studies,GST',
+  '*NOTE: computing moves to its own faculty in 2026/27,,,',
+].join('\r\n');
+const levels = (i: Inst) => ({
+  kind: 'levels',
+  levels: [
+    { name: { column: 1 }, codeInName: true, typeId: i.types.get('faculty') },
+    { name: { column: 2 }, code: { column: 3 }, typeId: i.types.get('department') },
+  ],
+  fillDown: true,
+});
+
+beforeAll(async () => {
+  migrator = createPlatformClient(process.env.PLATFORM_MIGRATOR_URL!);
+  shard = createTenantShardClient(process.env.TENANT_POOL_01_MIGRATOR_URL!);
+  poolId = (await migrator.shard.findUniqueOrThrow({ where: { name: 'pool-01' }, select: { id: true } })).id;
+  app = await createApp(loadConfig({ ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'silent' }));
+  worker = await NestFactory.createApplicationContext(
+    WorkerModule.forRoot(loadConfig({ ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'silent', IMPORT_INTERVAL_MS: '0', EXPORT_INTERVAL_MS: '0', OFFBOARDING_INTERVAL_MS: '0', NOTICE_RELAY_INTERVAL_MS: '0', NOTICE_COUNT_INTERVAL_MS: '0' }, 'worker'), { mailer: { send: () => Promise.resolve() }, subscribe: false }),
+    { logger: false },
+  );
+  runner = worker.get(ImportRunner);
+  storage = worker.get(FileStorage);
+});
+
+afterAll(async () => {
+  for (const t of await migrator.tenant.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } })) {
+    for (const key of await storage.listKeys(storage.clean, `tenants/${t.id}/`, 100)) await storage.remove(storage.clean, key);
+    await migrator.platformTenantImport.deleteMany({ where: { tenantId: t.id } });
+  }
+  await Promise.all([shard.$disconnect(), migrator.$disconnect()]);
+  await pruneTestTenants({ platformMigratorUrl: process.env.PLATFORM_MIGRATOR_URL, tenantMigratorUrl: process.env.TENANT_POOL_01_MIGRATOR_URL }, PREFIX);
+  await worker.close();
+  await app.close();
+});
+
+describe('[Q1–Q10, Q16] an import, end to end', () => {
+  it('reads, maps (and saves the mapping), checks, previews, commits through the Structure’s use case, mirrors counts only, and a re-import creates nothing', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg, true);
+
+    const id = await started(i, reg, sid, LEVELS_CSV);
+    const v = await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: sid });
+    expect(v.body).toMatchObject({ state: 'MAPPING', fileName: 'units.csv', sheets: [{ index: 0, name: 'CSV', hidden: false, rows: 7 }], sameFileBefore: null });
+    // Q5: the header row is suggested; no mapping is saved yet for these headers.
+    const sheet = await call(i.host, 'GET', `/api/v1/imports/${id}/sheets/0`, { cookie: sid });
+    expect(sheet.body).toMatchObject({ suggestedHeaderRow: 3, savedMapping: null });
+
+    const after = await checked(i, sid, id, levels(i), 3, 'Registry structure sheet');
+    expect(after).toMatchObject({ state: 'PREVIEW_READY', rows: 5, toCreate: 6, existing: 0, skipped: 1, errors: 0 });
+    const rows = await call(i.host, 'GET', `/api/v1/imports/${id}/rows`, { cookie: sid });
+    expect((rows.body.data as { n: number; outcome: string }[]).map((r) => [r.n, r.outcome])).toEqual([
+      [4, 'CREATE'],
+      [5, 'CREATE'],
+      [6, 'CREATE'],
+      [7, 'CREATE'],
+      [8, 'SKIPPED'],
+    ]);
+    // The error report: no rows in error, so only its header; audited.
+    const report = await call(i.host, 'GET', `/api/v1/imports/${id}/report`, { cookie: sid });
+    expect([report.status, report.text.trim().split('\r\n').length]).toEqual([200, 1]);
+
+    const c = await commit(i, sid, id);
+    expect([c.status, c.body.state]).toEqual([202, 'COMMITTING']);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', createdCount: 6 });
+
+    // Q10: written as the Structure page writes: rules, history and the audit, marked with the import.
+    const db = forTenant(shard, i.id);
+    const units = await db.orgUnit.findMany({ where: { parentId: { not: null } }, select: { name: true, code: true, typeId: true, parentId: true } });
+    expect(units.map((u) => u.code).sort()).toEqual(['CSC', 'GST', 'LAW', 'PHY', 'SCI', null].sort());
+    expect(units.find((u) => u.code === 'GST')).toMatchObject({ typeId: i.types.get('directorate'), parentId: i.root });
+    expect(await db.orgUnitChange.count({ where: { kind: 'CREATED', actorId: reg.id } })).toBe(6);
+    const audits = await db.auditEvent.findMany({ where: { action: 'org.unit.created' }, select: { after: true, actorId: true } });
+    expect(audits).toHaveLength(6);
+    for (const a of audits) expect([a.actorId, (a.after as { importId?: string }).importId]).toEqual([reg.id, id]);
+
+    // Q16: the platform sees the counts, never a file name or a value.
+    const mirror = await migrator.platformTenantImport.findUniqueOrThrow({ where: { id } });
+    expect(mirror).toMatchObject({ tenantId: i.id, importer: 'org.units', state: 'DONE', toCreate: 6, createdCount: 6 });
+    expect(JSON.stringify(mirror)).not.toMatch(/units\.csv|Computer Science|GST/);
+
+    // Q6, Q9: the same file again: the saved mapping is offered, the earlier import named, and nothing is new.
+    const again = await started(i, reg, sid, LEVELS_CSV);
+    const s2 = await call(i.host, 'GET', `/api/v1/imports/${again}/sheets/0`, { cookie: sid });
+    expect((s2.body.savedMapping as { name: string } | null)?.name).toBe('Registry structure sheet');
+    expect((await call(i.host, 'GET', `/api/v1/imports/${again}`, { cookie: sid })).body.sameFileBefore).toMatchObject({ id });
+    expect(await checked(i, sid, again, levels(i), 3)).toMatchObject({ toCreate: 0, existing: 4, errors: 0 });
+    expect((await commit(i, sid, again)).body.code).toBe('import.nothing_to_commit');
+  });
+});
+
+describe('[Q10, Q11, Q12] commits', () => {
+  it('needs the rows in error skipped (with their dependants), goes back to the preview when the data changed, and one runs at a time', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg, true);
+    const list = { kind: 'list', name: { column: 0 }, code: { column: 1 }, parent: { column: 2 }, type: { column: 3 }, defaultTypeId: i.types.get('department') };
+    // A directorate may not hold a department: row 3 is in error, and row 4 (under it) with it.
+    const csv = ['Name,Code,Parent,Type', 'Works,WKS,,Directorate', 'Physics,PHY,WKS,Department', 'Physics Lab,PHL,PHY,Unit', 'Faculty of Arts,ART,,Faculty'].join('\n');
+    const id = await started(i, reg, sid, csv);
+    expect(await checked(i, sid, id, list)).toMatchObject({ toCreate: 2, errors: 2 });
+    expect((await commit(i, sid, id)).body.code).toBe('import.has_errors');
+    // Without step-up, refused before anything else.
+    const plain = await signIn(i, reg);
+    const noStep = await call(i.host, 'POST', `/api/v1/imports/${id}/commit`, { cookie: plain, body: { takesEffect: today(), skipRowsInError: true }, headers: { 'if-match': await etag(i, sid, id), 'idempotency-key': randomUUID() } });
+    expect(noStep.status).toBe(428);
+
+    // Q11: one commit per importer at a time.
+    const other = await started(i, reg, sid, ['Name,Code,Parent,Type', 'Faculty of Medicine,MED,,Faculty'].join('\n'));
+    await checked(i, sid, other, list);
+    const key = randomUUID();
+    expect((await commit(i, sid, id, true, key)).status).toBe(202);
+    expect((await commit(i, sid, other)).body.code).toBe('import.commit_busy');
+    // The same key again answers with the same commit.
+    const replay = await call(i.host, 'POST', `/api/v1/imports/${id}/commit`, { cookie: sid, body: { takesEffect: today(), skipRowsInError: true }, headers: { 'if-match': await etag(i, sid, id), 'idempotency-key': key } });
+    expect([replay.status, replay.headers['idempotent-replayed']]).toEqual([202, 'true']);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', createdCount: 2 });
+    const codes = (await forTenant(shard, i.id).orgUnit.findMany({ where: { parentId: { not: null } }, select: { code: true } })).map((u) => u.code).sort();
+    expect(codes).toEqual(['ART', 'WKS']);
+
+    // Q12: a code taken between the preview and the commit: nothing is written, and the preview says why.
+    await checked(i, sid, other, list);
+    await forTenant(shard, i.id).importJob.update({ where: { id: other }, data: { updatedAt: new Date() } });
+    const unit = await call(i.host, 'POST', '/api/v1/org/units', { cookie: sid, body: { parentId: i.root, typeId: i.types.get('faculty'), name: 'Medicine (made by hand)', code: 'MED' }, headers: { 'idempotency-key': randomUUID() } });
+    expect(unit.status).toBe(201);
+    expect((await commit(i, sid, other)).status).toBe(202);
+    await step(i, other);
+    const back = await job(i, other);
+    // The hand-made unit now holds MED: the row matches it ("already there"), so there's nothing left to write.
+    expect(back).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.nothing_to_commit', toCreate: 0, existing: 1 });
+    expect(await forTenant(shard, i.id).orgUnit.count({ where: { code: 'MED' } })).toBe(1);
+  });
+});
+
+describe('[Q13] who may see and do what', () => {
+  it('rows outside a person’s part are errors; another registrar sees it; a lecturer and another institution get 404', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const regSid = await signIn(i, reg, true);
+    const fac = await call(i.host, 'POST', '/api/v1/org/units', { cookie: regSid, body: { parentId: i.root, typeId: i.types.get('faculty'), name: 'Faculty of Science', code: 'SCI' }, headers: { 'idempotency-key': randomUUID() } });
+    const manager = await person(i, 'UNIT_MANAGER', { unit: String(fac.body.id) });
+    const mSid = await signIn(i, manager, true);
+    const list = { kind: 'list', name: { column: 0 }, code: { column: 1 }, parent: { column: 2 }, defaultTypeId: i.types.get('department') };
+    const id = await started(i, manager, mSid, ['Name,Code,Parent', 'Physics,PHY,SCI', 'Faculty of Arts,ART,'].join('\n'));
+    await checked(i, mSid, id, { ...list, type: undefined });
+    const rows = (await call(i.host, 'GET', `/api/v1/imports/${id}/rows`, { cookie: mSid })).body.data as { n: number; outcome: string; errors: { code: string }[] }[];
+    expect(rows.map((r) => [r.n, r.outcome, r.errors.map((e) => e.code)])).toEqual([
+      [2, 'CREATE', []],
+      [3, 'ERROR', ['import.org.out_of_scope']],
+    ]);
+
+    // The registrar holds the permission across the institution: they see it. A lecturer doesn't: 404, and no importers.
+    expect((await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: regSid })).status).toBe(200);
+    const lecturer = await person(i, 'LECTURER');
+    const lSid = await signIn(i, lecturer);
+    expect((await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: lSid })).status).toBe(404);
+    expect((await call(i.host, 'GET', '/api/v1/importers', { cookie: lSid })).body.data).toEqual([]);
+    expect((await call(i.host, 'POST', '/api/v1/imports', { cookie: lSid, body: { importer: 'org.units', fileId: randomUUID() } })).body.code).toBe('import.importer_unknown');
+
+    // Another institution's registrar: the same 404 as an import that doesn't exist.
+    const b = await institution();
+    const bReg = await person(b, 'REGISTRAR');
+    const bSid = await signIn(b, bReg);
+    const elsewhere = await call(b.host, 'GET', `/api/v1/imports/${id}`, { cookie: bSid });
+    const missing = await call(b.host, 'GET', `/api/v1/imports/${randomUUID()}`, { cookie: bSid });
+    expect([elsewhere.status, elsewhere.body.code]).toEqual([missing.status, missing.body.code]);
+    expect(elsewhere.status).toBe(404);
+  });
+});
+
+describe('[Q14, Q15] what’s kept, and where values never go', () => {
+  it('the report neutralises formulas; a refused file logs no value; unfinished imports expire; finished ones lose their rows and file, and keep their record', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg, true);
+    const marker = `MARKER${randomBytes(4).toString('hex')}`;
+    const list = { kind: 'list', name: { column: 0 }, code: { column: 1 }, type: { column: 2 }, defaultTypeId: i.types.get('department') };
+    // A row in error whose cells start like formulas.
+    const id = await started(i, reg, sid, ['Name,Code,Type', `"=HYPERLINK(""http://x.test"",""${marker}"")",HYP,Teaching Hospital`, '@SUM(1),SUM,Faculty'].join('\n'));
+    await checked(i, sid, id, list);
+    const report = await call(i.host, 'GET', `/api/v1/imports/${id}/report`, { cookie: sid });
+    // trim() also takes the byte-order mark the report starts with.
+    const lines = report.text.trim().split('\r\n');
+    expect(lines[0]).toBe('"Row","Why it can’t be imported","Name","Code","Type"');
+    expect(lines[1]).toMatch(/^"2","Not one of the institution’s unit types\. \(Teaching Hospital\)","'=HYPERLINK/);
+
+    // A file that isn't UTF-8 is refused with a code; the worker's logs and the import carry no value from it.
+    const spy = vi.spyOn(Logger.prototype, 'warn');
+    const bad = randomUUID();
+    const bytes = Buffer.concat([Buffer.from(`Name\n${marker}`, 'utf8'), Buffer.from([0xff, 0xfe])]);
+    const key = `tenants/${i.id}/c/${bad}/${randomUUID()}`;
+    await storage.put(storage.clean, key, bytes, 'text/csv');
+    await forTenant(shard, i.id).fileObject.create({
+      data: { id: bad, tenantId: i.id, bucketKey: key, cleanKey: key, originalName: 'bad.csv', mime: 'text/csv', sizeBytes: BigInt(bytes.length), state: 'CLEAN', sha256: createHash('sha256').update(bytes).digest(), detectedType: 'text/csv', ownerType: 'import', uploadedById: reg.id },
+    });
+    const res = await call(i.host, 'POST', '/api/v1/imports', { cookie: sid, body: { importer: 'org.units', fileId: bad } });
+    await step(i, String(res.body.id));
+    const failed = await job(i, String(res.body.id));
+    expect([failed.state, failed.failure]).toEqual(['FAILED', 'import.file.not_utf8']);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(marker);
+    spy.mockRestore();
+    const view = await call(i.host, 'GET', `/api/v1/imports/${String(res.body.id)}`, { cookie: sid });
+    expect(view.text).not.toContain(marker);
+
+    // Q14: an unfinished import past its 7 days expires; a finished one past retention loses its rows and its file.
+    const db = forTenant(shard, i.id);
+    await db.importJob.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await runner.pass(new Date());
+    expect((await job(i, id)).state).toBe('EXPIRED');
+    await runner.pass(new Date(Date.now() + 1000));
+    const purged = await job(i, id);
+    expect(purged.rowsPurgedAt).not.toBeNull();
+    expect(await db.importRow.count({ where: { importId: id } })).toBe(0);
+    expect((await db.fileObject.findUniqueOrThrow({ where: { id: purged.fileId } })).state).toBe('DELETED');
+    expect((await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: sid })).body).toMatchObject({ id, state: 'EXPIRED' });
+  });
+});

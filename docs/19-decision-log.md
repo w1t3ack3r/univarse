@@ -703,7 +703,8 @@ Alternatives considered: option — why not.
 
 **Consequences:**
 - A few hundred lines owned and tested, with fixtures for each messiness in the owner's synthetic pilot set, and for the bomb and entity cases.
-- One new dependency, reviewed and pinned.
+- One new dependency, `sax` 1.6.1, pinned exactly; and its type definitions, `@types/sax` 1.2.7 (MIT, development only), since `sax` ships none.
+- **Built in P2-S2's PR A:** the reader holds every workbook to these limits and, through the scan, to ClamAV's own (each part 25 MB unpacked, 100 MB in all: spec 0043 Q-A2). Merges fill down a column only; a merge across columns is a title or a note (Q-A1).
 
 **Alternatives considered:**
 - **ExcelJS or SheetJS:** far more code than reading cells needs, and formula and writing support the import never uses.

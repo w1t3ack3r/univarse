@@ -142,6 +142,8 @@ describe('[P5] the console role, in the database', () => {
         platform_tenant_offboarding: 'SU',
         // Spec 0038 Q-B7: the exports' mirror is the worker's; the console only reads it.
         platform_tenant_export: 'S',
+        // Spec 0043 Q16: an institution's imports, as counts, for the console's import monitor.
+        platform_tenant_import: 'S',
         // Spec 0038 PR C: the purge's record is the host job's (the migrator); the console only reads it.
         platform_tenant_purge: 'S',
         // Spec 0039 Q8: migration runs are the migrate job's (the migrator); the console only reads them.

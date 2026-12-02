@@ -40,6 +40,11 @@ import { pathToFileURL } from 'node:url';
 /** Every tenant table, children before parents; a table missing from here stops the rows step (never a row left). */
 export const PURGE_TABLE_ORDER = [
   'data_export',
+  // Spec 0043: an import's staged rows go with it (a cascade, so their own step may find none), and the imports
+  // before their files; the saved mappings stand alone.
+  'import_row',
+  'import_job',
+  'import_mapping',
   'notice_dismissal',
   'contact_change',
   'mfa_challenge',
@@ -69,6 +74,9 @@ export const PURGE_TABLE_ORDER = [
 type Deleter = (tx: TenantTx, tenantId: string) => Promise<{ count: number }>;
 const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org_unit'>, Deleter>> = {
   data_export: (tx, tenantId) => tx.dataExport.deleteMany({ where: { tenantId } }),
+  import_row: (tx, tenantId) => tx.importRow.deleteMany({ where: { tenantId } }),
+  import_job: (tx, tenantId) => tx.importJob.deleteMany({ where: { tenantId } }),
+  import_mapping: (tx, tenantId) => tx.importMapping.deleteMany({ where: { tenantId } }),
   notice_dismissal: (tx, tenantId) => tx.noticeDismissal.deleteMany({ where: { tenantId } }),
   contact_change: (tx, tenantId) => tx.contactChange.deleteMany({ where: { tenantId } }),
   mfa_challenge: (tx, tenantId) => tx.mfaChallenge.deleteMany({ where: { tenantId } }),
@@ -100,6 +108,7 @@ export const PURGED_PLATFORM_TABLES = [
   'platform_incident_tenant',
   'platform_tenant_suspension',
   'platform_tenant_export',
+  'platform_tenant_import',
   'tenant_profile_assignment',
   'provisioning_step',
   'provisioning_job',
@@ -371,6 +380,7 @@ export async function platformRows(platform: PlatformClient, slug: string, now =
         platform_incident_tenant: (await tx.platformIncidentTenant.deleteMany({ where: { tenantId: id } })).count,
         platform_tenant_suspension: (await tx.platformTenantSuspension.deleteMany({ where: { tenantId: id } })).count,
         platform_tenant_export: (await tx.platformTenantExport.deleteMany({ where: { tenantId: id } })).count,
+        platform_tenant_import: (await tx.platformTenantImport.deleteMany({ where: { tenantId: id } })).count,
         tenant_profile_assignment: (await tx.tenantProfileAssignment.deleteMany({ where: { tenantId: id } })).count,
         provisioning_step: (await tx.provisioningStep.deleteMany({ where: { job: { tenantId: id } } })).count,
         provisioning_job: (await tx.provisioningJob.deleteMany({ where: { tenantId: id } })).count,

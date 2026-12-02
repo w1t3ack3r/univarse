@@ -184,6 +184,7 @@ model Tenant {
   incidents                PlatformIncidentTenant[]
   offboardings             PlatformTenantOffboarding[]
   exports                  PlatformTenantExport[]
+  imports                  PlatformTenantImport[]
   purge                    PlatformTenantPurge?
   profileAssignments       TenantProfileAssignment[]
 
@@ -1122,6 +1123,29 @@ model PlatformTenantExport {
 
   @@index([tenantId, requestedAt])
   @@map("platform_tenant_export")
+}
+
+/// Spec 0043 Q16: an institution's import as the platform sees it: its importer, state, dates and counts. Never a row,
+/// a value or the file's name. Written by the worker; read by the console (S8's import monitor).
+model PlatformTenantImport {
+  id           String    @id @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  importer     String
+  state        String
+  createdAt    DateTime  @map("created_at") @db.Timestamptz(3)
+  endedAt      DateTime? @map("ended_at") @db.Timestamptz(3)
+  rows         Int?
+  toCreate     Int?      @map("to_create")
+  existing     Int?
+  skipped      Int?
+  errors       Int?
+  createdCount Int?      @map("created_count")
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("platform_tenant_import")
 }
 
 /// Spec 0038 Q9–Q13: an archived institution's purge, step by step (written by the host's purge job as the migrator).

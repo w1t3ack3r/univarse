@@ -55,12 +55,14 @@
     "pino": "^10.3.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sax": "1.6.1",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@swc/core": "^1.13.0",
     "@types/nodemailer": "^7.0.12",
     "@types/pg": "^8.15.0",
+    "@types/sax": "1.2.7",
     "@univarse/db-ops": "workspace:*",
     "ajv": "^8.20.0",
     "pg": "^8.16.0",

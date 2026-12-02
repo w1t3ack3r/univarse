@@ -12,7 +12,7 @@ Surfaces: **C** = platform console · **A** = `/apply` · **St** = `/student` ·
 
 | Feature | Pri | AC |
 |---------|-----|----|
-| Bulk import (CSV/XLSX) with template download, async validation, **preview**, row-level error report, commit | M | Invalid rows never commit. Re-uploading the same file is idempotent. Imports of 50k rows finish in < 5 min |
+| Bulk import (CSV/XLSX) with template download, async validation, **preview**, row-level error report, commit | M | Invalid rows never commit. Re-uploading the same file is idempotent. Imports of 50k rows finish in < 5 min. **Built in P2-S2** ([spec 0043](specs/0043-import-framework.md)): the engine and the org-units importer; the batched commit and the 50k-row test come with S3's staff importer (Q-A4) |
 | Export (CSV/XLSX/PDF) as an async job for large data sets | M | Export is authorised by the same permission as viewing. Exports are audited |
 | Saved filters, server-side pagination, search | M | |
 | Printable views (A4 print CSS) for slips, dockets, receipts, broadsheets | M | |
@@ -84,7 +84,7 @@ Planned in [spec 0040](specs/0040-phase-2-institution-setup.md), for universitie
 | Offices and appointments (HOD, Dean, Provost, Director, coordinators), with dates and acting appointments | M | An appointment grants its office's role scoped to its unit or programme, for its dates only. Audited, step-up |
 | Governance bodies (Council, Senate or Academic Board, Faculty Boards, committees) and their membership | M | Bodies, not tree levels. Approval chains name them |
 | Staff import & profiles, role assignment in bulk | M | Through the import framework. Imported staff are `PENDING_ACTIVATION` and invited; no passwords imported |
-| Generic import framework (upload → validate → preview → commit) | M | Idempotent, resumable, audited; each row's errors shown before commit; no values in logs; spreadsheets written are safe against formula injection |
+| Generic import framework (upload → validate → preview → commit) | M | Idempotent, resumable, audited; each row's errors shown before commit; no values in logs; spreadsheets written are safe against formula injection. **Built in P2-S2** ([spec 0043](specs/0043-import-framework.md)): messy sheets read as kept (title rows, merges down a column, none markers, hidden sheets), columns mapped once and the mapping kept, the org tree in a list or levels layout; an import never changes an existing record |
 | Settings UI for every `[CONFIG]` key, grouped, with defaults and help text | M | Changes are audited. Changes to grading/approval settings need step-up |
 | Integrations: payment gateways (keys encrypted, test/live), SMS sender ID, email from-address | M | Secrets are never shown back after save (write-only) |
 | Branding: logo, colors, institution letterhead for documents | M | |

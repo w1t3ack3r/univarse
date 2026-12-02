@@ -8,6 +8,10 @@ import { createPlatformClient, createTenantShardClient, withTenantTx } from '@un
 /** Children before parents, as the tenant database's foreign keys need. */
 const TENANT_TABLES = [
   'data_export',
+  // Spec 0043: an import's staged rows, the imports (before their files) and saved mappings.
+  'import_row',
+  'import_job',
+  'import_mapping',
   'contact_change',
   'notice_dismissal',
   'mfa_challenge',
@@ -37,10 +41,10 @@ export interface CleanupUrls {
 
 /**
  * Removes the test institutions whose slug starts with `prefix`. A prefix is required and must look like a test's
- * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`): nothing else is ever pruned. Returns how many were removed.
+ * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`): nothing else is ever pruned. Returns how many were removed.
  */
 export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promise<number> {
-  if (!/^(e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org)-[a-z0-9-]*$/.test(prefix)) throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
+  if (!/^(e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp)-[a-z0-9-]*$/.test(prefix)) throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
   if (!urls.platformMigratorUrl || !urls.tenantMigratorUrl) return 0;
   const platform = createPlatformClient(urls.platformMigratorUrl);
   const shard = createTenantShardClient(urls.tenantMigratorUrl);

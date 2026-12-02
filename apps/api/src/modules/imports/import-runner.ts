@@ -1,0 +1,308 @@
+// Spec 0043 Q4, Q5, Q10–Q12, Q14, Q16: the worker's side of an import. Every IMPORT_INTERVAL_MS, for each served
+// institution, it
+//   1. reads the files of imports waiting to be read, into staged rows;
+//   2. checks the rows of imports whose mapping is set;
+//   3. commits the imports asked to be committed (all at once: Q11), re-checking every row first (Q12);
+//   4. expires unfinished imports past their 7 days, and deletes the rows and file of finished ones past retention;
+//   5. mirrors what changed to the platform (Q16).
+// Postgres holds every state and the lease (as the file scan does), so a worker that dies mid-step leaves nothing a
+// later pass can't finish, and two workers never run one step twice. Work runs one import at a time per process,
+// never on the request path (Q17). Logs carry ids and counts, never a value from a row (Q15).
+import { createHash, randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { TenantModels, type PlatformClient, type TenantTx } from '@univarse/db';
+import { APP_CONFIG, type AppConfig } from '../../config/config.js';
+import { AuditWriter } from '../../shared/audit/audit-writer.js';
+import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/db.module.js';
+import { ProblemError } from '../../shared/errors/problem.js';
+import { backgroundPass } from '../../shared/observability/background.js';
+import { FileStorage } from '../files/file-storage.js';
+import { XLSX_MIME } from '../files/file-types.js';
+import type { Actor } from '../identity/actor.js';
+import { loadGrants } from '../identity/session.service.js';
+import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
+import { ImporterRegistry, MappingProblem, type Importer } from './importer.js';
+import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS } from './imports.service.js';
+import { readCsv } from './read/csv.js';
+import { ReadError, type ReadBook } from './read/sheet.js';
+import { readXlsx } from './read/xlsx.js';
+
+type JobRow = TenantModels.Prisma.ImportJobGetPayload<object>;
+const SERVED = ['ACTIVE', 'ONBOARDING', 'OFFBOARDING'] as const;
+const LEASE_MS = 5 * 60_000;
+const MAX_ATTEMPTS = 3;
+const RECENT_MS = 86_400_000;
+const CODE = /^[a-z][a-z0-9_.]{2,80}$/;
+
+interface Tenant {
+  readonly id: string;
+  readonly shardId: string;
+}
+
+@Injectable()
+export class ImportRunner {
+  private readonly logger = new Logger('Imports');
+  private timer: NodeJS.Timeout | null = null;
+  private running: Promise<unknown> | null = null;
+
+  constructor(
+    @Inject(PLATFORM_DB) private readonly platform: PlatformClient,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly shards: ShardRegistry,
+    private readonly storage: FileStorage,
+    private readonly audit: AuditWriter,
+    private readonly registry: ImporterRegistry,
+    private readonly mirror: ImportMirror,
+  ) {}
+
+  /** One pass over every served institution. One institution's failure holds no other. */
+  async pass(now = new Date()): Promise<{ steps: number; expired: number; purged: number; mirrored: number }> {
+    const c = { steps: 0, expired: 0, purged: 0, mirrored: 0 };
+    let failed = 0;
+    const served = await this.platform.tenant.findMany({ where: { status: { in: [...SERVED] }, ...ON_SERVABLE_SHARD }, select: { id: true, shardId: true } });
+    for (const t of served) {
+      try {
+        c.steps += await this.runDue(t, now);
+        c.expired += await this.expire(t, now);
+        c.purged += await this.purge(t, now);
+        c.mirrored += await this.mirrorRecent(t, now);
+      } catch (err) {
+        failed++;
+        this.logger.warn({ event: 'imports.pass_tenant_failed', tenantId: t.id, error: err instanceof Error ? err.name : 'unknown' }, 'An import pass failed for an institution; the next pass tries again');
+      }
+    }
+    if (failed) throw new Error(`${String(failed)} import pass(es) failed`);
+    return c;
+  }
+
+  /** The steps due now: a step's lease free or lapsed. */
+  async runDue(t: Tenant, now = new Date()): Promise<number> {
+    const due = await this.shards.tx(t.shardId, t.id, (tx) =>
+      tx.importJob.findMany({
+        where: { state: { in: ['READING', 'VALIDATING', 'COMMITTING'] }, OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] },
+        orderBy: { updatedAt: 'asc' },
+        select: { id: true, state: true },
+        take: 20,
+      }),
+    );
+    for (const j of due) await this.step(t, j.id, j.state, now);
+    return due.length;
+  }
+
+  /** One step of one import, under a lease. Tests call it directly. */
+  async step(t: Tenant, id: string, state: JobRow['state'], now = new Date()): Promise<void> {
+    const token = randomUUID();
+    const claimed = await this.shards.tx(t.shardId, t.id, async (tx) => {
+      const k = await tx.$executeRaw`
+        UPDATE import_job SET lease_token = ${token}::uuid, lease_until = ${new Date(now.getTime() + LEASE_MS)}, attempts = attempts + 1, updated_at = ${now}
+        WHERE id = ${id}::uuid AND state = ${state}::"ImportState" AND (lease_until IS NULL OR lease_until < ${now})`;
+      return k === 1 ? tx.importJob.findUnique({ where: { id } }) : null;
+    });
+    if (!claimed) return;
+    const importer = this.registry.get(claimed.importer);
+    try {
+      if (!importer) throw new Error('unknown importer');
+      if (state === 'READING') await this.read(t, claimed, importer, token, now);
+      else if (state === 'VALIDATING') await this.check(t, claimed, importer, token, now);
+      else if (state === 'COMMITTING') await this.commit(t, claimed, importer, token, now);
+    } catch (err) {
+      if (err instanceof ReadError) await this.finish(t, id, token, { state: 'FAILED', failure: err.code, endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS) }, now);
+      else if (err instanceof MappingProblem) await this.finish(t, id, token, { state: 'MAPPING', commitProblem: 'import.mapping_invalid' }, now);
+      else if (state === 'COMMITTING' && err instanceof ProblemError && CODE.test(err.code)) {
+        // Q12: the data changed under the commit in a way the check didn't see (a rule the use case refused); nothing
+        // was written (one transaction): back to the preview, saying why.
+        await this.finish(t, id, token, { state: 'PREVIEW_READY', commitProblem: err.code }, now);
+      } else if (claimed.attempts >= MAX_ATTEMPTS) {
+        this.logger.warn({ event: 'imports.step_failed', tenantId: t.id, importId: id, step: state, error: err instanceof Error ? err.name : 'unknown' }, 'An import step failed for the last time');
+        await this.finish(t, id, token, { state: 'FAILED', failure: 'import.failed', endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS) }, now);
+      } else {
+        this.logger.warn({ event: 'imports.step_retry', tenantId: t.id, importId: id, step: state, error: err instanceof Error ? err.name : 'unknown' }, 'An import step failed; a later pass tries again');
+        await this.finish(t, id, token, {}, now);
+      }
+    }
+    await this.mirrorOne(t, id, now);
+  }
+
+  /** Q2, Q4, Q5: the file, read once into staged rows (every non-blank row of every sheet). */
+  private async read(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
+    const file = await this.shards.tx(t.shardId, t.id, (tx) => tx.fileObject.findUnique({ where: { id: job.fileId } }));
+    if (!file || file.state !== 'CLEAN' || !file.cleanKey || !file.sha256) throw new ReadError('import.file.malformed');
+    const got = await this.storage.readBounded(this.storage.clean, file.cleanKey, Number(file.sizeBytes));
+    // The bytes are the ones scanned and hashed at upload, or nothing is read.
+    if (got.kind !== 'ok' || !createHash('sha256').update(got.bytes).digest().equals(Buffer.from(job.fileSha256))) throw new Error('import file changed or missing');
+    const limits = { maxRows: importer.maxRows };
+    const book: ReadBook = file.detectedType === XLSX_MIME ? await readXlsx(new Uint8Array(got.bytes), limits) : readCsv(new Uint8Array(got.bytes), limits);
+    if (book.sheets.length > MAX_SHEETS) throw new ReadError('import.file.too_many_sheets');
+    await this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, job.id, token))) return;
+      const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
+      for (let i = 0; i < rows.length; i += 1000) await tx.importRow.createMany({ data: rows.slice(i, i + 1000) });
+      const sheets = book.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, rows: s.rows.length, formulasWithoutValue: s.formulasWithoutValue }));
+      await tx.importJob.update({ where: { id: job.id }, data: { state: 'MAPPING', sheets, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } } });
+      await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.read', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, sheets: sheets.length, rows: rows.length } });
+    });
+  }
+
+  /** Q5–Q9, Q13: every row below the header checked, as the person who made the import sees the tree. */
+  private async check(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
+    await this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, job.id, token))) return;
+      const { sheet, headerRow, layout } = this.mapping(job);
+      const rows = await this.sourceRows(tx, job.id, sheet, headerRow);
+      const actor = await this.actor(tx, t.id, job.createdBy, null);
+      const checked = await importer.check({ tx, tenantId: t.id, actor, now }, rows, importer.layout.parse(layout));
+      await this.writeOutcomes(tx, job.id, sheet, checked.rows);
+      const c = checked.counts;
+      await tx.importJob.update({
+        where: { id: job.id },
+        data: { state: 'PREVIEW_READY', rows: c.rows, toCreate: c.toCreate, existing: c.existing, skipped: c.skipped, errors: c.errors, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
+      });
+      await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.checked', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, ...c } });
+    });
+  }
+
+  /** Q10–Q12: one transaction: every row checked again; then written, or back to the preview if anything changed. */
+  private async commit(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
+    if (importer.mode !== 'atomic') throw new Error('batched commits come with their first importer (Q-A4)');
+    if (!job.committedBy || !job.committedAt || !job.takesEffect) throw new Error('a commit without its request');
+    const committedBy = job.committedBy;
+    const takesEffect = job.takesEffect.toISOString().slice(0, 10);
+    await this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, job.id, token))) return;
+      const { sheet, headerRow, layout } = this.mapping(job);
+      const rows = await this.sourceRows(tx, job.id, sheet, headerRow);
+      // Q-A3: as the person who committed: their grants now, and the MFA and step-up their request carried.
+      const actor = await this.actor(tx, t.id, committedBy, job.committedAt);
+      const ctx = { tx, tenantId: t.id, actor, now };
+      const fresh = await importer.check(ctx, rows, importer.layout.parse(layout));
+      const before = await tx.importRow.findMany({ where: { importId: job.id, sheet, outcome: 'ERROR' }, select: { n: true } });
+      const wasError = new Set(before.map((r) => r.n));
+      const newErrors = fresh.rows.filter((r) => r.outcome === 'ERROR' && !wasError.has(r.n));
+      const problem = newErrors.length > 0 ? 'import.data_changed' : fresh.counts.toCreate === 0 ? 'import.nothing_to_commit' : fresh.counts.errors > 0 && !job.skipErrors ? 'import.has_errors' : null;
+      if (problem) {
+        await this.writeOutcomes(tx, job.id, sheet, fresh.rows);
+        const c = fresh.counts;
+        await tx.importJob.update({
+          where: { id: job.id },
+          data: { state: 'PREVIEW_READY', commitProblem: problem, rows: c.rows, toCreate: c.toCreate, existing: c.existing, skipped: c.skipped, errors: c.errors, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
+        });
+        await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.commit.returned', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, problem, newErrors: newErrors.length } });
+        return;
+      }
+      const created = await importer.commit(ctx, fresh.plan, { importId: job.id, takesEffect, meta: undefined });
+      for (const [n, ids] of created) await tx.importRow.updateMany({ where: { importId: job.id, sheet, n }, data: { createdIds: [...ids] } });
+      const createdCount = [...created.values()].reduce((a, ids) => a + ids.length, 0);
+      await this.writeOutcomes(tx, job.id, sheet, fresh.rows);
+      const c = fresh.counts;
+      await tx.importJob.update({
+        where: { id: job.id },
+        data: { state: 'DONE', createdCount, rows: c.rows, toCreate: c.toCreate, existing: c.existing, skipped: c.skipped, errors: c.errors, endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS), leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
+      });
+      await this.audit.write(tx, t.id, { actorType: 'USER', actorId: committedBy, action: 'import.committed', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, takesEffect, created: createdCount, existing: c.existing, skipped: c.skipped, errors: c.errors } });
+    });
+  }
+
+  /** Q14: an unfinished import past its 7 days. */
+  private async expire(t: Tenant, now: Date): Promise<number> {
+    return this.shards.tx(t.shardId, t.id, async (tx) => {
+      const due = await tx.importJob.findMany({ where: { state: { in: ['READING', 'MAPPING', 'VALIDATING', 'PREVIEW_READY'] }, expiresAt: { lt: now } }, select: { id: true, importer: true } });
+      for (const j of due) {
+        await tx.importJob.update({ where: { id: j.id }, data: { state: 'EXPIRED', endedAt: now, purgeAfter: now, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } } });
+        await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.expired', entityType: 'import_job', entityId: j.id, after: { importer: j.importer } });
+      }
+      return due.length;
+    });
+  }
+
+  /** Q14: a finished import's rows and file, past the retention. Its record (who, when, counts) stays. */
+  private async purge(t: Tenant, now: Date): Promise<number> {
+    return this.shards.tx(t.shardId, t.id, async (tx) => {
+      const due = await tx.importJob.findMany({ where: { purgeAfter: { lt: now }, rowsPurgedAt: null }, select: { id: true, fileId: true, importer: true }, take: 50 });
+      for (const j of due) {
+        const rows = await tx.importRow.deleteMany({ where: { importId: j.id } });
+        // The file: deleted as its owner would, its objects removed by the file clean-up (spec 0010).
+        await tx.fileObject.updateMany({ where: { id: j.fileId, state: { notIn: ['DELETED'] } }, data: { state: 'DELETED', deletedAt: now, reservedBytes: 0, leaseToken: null, leaseUntil: null, updatedAt: now } });
+        await tx.importJob.update({ where: { id: j.id }, data: { rowsPurgedAt: now, updatedAt: now } });
+        await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.purged', entityType: 'import_job', entityId: j.id, after: { importer: j.importer, rows: rows.count } });
+      }
+      return due.length;
+    });
+  }
+
+  private async mirrorRecent(t: Tenant, now: Date): Promise<number> {
+    const rows = await this.shards.tx(t.shardId, t.id, (tx) => tx.importJob.findMany({ where: { updatedAt: { gt: new Date(now.getTime() - RECENT_MS) } }, select: IMPORT_MIRRORED }));
+    for (const r of rows) await this.mirror.write(t.id, r, now);
+    return rows.length;
+  }
+
+  private async mirrorOne(t: Tenant, id: string, now: Date): Promise<void> {
+    const r = await this.shards.tx(t.shardId, t.id, (tx) => tx.importJob.findUnique({ where: { id }, select: IMPORT_MIRRORED }));
+    if (r) await this.mirror.write(t.id, r, now).catch((err: unknown) => this.logger.warn({ event: 'imports.mirror_failed', tenantId: t.id, importId: id, error: err instanceof Error ? err.name : 'unknown' }, 'Mirroring an import failed; the next pass tries again'));
+  }
+
+  // ─── Helpers
+
+  /** The step still holds its lease (a worker that lost it writes nothing). */
+  private async holds(tx: TenantTx, id: string, token: string): Promise<boolean> {
+    const r = await tx.$queryRaw<{ ok: boolean }[]>`SELECT true AS ok FROM import_job WHERE id = ${id}::uuid AND lease_token = ${token}::uuid FOR UPDATE`;
+    return r.length === 1;
+  }
+
+  private async finish(t: Tenant, id: string, token: string, data: TenantModels.Prisma.ImportJobUpdateInput, now: Date): Promise<void> {
+    await this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, id, token))) return;
+      const changes = Object.keys(data).length > 0;
+      await tx.importJob.update({ where: { id }, data: { ...data, leaseToken: null, leaseUntil: null, updatedAt: now, ...(changes ? { version: { increment: 1 } } : {}) } });
+      if (data.state === 'FAILED') await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.failed', entityType: 'import_job', entityId: id, after: { failure: data.failure } });
+    });
+  }
+
+  private mapping(job: JobRow): { sheet: number; headerRow: number; layout: unknown } {
+    const m = job.mapping as { sheet?: unknown; headerRow?: unknown; layout?: unknown } | null;
+    if (!m || typeof m.sheet !== 'number' || typeof m.headerRow !== 'number') throw new MappingProblem('no mapping');
+    return { sheet: m.sheet, headerRow: m.headerRow, layout: m.layout };
+  }
+
+  private async sourceRows(tx: TenantTx, importId: string, sheet: number, headerRow: number) {
+    const rows = await tx.importRow.findMany({ where: { importId, sheet, n: { gt: headerRow } }, orderBy: { n: 'asc' }, select: { n: true, cells: true } });
+    return rows.map((r) => ({ n: r.n, cells: cellsOf(r.cells) }));
+  }
+
+  /** Q5: every row's outcome, notes and preview, in one statement. */
+  private async writeOutcomes(tx: TenantTx, importId: string, sheet: number, rows: readonly { n: number; outcome: string; errors: readonly unknown[]; warnings: readonly unknown[]; preview: unknown }[]): Promise<void> {
+    if (!rows.length) return;
+    const data = JSON.stringify(rows.map((r) => ({ n: r.n, o: r.outcome, notes: { errors: r.errors, warnings: r.warnings }, p: r.preview ?? null })));
+    await tx.$executeRaw`
+      UPDATE import_row AS r SET outcome = v.o::"ImportRowOutcome", notes = v.notes, preview = v.p
+      FROM jsonb_to_recordset(${data}::jsonb) AS v(n int, o text, notes jsonb, p jsonb)
+      WHERE r.import_id = ${importId}::uuid AND r.sheet = ${sheet} AND r.n = v.n`;
+  }
+
+  /**
+   * The person the step runs for (Q13): their grants as they are now. A commit (Q-A3) carries the MFA its request
+   * passed, at the moment the API accepted it; a check needs none (it decides scope by grants alone).
+   */
+  private async actor(tx: TenantTx, tenantId: string, userId: string, mfaAt: Date | null): Promise<Actor> {
+    const { grants } = await loadGrants(tx, userId);
+    const user = await tx.userAccount.findUnique({ where: { id: userId }, select: { username: true, displayName: true } });
+    return { tenantId, userId, sessionId: '', username: user?.username ?? '', displayName: user?.displayName ?? '', mfaAt, restricted: false, stepUpAt: mfaAt, grants };
+  }
+
+  /** Starts the pass's loop. Off when IMPORT_INTERVAL_MS is 0. */
+  start(): void {
+    const interval = this.config.IMPORT_INTERVAL_MS;
+    if (interval <= 0) return;
+    const tick = () => {
+      this.running = backgroundPass(this.logger, 'imports.pass_failed', () => this.pass()).finally(() => {
+        if (this.timer !== null) this.timer = setTimeout(tick, interval);
+      });
+    };
+    this.timer = setTimeout(tick, 0);
+  }
+
+  async stop(): Promise<void> {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    await this.running;
+  }
+}

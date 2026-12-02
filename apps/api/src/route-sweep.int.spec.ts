@@ -12,6 +12,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createPlatformClient, createTenantShardClient, type PlatformClient, type TenantShardClient } from '@univarse/db';
 import { NoticeBoard } from './modules/notices/notice-board.service.js';
 import { forTenant } from '@univarse/db';
+import { lagosToday } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type CreateAppOptions } from './bootstrap.js';
 import { loadConfig, type AppConfig } from './config/config.js';
@@ -273,6 +274,39 @@ async function orgSession(): Promise<string> {
     orgSteppedAt = Date.now();
   }
   return orgA.session;
+}
+/** Spec 0043: an import's clean file of the person's own, as the scan would leave it. */
+async function importFile(who: Person): Promise<string> {
+  return (
+    await db('A').fileObject.create({
+      data: { tenantId: tenant.A, bucketKey: `sweep/import/${randomUUID()}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 16n, state: 'CLEAN', cleanKey: `sweep/import/clean/${randomUUID()}`, sha256: new Uint8Array(randomBytes(32)), detectedType: 'text/csv', ownerType: 'import', uploadedById: who.id },
+    })
+  ).id;
+}
+/** Spec 0043: an import of the person's, mapped or not, its two rows read (a header and one unit). */
+async function importAt(who: Person, state: 'MAPPING' | 'PREVIEW_READY'): Promise<string> {
+  const fileId = await importFile(who);
+  const preview = state === 'PREVIEW_READY';
+  const job = await db('A').importJob.create({
+    data: {
+      tenantId: tenant.A,
+      importer: 'org.units',
+      fileId,
+      fileSha256: new Uint8Array(randomBytes(32)),
+      createdBy: who.id,
+      state,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      sheets: [{ index: 0, name: 'CSV', hidden: false, rows: 2, formulasWithoutValue: 0 }],
+      ...(preview ? { mapping: { sheet: 0, headerRow: 1, layout: { kind: 'list', name: { column: 0 }, code: { column: 1 }, defaultTypeId: org.department } }, rows: 1, toCreate: 1, existing: 0, skipped: 0, errors: 0 } : {}),
+    },
+  });
+  await db('A').importRow.createMany({
+    data: [
+      { tenantId: tenant.A, importId: job.id, sheet: 0, n: 1, cells: ['Name', 'Code'] },
+      { tenantId: tenant.A, importId: job.id, sheet: 0, n: 2, cells: [`Sweep import ${run}`, ''], ...(preview ? { outcome: 'CREATE' as const, notes: { errors: [], warnings: [] } } : {}) },
+    ],
+  });
+  return job.id;
 }
 async function orgUnit(opts: { parent?: string; type?: string; name?: string; code?: string } = {}): Promise<string> {
   const res = await send({
@@ -1070,6 +1104,204 @@ const DECLS: Record<RouteKey, Decl> = {
     },
   },
 
+  // Spec 0043: imports. Signed-in routes; the use case decides by the importer's permission (Q-A5). Imports and
+  // files are the sweep's own, written in the state each route needs.
+  'GET /api/v1/importers': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/importers', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/importers', cookie: orgA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect((json(r).data as { key: string }[]).map((i) => i.key)).toContain('org.units');
+      },
+    }),
+  },
+  'GET /api/v1/importers/:key/template': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/importers/org.units/template', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/importers/org.units/template', cookie: orgA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(r.body).toContain('"Name"');
+      },
+    }),
+  },
+  'POST /api/v1/imports': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/imports', ...(cookie ? { cookie } : {}), body: { importer: 'org.units', fileId: randomUUID() } }),
+    prepare: async () => {
+      const fileId = await importFile(orgA);
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/imports', cookie: orgA.session, body: { importer: 'org.units', fileId } },
+        verify: async (r) => {
+          expectStatus(r, 202);
+          expect(json(r)).toMatchObject({ importer: 'org.units', state: 'READING' });
+          expect(await db('A').importJob.count({ where: { fileId } })).toBe(1);
+        },
+      };
+    },
+  },
+  'GET /api/v1/imports': {
+    auth: 'session',
+    classes: [],
+    strictQuery: true,
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/imports', ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'MAPPING');
+      return {
+        req: { method: 'GET', host: A, url: '/api/v1/imports', cookie: orgA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect((json(r).data as { id: string }[]).map((i) => i.id)).toContain(id);
+        },
+      };
+    },
+  },
+  'GET /api/v1/imports/:id': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/imports/${randomUUID()}`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'MAPPING');
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/imports/${id}`, cookie: orgA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, state: 'MAPPING', fileName: 'units.csv' });
+        },
+      };
+    },
+  },
+  'GET /api/v1/imports/:id/sheets/:sheet': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/imports/${randomUUID()}/sheets/0`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'MAPPING');
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/imports/${id}/sheets/0`, cookie: orgA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ suggestedHeaderRow: 1, savedMapping: null });
+        },
+      };
+    },
+  },
+  'PUT /api/v1/imports/:id/mapping': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PUT', host: A, url: `/api/v1/imports/${randomUUID()}/mapping`, ...(cookie ? { cookie } : {}), body: { sheet: 0, headerRow: 1, layout: { kind: 'list', name: { column: 0 }, defaultTypeId: org.department } }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'MAPPING');
+      return {
+        req: { method: 'PUT', host: A, url: `/api/v1/imports/${id}/mapping`, cookie: orgA.session, body: { sheet: 0, headerRow: 1, layout: { kind: 'list', name: { column: 0 }, defaultTypeId: org.department } }, headers: { 'if-match': '"v0"' } },
+        verify: (r) => {
+          expectStatus(r, 202);
+          expect(json(r)).toMatchObject({ id, state: 'VALIDATING' });
+        },
+      };
+    },
+  },
+  'GET /api/v1/imports/:id/rows': {
+    auth: 'session',
+    classes: [],
+    strictQuery: true,
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/imports/${randomUUID()}/rows`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'PREVIEW_READY');
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/imports/${id}/rows`, cookie: orgA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect((json(r).data as { n: number; outcome: string }[]).map((x) => [x.n, x.outcome])).toEqual([[2, 'CREATE']]);
+        },
+      };
+    },
+  },
+  'GET /api/v1/imports/:id/report': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/imports/${randomUUID()}/report`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'PREVIEW_READY');
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/imports/${id}/report`, cookie: orgA.session },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(r.headers['content-type']).toContain('text/csv');
+          expect(await db('A').auditEvent.count({ where: { action: 'import.report.downloaded', entityId: id } })).toBe(1);
+        },
+      };
+    },
+  },
+  'POST /api/v1/imports/:id/commit': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/imports/${randomUUID()}/commit`, ...(cookie ? { cookie } : {}), body: { takesEffect: lagosToday(new Date()), skipRowsInError: false }, headers: { 'if-match': '"v0"', 'idempotency-key': randomUUID() } }),
+    prepare: async () => {
+      // Q11: one open commit per importer; no worker runs here, so an earlier fixture's is ended as a crash would leave it.
+      await db('A').importJob.updateMany({ where: { state: 'COMMITTING' }, data: { state: 'FAILED', failure: 'import.failed', endedAt: new Date() } });
+      const id = await importAt(orgA, 'PREVIEW_READY');
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/imports/${id}/commit`, cookie: await orgSession(), body: { takesEffect: lagosToday(new Date()), skipRowsInError: false }, headers: { 'if-match': '"v0"', 'idempotency-key': randomUUID() } },
+        verify: (r) => {
+          expectStatus(r, 202);
+          expect(json(r)).toMatchObject({ id, state: 'COMMITTING' });
+        },
+      };
+    },
+  },
+  'POST /api/v1/imports/:id/cancel': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/imports/${randomUUID()}/cancel`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'MAPPING');
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/imports/${id}/cancel`, cookie: orgA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, state: 'CANCELLED' });
+        },
+      };
+    },
+  },
+  'GET /api/v1/import-mappings': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/import-mappings', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/import-mappings', cookie: orgA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(Array.isArray(json(r).data)).toBe(true);
+      },
+    }),
+  },
+  'DELETE /api/v1/import-mappings/:id': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'DELETE', host: A, url: `/api/v1/import-mappings/${randomUUID()}`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const m = await db('A').importMapping.create({ data: { tenantId: tenant.A, importer: 'org.units', name: 'Sweep', signature: `sweep|${randomUUID()}`, mapping: { sheet: 0 }, savedBy: orgA.id } });
+      return {
+        req: { method: 'DELETE', host: A, url: `/api/v1/import-mappings/${m.id}`, cookie: orgA.session },
+        verify: async (r) => {
+          expectStatus(r, 204);
+          expect(await db('A').importMapping.count({ where: { id: m.id } })).toBe(0);
+        },
+      };
+    },
+  },
+
   // Spec 0042: the org tree. Scoped routes; each write on a unit of the sweep's own, made fresh for every call.
   'GET /api/v1/org/units': {
     auth: 'session',
@@ -1423,6 +1655,16 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'GET /api/v1/files/:id/content': { role: 'STUDENT' },
     'DELETE /api/v1/files/:id': { role: 'STUDENT' },
     'GET /api/v1/settings/:key': { role: 'REGISTRAR' },
+    // Spec 0043: imports (a valid body where one is parsed before the import is looked up).
+    'GET /api/v1/importers/:key/template': { role: 'REGISTRAR' },
+    'GET /api/v1/imports/:id': { role: 'REGISTRAR' },
+    'GET /api/v1/imports/:id/sheets/:sheet': { role: 'REGISTRAR' },
+    'PUT /api/v1/imports/:id/mapping': { role: 'REGISTRAR', body: { sheet: 0, headerRow: 1, layout: { kind: 'list', name: { column: 0 }, defaultTypeId: randomUUID() } }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/imports/:id/rows': { role: 'REGISTRAR' },
+    'GET /api/v1/imports/:id/report': { role: 'REGISTRAR' },
+    'POST /api/v1/imports/:id/commit': { role: 'REGISTRAR', stepUp: true, body: { takesEffect: lagosToday(new Date()), skipRowsInError: false }, headers: { 'if-match': '"v0"', 'idempotency-key': randomUUID() } },
+    'POST /api/v1/imports/:id/cancel': { role: 'REGISTRAR' },
+    'DELETE /api/v1/import-mappings/:id': { role: 'REGISTRAR' },
     'PUT /api/v1/settings/:key': { role: 'REGISTRAR', body: { value: SETTING_A }, headers: { 'if-match': '"v0"' } },
     'DELETE /api/v1/settings/:key': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
     'PUT /api/v1/admin/products/:product': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { enabled: true } },

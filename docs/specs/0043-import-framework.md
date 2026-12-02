@@ -1,6 +1,6 @@
 # Spec 0043: Phase 2's P2-S2, the import framework
 
-**Status:** **Approved by the owner on 2026-11-30, all as written** (Q1 to Q18, ADR-040). **PR 0** (the old `org_unit` columns' first step) is built, for review ("PR 0: what was built", below).
+**Status:** **Approved by the owner on 2026-11-30, all as written** (Q1 to Q18, ADR-040). **PR 0 merged** (#212; its decisions Q-01 to Q-04 approved by the owner on 2026-12-01). **PR A** (the engine and the org-units importer) is built, for review ("PR A: what was built", below).
 **Phase:** 2, slice **P2-S2** of [spec 0040](0040-phase-2-institution-setup.md) ("The import framework").
 **Builds on:**
 
@@ -45,7 +45,7 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
 - **[03](../03-domain-model.md)** plans `ImportJob` (type, file, status `UPLOADED`→`DONE`/`FAILED`, totals, error report); **[05](../05-modules-and-features.md) §1** asks for a template download, async validation, a preview, a row-level error report, idempotent re-upload, and 50,000 rows in under 5 minutes; **[06 §8](../06-api-guidelines.md)** sketches `POST /api/v1/imports` → 202; **[06 §7](../06-api-guidelines.md)** limits export and import to 10 an hour per user.
 - **The export mirror** (spec 0038): the worker copies an export's state and counts to the platform, never its content.
 
-## Decisions (for approval)
+## Decisions (approved)
 
 | # | Decision | Recommendation, and why |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
 | Q17 | **Products (ADR-020):**<ul><li>the engine is Core's;</li><li>an importer is defined by the module that owns its records: its fields, synonyms, checks, and the use case it commits through;</li><li>the engine never reads or writes another product's tables;</li><li>reading, checking and committing run on the worker's import queue at low concurrency, never on the request path.</li></ul> | A heavy import can't slow the screens, and a later product adds its importer without touching the engine. |
 | Q18 | **The two P2-S1 follow-ups** (owner, 2026-11-30):<ul><li>**PR 0, before the engine:**<ul><li>the code stops using `org_unit`'s old `kind`, `type` and `status`, and their migration gives them defaults;</li><li>a data fix corrects the invalid codes left in development databases by old test runs;</li><li>the two `NOT VALID` code checks are validated (spec 0042 Q16, Q-A10).</li></ul>**Step 2** drops the columns and their enums once both of the stack's rollback releases are PR 0's or later, about two releases on.</li><li>**In PR B:** the workspace top bar's height becomes a shared token, and the Structure panel's `top: 96px` uses it.</li></ul> | As decided. The import screens are the next panel to stay in view beside a long list. |
 
-## ADR-040 (proposed): spreadsheets are read by our own XLSX reader, on zip.js and sax
+## ADR-040 (accepted): spreadsheets are read by our own XLSX reader, on zip.js and sax
 
 - **Context:** S2 reads XLSX from institutions' staff. The common libraries (SheetJS, ExcelJS) read and write every feature, formulas included, and bring a large dependency tree. SheetJS's npm releases are no longer maintained there.
 - **Decision:** a reader of what an import needs, in the API's import module:
@@ -240,7 +240,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - the route sweep's two file cases need ClamAV, and run in CI.
 - **Rollback:** neither the P2-S1 release (`0460be6`) nor the one before it (`e94e732`) reads the old columns except as part of the whole row, so the defaults keep a rollback working.
 
-### Decisions made while building PR 0, for the owner's approval
+### Decisions made while building PR 0 (approved by the owner on 2026-12-01)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -249,10 +249,56 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 | Q-03 | **The migration clears a code the checks refuse, rather than failing.** It applies only to an unlocked unit, and it touches no row on the stack. | Old test leftovers mustn't block a developer's `db:migrate`; no unit's code is locked before Phase 3. |
 | Q-04 | **The export drops the three columns now, not at Step 2.** | Since Step 1 they hold defaults, not the institution's data; exporting them would suggest a meaning they no longer have. |
 
+## PR A: what was built
+
+- **The pure pieces** (`packages/domain/src/imports/`):
+  - `cells.ts`: none markers, the clean-ups, value maps, the header row's suggestion and a mapping's header signature (Q5, Q6);
+  - `org-plan.ts`: the org importer's plan (Q7 to Q9, Q13). Both layouts; types from a column, a name or a level; matching by code or by name, never changing what exists; the tree's rules and the person's scope as row errors; dependants of a failed unit failed too; parents first.
+  - 19 unit tests, and a mutation check (14 mutants, all caught).
+- **The readers** (`apps/api/src/modules/imports/read/`, ADR-040):
+  - **CSV:** RFC 4180, strict UTF-8.
+  - **XLSX:** `zip.js` and `sax` 1.6.1 (pinned, with `@types/sax` 1.2.7 for its types).
+    - The archive's limits are checked before inflating; each entry is capped at its declared size, and all of them at 200 MB.
+    - Refused: encryption, macros, a `DOCTYPE`.
+    - Read: sheets and their hidden flag, shared strings without phonetic guides, dates, a formula's saved value (never run), strike-through, and vertical merges (Q-A1).
+  - 11 tests, with every workbook built by the test. Mutation check: 18 mutants, all caught.
+  - **Locally, against the owner's pilot structure sheet:** 4 faculties, 20 departments (one without a code), General Studies as a directorate and Entrepreneurship as a centre under the institution, the note and heading rows skipped (acceptance 12).
+- **Uploads for imports:** `purpose: 'import'` takes CSV or XLSX up to 20 MB, marks the file as an import's, and the scan checks its bytes against the import types. Documents are unchanged, and an import's file isn't listed among them.
+- **The data:** `import_job`, `import_row`, `import_mapping` (forced RLS, tenant-scoped keys, column grants, a trigger keeping the steps in order) and the platform's `platform_tenant_import`. A `commit_problem` column says why a commit went back to its preview.
+- **The engine:**
+  - `ImporterRegistry`: importers are registered by the modules that own them;
+  - `ImportsService`: the request path;
+  - `ImportRunner`: the worker, every `IMPORT_INTERVAL_MS` (2 s), one import at a time under a Postgres lease. It reads, checks, commits all at once after re-checking every row (Q12), expires, deletes rows and files after retention, and mirrors.
+  - `OrgUnitsImporter`, in the org module, commits through `OrgUnitService.createWithin`, the Structure page's own create moved into a method that runs inside the caller's transaction.
+- **The API:** 13 routes (the table above), the contract, words for every code, and `IMPORT_NOTE_MESSAGES` for the row notes (the report and the screens build messages from codes). `contracts:gen`.
+- **Everywhere a tenant table must appear:**
+  - the export: `import_job` and `import_mapping`, with `import_row` left out as plumbing (a staged copy, deleted after 30 days);
+  - the purge, with the platform mirror among its platform tables;
+  - the test clean-up (`imp-` added), the isolation sweep, the route sweep (every route, legitimate and with tenant hints, and each path parameter's 404), and the OpenAPI document's tests.
+- **Integration tests** (`imports.int.spec.ts`), against the real database and storage:
+  - the whole flow, end to end;
+  - commits: skipped errors, step-up, one at a time, a replayed key, data changed under the preview;
+  - who sees what: scope, another registrar, a lecturer, another institution;
+  - formulas neutralised in the report, no value in the logs, expiry and retention.
+  - Mutation check: 6 mutants, all caught.
+- **Not in PR A:** the batched commit and the 50,000-row speed test (Q-A4), and the screens (PR B).
+
+### Decisions made while building PR A, for the owner's approval
+
+| # | Decision | Why |
+| --- | --- | --- |
+| Q-A1 | **Merged cells fill down a column only.** A merge across columns is a title or a note, and its value stays in its first cell. *Approved by the owner on 2026-12-01.* | The pilot's title and note rows are merged across every column; filling them across would make a note a unit. |
+| Q-A2 | **An XLSX is held to the scanner's limits too:** each part 25 MB unpacked, 100 MB in all (ClamAV's `MaxFileSize` and `MaxScanSize`, fail-closed). | Enough for 5,000 units; S3's 50,000 staff may need them raised, which S3 will measure. |
+| Q-A3 | **The worker acts as the person who committed:** their grants as they are at the commit, and the MFA and step-up their commit request passed, at the moment the API accepted it. The check uses the creator's grants for scope. | The write happens on the worker, but it's still that person's change, checked against their scope. |
+| Q-A4 | **The batched commit, and its 50,000-row speed test, come with their first importer** (S3's staff). PR A builds the all-at-once commit, which the org tree uses. The importer interface already declares both modes. | Building a batch mode for a test-only importer would design it without its real consumer. Acceptance 5 and 9 move to S3. |
+| Q-A5 | **The import routes are for a signed-in person, and the use case decides by the importer's permission** (not usable, or not theirs to see: 404). The commit asks for step-up on the route and MFA in the use case. | An import's permission is its importer's (Q13: no new permission), so no route can name one fixed permission. |
+| Q-A6 | **The sweep's file fixtures are written as the database client,** with the file already clean. | The scan is spec 0010's and already tested; the import's tests start from a clean file. |
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
-- Approve or change Q-01 to Q-04 (PR 0).
+- ~~Approve or change Q-01 to Q-04 (PR 0).~~ Approved 2026-12-01.
+- Approve or change Q-A2 to Q-A6 (PR A).
 - After the release and deploy: criterion 13 on the stack.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets. S2 is built and tested on the synthetic set until they arrive.
 

@@ -127,6 +127,8 @@ const schema = z.object({
   PROFILE_PASS_INTERVAL_MS: z.coerce.number().int().min(0).default(900_000),
   /** Spec 0038 Q-B6: how often the worker looks for exports to build and to expire. 0 turns it off. */
   EXPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(15_000),
+  /** Spec 0043: how often the worker reads, checks, commits, mirrors and expires imports; 0 turns it off. */
+  IMPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(2_000),
   /** Spec 0037 Q10: how often the worker queues notices' deliveries still to fan out to IT Admins. */
   NOTICE_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(5_000),
   /** Spec 0037 Q11: how often the worker brings the notices' delivery log up to date. */

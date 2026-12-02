@@ -31,6 +31,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, Exclusion>> = {
   one_time_token: 'secret',
   // Delivery bookkeeping; a pending payload may hold a code (spec 0002 B2).
   outbox_event: 'plumbing',
+  // Spec 0043 Q14: an import's staged copy of a file the institution already holds, deleted 30 days after the import.
+  import_row: 'plumbing',
 };
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
@@ -191,6 +193,26 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       SELECT id::text, tenant_id::text, state::text, requested_by::text, requested_at, attempts, lease_until, object_key, size_bytes, sha256, tables,
         rows, files, started_at, ready_at, expires_at, failed_at, expired_at, last_error, updated_at, version
       FROM data_export WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    // Spec 0043: the institution's imports, as records: who, when, which file, the mapping, the counts.
+    table: 'import_job',
+    columns: ['id', 'tenant_id', 'importer', 'file_id', 'file_sha256', 'state', 'created_by', 'created_at', 'sheets', 'mapping', 'rows', 'to_create', 'existing', 'skipped', 'errors', 'takes_effect', 'skip_errors', 'committed_by', 'committed_at', 'created_count', 'failure', 'commit_problem', 'attempts', 'lease_until', 'expires_at', 'ended_at', 'purge_after', 'rows_purged_at', 'updated_at', 'version'],
+    // A worker's claim on a step, and the commit request's key: meaningless outside the API.
+    excluded: { lease_token: 'plumbing', commit_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, importer, file_id::text, file_sha256, state::text, created_by::text, created_at, sheets, mapping, rows, to_create, existing,
+        skipped, errors, takes_effect, skip_errors, committed_by::text, committed_at, created_count, failure, commit_problem, attempts, lease_until, expires_at,
+        ended_at, purge_after, rows_purged_at, updated_at, version
+      FROM import_job WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'import_mapping',
+    columns: ['id', 'tenant_id', 'importer', 'name', 'signature', 'mapping', 'saved_by', 'saved_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, importer, name, signature, mapping, saved_by::text, saved_at, version
+      FROM import_mapping WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
 ];
 

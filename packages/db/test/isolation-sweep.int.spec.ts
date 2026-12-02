@@ -62,6 +62,8 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     outbox_event: (await tx.outboxEvent.create({ data: { tenantId, type: 'test.sweep', status: 'DEAD' } })).id,
     setting: (await tx.setting.create({ data: { tenantId, key: `sweep.${tag}`, value: { on: true } } })).id,
     file_object: (await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/${tag}`, originalName: 'x.pdf', mime: 'application/pdf', sizeBytes: 1n } })).id,
+    // Spec 0043: an import of that file, one staged row and a saved mapping.
+    import_mapping: (await tx.importMapping.create({ data: { tenantId, importer: 'org.units', name: 'Sweep', signature: `sweep|${tag}`, mapping: { sweep: true }, savedBy: userId } })).id,
     sequence: (await tx.sequence.create({ data: { tenantId, name: `sweep.${tag}` } })).id,
     contact_change: (await tx.contactChange.create({ data: { tenantId, userId, kind: 'SELF', expiresAt: soon() } })).id,
     notice_dismissal: (await tx.noticeDismissal.create({ data: { tenantId, userId, noticeId: randomUUID() } })).id,
@@ -76,6 +78,12 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
       await tx.institutionProfile.create({ data: { tenantId, template: 'polytechnic', templateVersion: 1, contentHash: '0'.repeat(64), profile: { sweep: tag }, source: 'BACKFILL' } })
     ).id,
   };
+  // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
+  // it, and the shared file fixture above can still be deleted at the end.
+  const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });
+  const job = await tx.importJob.create({ data: { tenantId, importer: 'org.units', fileId: file.id, fileSha256: bytes(), createdBy: userId, expiresAt: soon() } });
+  rows.import_job = job.id;
+  rows.import_row = (await tx.importRow.create({ data: { tenantId, importId: job.id, sheet: 0, n: 1, cells: ['Sweep'] } })).id;
   return rows;
 }
 
@@ -145,7 +153,7 @@ beforeAll(async () => {
 afterAll(async () => {
   // Delete what the app role may delete (children first). Append-only rows of these random,
   // non-existent tenants remain; RLS hides them from every real tenant.
-  const order = ['role_assignment', 'session', 'mfa_factor', 'mfa_challenge', 'recovery_code', 'one_time_token', 'setting', 'file_object', 'sequence', 'user_account', 'role', 'org_unit'];
+  const order = ['role_assignment', 'session', 'mfa_factor', 'mfa_challenge', 'recovery_code', 'one_time_token', 'setting', 'import_row', 'import_mapping', 'file_object', 'sequence', 'user_account', 'role', 'org_unit'];
   for (const tenant of [A, B]) {
     await raw.query('BEGIN');
     await raw.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenant]);

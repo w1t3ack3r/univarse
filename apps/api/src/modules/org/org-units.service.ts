@@ -279,61 +279,7 @@ export class OrgUnitService {
     if (replayed) return { view: replayed, replayed: true };
     const id = await this.write(
       tenant,
-      async (tx) => {
-        const parent = await this.lock(tx, body.parentId, 'org.unit.parent_not_found');
-        enforceOn(actor, 'org.unit.manage', orgUnit(parent), 'org.unit.parent_not_found');
-        const types = await this.types(tx);
-        const childType = types.get(body.typeId);
-        if (!childType)
-          throw new ProblemError(404, 'org.unit.type_not_found', 'Unit type not found');
-        const p =
-          capacityProblem(await tx.orgUnit.count()) ??
-          placementProblem({
-            parent: ref(parent),
-            parentType: parent.typeId ? (types.get(parent.typeId) ?? null) : null,
-            childType,
-          });
-        if (p) throw refuse(p);
-        const code = this.code(body.code);
-        const effective = await this.effectiveDate(
-          tx,
-          body.effectiveFrom,
-          now,
-          null,
-          parent.parentId === null ? null : parent.id,
-        );
-        const created = await tx.orgUnit.create({
-          data: {
-            tenantId: tenant.tenantId,
-            code,
-            name: body.name,
-            description: body.description || null,
-            typeId: childType.id,
-            parentId: parent.id,
-            path: parent.path, // completed below, once the id exists; the tree's check runs at commit
-            state: 'ACTIVE',
-            creationKey,
-          },
-          select: { id: true },
-        });
-        const row = await this.reload(tx, created.id, { path: childPath(parent.path, created.id) });
-        if (code) await this.reserve(tx, tenant.tenantId, code, row.id);
-        await this.record(tx, tenant.tenantId, row, ['CREATED'], effective, actor.userId, null);
-        await this.auditWrite(
-          tx,
-          tenant,
-          actor,
-          meta,
-          'org.unit.created',
-          row,
-          null,
-          describe(row),
-          ['CREATED'],
-          effective,
-          null,
-        );
-        return row.id;
-      },
+      (tx) => this.createWithin(tx, tenant, actor, body, { creationKey, meta, now }),
       creationKey,
     );
     if (id === null) {
@@ -346,6 +292,81 @@ export class OrgUnitService {
       return { view: again, replayed: true };
     }
     return { view: await this.view(tenant, actor, id), replayed: false };
+  }
+
+  /**
+   * Q3, Q8: a new unit, inside a transaction the caller holds. The Structure page's create (one unit, its own
+   * transaction) and an import's commit (every unit in one, spec 0043 Q10) both write through this, so both keep every
+   * rule, the history and the audit. `importId` marks the audit as the import's.
+   */
+  async createWithin(
+    tx: TenantTx,
+    tenant: { readonly tenantId: string },
+    actor: Actor,
+    body: {
+      parentId: string;
+      typeId: string;
+      name: string;
+      code?: string | null | undefined;
+      description?: string | null | undefined;
+      effectiveFrom?: string | undefined;
+    },
+    /** `meta` is the request's; an import's commit runs on the worker and has none. */
+    opts: { creationKey: string | null; meta: SessionMeta | undefined; now: Date; importId?: string },
+  ): Promise<string> {
+    const parent = await this.lock(tx, body.parentId, 'org.unit.parent_not_found');
+    enforceOn(actor, 'org.unit.manage', orgUnit(parent), 'org.unit.parent_not_found');
+    const types = await this.types(tx);
+    const childType = types.get(body.typeId);
+    if (!childType) throw new ProblemError(404, 'org.unit.type_not_found', 'Unit type not found');
+    const p =
+      capacityProblem(await tx.orgUnit.count()) ??
+      placementProblem({
+        parent: ref(parent),
+        parentType: parent.typeId ? (types.get(parent.typeId) ?? null) : null,
+        childType,
+      });
+    if (p) throw refuse(p);
+    const code = this.code(body.code);
+    const effective = await this.effectiveDate(
+      tx,
+      body.effectiveFrom,
+      opts.now,
+      null,
+      parent.parentId === null ? null : parent.id,
+    );
+    const created = await tx.orgUnit.create({
+      data: {
+        tenantId: tenant.tenantId,
+        code,
+        name: body.name,
+        description: body.description || null,
+        typeId: childType.id,
+        parentId: parent.id,
+        path: parent.path, // completed below, once the id exists; the tree's check runs at commit
+        state: 'ACTIVE',
+        creationKey: opts.creationKey,
+      },
+      select: { id: true },
+    });
+    const row = await this.reload(tx, created.id, { path: childPath(parent.path, created.id) });
+    if (code) await this.reserve(tx, tenant.tenantId, code, row.id);
+    await this.record(tx, tenant.tenantId, row, ['CREATED'], effective, actor.userId, null);
+    await this.auditWrite(
+      tx,
+      tenant,
+      actor,
+      opts.meta,
+      'org.unit.created',
+      row,
+      null,
+      describe(row),
+      ['CREATED'],
+      effective,
+      null,
+      opts.importId ? { importId: opts.importId } : {},
+    );
+    return row.id;
   }
 
   /** Name, description, an unlocked code (a correction, Q9) and the type (Q10, restructure), as one PATCH (Q-A6). */
@@ -864,9 +885,9 @@ export class OrgUnitService {
 
   private async auditWrite(
     tx: TenantTx,
-    tenant: TenantContext,
+    tenant: { readonly tenantId: string },
     actor: Actor,
-    meta: SessionMeta,
+    meta: SessionMeta | undefined,
     action: string,
     row: UnitRow,
     before: unknown,

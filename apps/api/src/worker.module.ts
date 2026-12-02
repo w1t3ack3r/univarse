@@ -35,6 +35,12 @@ import { OffboardingPass } from './modules/offboarding/offboarding-pass.js';
 import { ExportBuilder } from './modules/exports/export-builder.js';
 import { ExportMirror } from './modules/exports/export-mirror.js';
 import { ExportPass } from './modules/exports/export-pass.js';
+import { ImportMirror } from './modules/imports/import-mirror.js';
+import { ImportRunner } from './modules/imports/import-runner.js';
+import { ImporterRegistry } from './modules/imports/importer.js';
+import { PolicyService } from './modules/identity/policy.js';
+import { OrgUnitService } from './modules/org/org-units.service.js';
+import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
 import { ProvisioningQueue } from './modules/provisioning/provisioning-queue.js';
 import { PROVISIONING_OPEN_KEYS, ProvisioningRunner, TENANT_KEYS } from './modules/provisioning/provisioning-runner.js';
 
@@ -131,6 +137,13 @@ export class WorkerModule {
         ExportMirror,
         ExportBuilder,
         ExportPass,
+        // Spec 0043: imports read, checked, committed (through the org tree's own use case), expired and mirrored.
+        PolicyService,
+        OrgUnitService,
+        ImporterRegistry,
+        OrgUnitsImporter,
+        ImportMirror,
+        ImportRunner,
         // Spec 0039 Q11: every shard's health, once a minute, for the console's Shards page.
         ShardHealthPass,
         // Spec 0041 Q5: institution-type profiles, assigned by provisioning's template step and, for institutions

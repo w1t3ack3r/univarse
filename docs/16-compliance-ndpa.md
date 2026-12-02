@@ -72,6 +72,7 @@ All DSAR actions are logged (`dsar_request` table with status and deadlines).
 | Disciplinary records | Per the institution's policy (default: graduation + 6 years) | Delete/anonymise |
 | Sessions, login attempts, IP logs | 12 months | Delete |
 | Application logs | 30 days hot / 12 months cold | Delete |
+| An import's file and its staged rows ([spec 0043](specs/0043-import-framework.md) Q14) | 30 days after the import ends (an unfinished one expires after 7) | Delete. The import's record (who, when, counts) stays |
 | Audit events | ≥ 10 years for academic/financial actions | Archive |
 | Backups | 35 days PITR, monthly 12 months | Expire. Deleted data disappears from backups at expiry |
 | Offboarded tenant | Export offered for the 60-day window; archived after it; purged once two people approve | Purge + certificate of deletion ([spec 0038](specs/0038-offboarding-and-purge.md) PR C) |

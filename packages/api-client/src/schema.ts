@@ -449,6 +449,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/import-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The institution’s saved mappings for the importers you may use */
+        get: operations["listImportMappings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-mappings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a saved mapping */
+        delete: operations["deleteImportMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/importers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The importers you may use, with their fields */
+        get: operations["listImporters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/importers/{key}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A CSV of the importer’s headers, to fill in */
+        get: operations["getImporterTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imports you made, or every import of an importer you may use across the institution */
+        get: operations["listImports"];
+        put?: never;
+        /** Start an import from an uploaded file (clean, yours, uploaded for an import) */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One import, with its ETag */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an import before it’s committed */
+        post: operations["cancelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write the preview (Idempotency-Key and If-Match required; step-up) */
+        post: operations["commitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the mapping and check every row (If-Match required) */
+        put: operations["mapImport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rows in error and their messages, as a CSV (formulas neutralised) */
+        get: operations["getImportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The preview: each row’s outcome, by outcome */
+        get: operations["listImportRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/sheets/{sheet}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A sheet’s first 50 rows, the suggested header row and any saved mapping for its headers */
+        get: operations["getImportSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notices": {
         parameters: {
             query?: never;
@@ -5116,6 +5321,8 @@ export interface operations {
                     name: string;
                     mime: string;
                     sizeBytes: number;
+                    /** @enum {string} */
+                    purpose?: "document" | "import";
                 };
             };
         };
@@ -5246,6 +5453,2909 @@ export interface operations {
                         status?: 422;
                         /** @enum {unknown} */
                         code?: "file.too_large" | "file.type_not_allowed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listImportMappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            importer: string;
+                            name: string;
+                            /** Format: date-time */
+                            savedAt: string;
+                            savedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteImportMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The saved mapping’s id. An unknown one is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listImporters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            key: string;
+                            title: string;
+                            maxRows: number;
+                            fields: {
+                                key: string;
+                                label: string;
+                                required: boolean;
+                                synonyms: string[];
+                            }[];
+                            layouts: ("list" | "levels")[];
+                        }[];
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImporterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The importer’s key (`org.units`). An unknown one, or one you may not use, is 404. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Always an attachment, with an ASCII and an RFC 5987 filename. */
+                    "Content-Disposition": string;
+                    /** @description The verified byte length (spec 0010 FU14). */
+                    "Content-Length": string;
+                    "X-Content-Type-Options": "nosniff";
+                    /** @description Sandboxed: nothing in the file can run. */
+                    "Content-Security-Policy": string;
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: {
+                importer?: string;
+                /** @description Opaque: the `nextCursor` of the previous page. */
+                cursor?: string;
+                /** @description Rows per page, 1–200. Default 50. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            importer: string;
+                            /** @enum {string} */
+                            state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                            fileName: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                            counts: {
+                                rows: number;
+                                toCreate: number;
+                                existing: number;
+                                skipped: number;
+                                errors: number;
+                            } | null;
+                            sameFileBefore: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                            } | null;
+                            takesEffect: string | null;
+                            committedAt: string | null;
+                            createdCount: number | null;
+                            failure: string | null;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            version: number;
+                        }[];
+                        page: {
+                            nextCursor: string | null;
+                            limit: number;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    importer: string;
+                    /** Format: uuid */
+                    fileId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            202: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        importer: string;
+                        /** @enum {string} */
+                        state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        fileName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        sheets: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        }[] | null;
+                        mapping: {
+                            sheet: number;
+                            headerRow: number;
+                            layout: {
+                                /** @constant */
+                                kind: "list";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                parent?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** Format: uuid */
+                                defaultTypeId: string;
+                            } | {
+                                /** @constant */
+                                kind: "levels";
+                                levels: {
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    codeInName?: boolean;
+                                    /** Format: uuid */
+                                    typeId: string;
+                                }[];
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fillDown?: boolean;
+                            };
+                        } | null;
+                        counts: {
+                            rows: number;
+                            toCreate: number;
+                            existing: number;
+                            skipped: number;
+                            errors: number;
+                        } | null;
+                        sameFileBefore: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                        takesEffect: string | null;
+                        committedAt: string | null;
+                        createdCount: number | null;
+                        failure: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.file_not_found, import.importer_unknown, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "import.file_not_found" | "import.importer_unknown" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.file_in_use, import.file_not_ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.file_in_use" | "import.file_not_ready";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.file_not_import */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "import.file_not_import";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description request.rate_limited */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit resets. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 429;
+                        /** @enum {unknown} */
+                        code?: "request.rate_limited";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        importer: string;
+                        /** @enum {string} */
+                        state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        fileName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        sheets: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        }[] | null;
+                        mapping: {
+                            sheet: number;
+                            headerRow: number;
+                            layout: {
+                                /** @constant */
+                                kind: "list";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                parent?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** Format: uuid */
+                                defaultTypeId: string;
+                            } | {
+                                /** @constant */
+                                kind: "levels";
+                                levels: {
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    codeInName?: boolean;
+                                    /** Format: uuid */
+                                    typeId: string;
+                                }[];
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fillDown?: boolean;
+                            };
+                        } | null;
+                        counts: {
+                            rows: number;
+                            toCreate: number;
+                            existing: number;
+                            skipped: number;
+                            errors: number;
+                        } | null;
+                        sameFileBefore: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                        takesEffect: string | null;
+                        committedAt: string | null;
+                        createdCount: number | null;
+                        failure: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        importer: string;
+                        /** @enum {string} */
+                        state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        fileName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        sheets: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        }[] | null;
+                        mapping: {
+                            sheet: number;
+                            headerRow: number;
+                            layout: {
+                                /** @constant */
+                                kind: "list";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                parent?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** Format: uuid */
+                                defaultTypeId: string;
+                            } | {
+                                /** @constant */
+                                kind: "levels";
+                                levels: {
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    codeInName?: boolean;
+                                    /** Format: uuid */
+                                    typeId: string;
+                                }[];
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fillDown?: boolean;
+                            };
+                        } | null;
+                        counts: {
+                            rows: number;
+                            toCreate: number;
+                            existing: number;
+                            skipped: number;
+                            errors: number;
+                        } | null;
+                        sameFileBefore: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                        takesEffect: string | null;
+                        committedAt: string | null;
+                        createdCount: number | null;
+                        failure: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A calendar day, YYYY-MM-DD. */
+                    takesEffect: string;
+                    skipRowsInError: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            202: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        importer: string;
+                        /** @enum {string} */
+                        state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        fileName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        sheets: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        }[] | null;
+                        mapping: {
+                            sheet: number;
+                            headerRow: number;
+                            layout: {
+                                /** @constant */
+                                kind: "list";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                parent?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** Format: uuid */
+                                defaultTypeId: string;
+                            } | {
+                                /** @constant */
+                                kind: "levels";
+                                levels: {
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    codeInName?: boolean;
+                                    /** Format: uuid */
+                                    typeId: string;
+                                }[];
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fillDown?: boolean;
+                            };
+                        } | null;
+                        counts: {
+                            rows: number;
+                            toCreate: number;
+                            existing: number;
+                            skipped: number;
+                            errors: number;
+                        } | null;
+                        sameFileBefore: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                        takesEffect: string | null;
+                        committedAt: string | null;
+                        createdCount: number | null;
+                        failure: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.commit_busy, import.key_reused, import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.commit_busy" | "import.key_reused" | "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.has_errors, import.nothing_to_commit, org.unit.effective_date_future, org.unit.effective_date_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "import.has_errors" | "import.nothing_to_commit" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description request.rate_limited */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit resets. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 429;
+                        /** @enum {unknown} */
+                        code?: "request.rate_limited";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mapImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sheet: number;
+                    headerRow: number;
+                    layout: {
+                        /** @constant */
+                        kind: "list";
+                        name: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        code?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        parent?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        type?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        description?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        /** Format: uuid */
+                        defaultTypeId: string;
+                    } | {
+                        /** @constant */
+                        kind: "levels";
+                        levels: {
+                            name: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                            code?: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                            codeInName?: boolean;
+                            /** Format: uuid */
+                            typeId: string;
+                        }[];
+                        type?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        description?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        fillDown?: boolean;
+                    };
+                    saveAs?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            202: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        importer: string;
+                        /** @enum {string} */
+                        state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        fileName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        sheets: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        }[] | null;
+                        mapping: {
+                            sheet: number;
+                            headerRow: number;
+                            layout: {
+                                /** @constant */
+                                kind: "list";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                parent?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** Format: uuid */
+                                defaultTypeId: string;
+                            } | {
+                                /** @constant */
+                                kind: "levels";
+                                levels: {
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    codeInName?: boolean;
+                                    /** Format: uuid */
+                                    typeId: string;
+                                }[];
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fillDown?: boolean;
+                            };
+                        } | null;
+                        counts: {
+                            rows: number;
+                            toCreate: number;
+                            existing: number;
+                            skipped: number;
+                            errors: number;
+                        } | null;
+                        sameFileBefore: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                        takesEffect: string | null;
+                        committedAt: string | null;
+                        createdCount: number | null;
+                        failure: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.mapping_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "import.mapping_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImportReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Always an attachment, with an ASCII and an RFC 5987 filename. */
+                    "Content-Disposition": string;
+                    /** @description The verified byte length (spec 0010 FU14). */
+                    "Content-Length": string;
+                    "X-Content-Type-Options": "nosniff";
+                    /** @description Sandboxed: nothing in the file can run. */
+                    "Content-Security-Policy": string;
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listImportRows: {
+        parameters: {
+            query?: {
+                outcome?: "CREATE" | "EXISTS" | "SKIPPED" | "ERROR";
+                /** @description Opaque: the `nextCursor` of the previous page. */
+                cursor?: string;
+                /** @description Rows per page, 1–200. Default 50. */
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            n: number;
+                            /** @enum {string} */
+                            outcome: "CREATE" | "EXISTS" | "SKIPPED" | "ERROR";
+                            cells: string[];
+                            unit: {
+                                name: string;
+                                code: string | null;
+                                typeId: string | null;
+                                typeFrom: ("column" | "name" | "level" | "default") | null;
+                            } | null;
+                            errors: {
+                                code: string;
+                                detail?: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                detail?: string;
+                            }[];
+                        }[];
+                        page: {
+                            nextCursor: string | null;
+                            limit: number;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImportSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+                /** @description The sheet’s place in the file (0-based). One the file doesn’t have is 404. */
+                sheet: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sheet: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        };
+                        rows: {
+                            n: number;
+                            cells: string[];
+                        }[];
+                        suggestedHeaderRow: number | null;
+                        savedMapping: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            mapping: {
+                                sheet: number;
+                                headerRow: number;
+                                layout: {
+                                    /** @constant */
+                                    kind: "list";
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    parent?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    type?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    description?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    /** Format: uuid */
+                                    defaultTypeId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "levels";
+                                    levels: {
+                                        name: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                        code?: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                        codeInName?: boolean;
+                                        /** Format: uuid */
+                                        typeId: string;
+                                    }[];
+                                    type?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    description?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    fillDown?: boolean;
+                                };
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
                     } & components["schemas"]["Problem"];
                 };
             };
