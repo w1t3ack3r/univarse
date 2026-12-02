@@ -1,9 +1,9 @@
 // Spec 0020 B2-2, B2-4: the real inputs `status` reads, and the schedule's registration. Every reader catches its own
 // failure and reports why, so one unreadable source (Docker stopped, the external drive out) never hides the rest.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { REPO } from '../config.js';
 import { docker, type Runner } from '../docker.js';
 import { establishAuthority } from '../ledger/ledger.js';
@@ -70,6 +70,8 @@ export function realStatusInputs(now = new Date(), opts: { run?: Runner; exec?: 
   return {
     now,
     destination,
+    // The drive itself: its root missing means it's unplugged, not that it holds no sets.
+    driveConnected: existsSync(parse(destination).root || destination),
     sets: read(() => listSets(destination)),
     shipped: read(() => shippedWal(destination)),
     staged: read(() => stagedFiles(opts.run ?? docker)),

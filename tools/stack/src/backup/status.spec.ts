@@ -57,6 +57,10 @@ describe('statusReport', () => {
     expect(at(26 * H)).toEqual([]);
     expect(at(26 * H + 1)).toEqual([expect.stringMatching(/older than 26 hours/)]);
     expect(statusReport(base({ sets: [] })).warnings).toEqual([expect.stringMatching(/no complete backup set/)]);
+    // The drive out: said as such, never as "no complete backup set" (the owner's wording, 2026-12-01).
+    const out = statusReport(base({ sets: [], driveConnected: false }));
+    expect(out.warnings).toEqual(['backup drive not connected (/backups): connect it, then check again with `pnpm stack:backup status`']);
+    expect(statusReport(base({ driveConnected: true })).warnings).toEqual([]);
     // An incomplete set is listed, never counted as the newest or the oldest.
     const r = statusReport(base({ sets: [set('20261020T000000Z-dddd', ago(5 * 24 * H), false), set('20261025T060000Z-bbbb', ago(6 * H))] }));
     expect(r.lines).toContain('erasure boundary: 6 h 0 min (the oldest of 1 retained set, 20261025T060000Z-bbbb)');
