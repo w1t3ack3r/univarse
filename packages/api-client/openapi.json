@@ -9938,7 +9938,7 @@
     "/api/v1/importers/{key}/template": {
       "get": {
         "operationId": "getImporterTemplate",
-        "summary": "A CSV of the importer’s headers, to fill in",
+        "summary": "The importer’s template to fill in: UniVarse’s workbook for this institution, or its headings as a CSV",
         "tags": [
           "imports"
         ],
@@ -9956,12 +9956,31 @@
               "status": 404,
               "code": "resource.not_found"
             }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "UniVarse’s own workbook (the default), or the headings alone as a CSV.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xlsx",
+                "csv"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Success",
             "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
               "text/csv": {
                 "schema": {
                   "type": "string",
@@ -10006,6 +10025,31 @@
                 "schema": {
                   "type": "string",
                   "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "request.invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 400
+                    },
+                    "code": {
+                      "enum": [
+                        "request.invalid"
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -11134,8 +11178,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "name",
-                                    "defaultTypeId"
+                                    "name"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -11399,6 +11442,9 @@
                                   "additionalProperties": false
                                 }
                               ]
+                            },
+                            "fromTemplate": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -12306,8 +12352,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "name",
-                                    "defaultTypeId"
+                                    "name"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -12571,6 +12616,9 @@
                                   "additionalProperties": false
                                 }
                               ]
+                            },
+                            "fromTemplate": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -13363,8 +13411,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "name",
-                                    "defaultTypeId"
+                                    "name"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -13628,6 +13675,9 @@
                                   "additionalProperties": false
                                 }
                               ]
+                            },
+                            "fromTemplate": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -14482,8 +14532,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "name",
-                                    "defaultTypeId"
+                                    "name"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -14747,6 +14796,9 @@
                                   "additionalProperties": false
                                 }
                               ]
+                            },
+                            "fromTemplate": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -15622,8 +15674,7 @@
                         },
                         "required": [
                           "kind",
-                          "name",
-                          "defaultTypeId"
+                          "name"
                         ],
                         "additionalProperties": false
                       },
@@ -16308,8 +16359,7 @@
                                   },
                                   "required": [
                                     "kind",
-                                    "name",
-                                    "defaultTypeId"
+                                    "name"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -16573,6 +16623,9 @@
                                   "additionalProperties": false
                                 }
                               ]
+                            },
+                            "fromTemplate": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -18268,8 +18321,7 @@
                                       },
                                       "required": [
                                         "kind",
-                                        "name",
-                                        "defaultTypeId"
+                                        "name"
                                       ],
                                       "additionalProperties": false
                                     },

@@ -1123,7 +1123,7 @@ const DECLS: Record<RouteKey, Decl> = {
     classes: [],
     skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/importers/org.units/template', ...(cookie ? { cookie } : {}) }),
     prepare: () => ({
-      req: { method: 'GET', host: A, url: '/api/v1/importers/org.units/template', cookie: orgA.session },
+      req: { method: 'GET', host: A, url: '/api/v1/importers/org.units/template?format=csv', cookie: orgA.session },
       verify: (r) => {
         expectStatus(r, 200);
         expect(r.body).toContain('"Name"');

@@ -22,7 +22,7 @@ import type { Actor } from '../identity/actor.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
 import { ImporterRegistry, MappingProblem, type Importer } from './importer.js';
-import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS } from './imports.service.js';
+import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS, templateSheet } from './imports.service.js';
 import { readCsv } from './read/csv.js';
 import { ReadError, type ReadBook } from './read/sheet.js';
 import { readXlsx } from './read/xlsx.js';
@@ -138,8 +138,14 @@ export class ImportRunner {
       const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
       for (let i = 0; i < rows.length; i += 1000) await tx.importRow.createMany({ data: rows.slice(i, i + 1000) });
       const sheets = book.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, rows: s.rows.length, formulasWithoutValue: s.formulasWithoutValue }));
-      await tx.importJob.update({ where: { id: job.id }, data: { state: 'MAPPING', sheets, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } } });
-      await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.read', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, sheets: sheets.length, rows: rows.length } });
+      // Q-B2: the importer's own template, filled in, needs no mapping: it's checked straight away.
+      const own = importer.template ? templateSheet(book.sheets, importer.fields.map((f) => f.label)) : null;
+      const mapping = own !== null && importer.template ? { sheet: own, headerRow: 1, layout: importer.layout.parse(importer.template.layout) as TenantModels.Prisma.InputJsonValue, fromTemplate: true } : null;
+      await tx.importJob.update({
+        where: { id: job.id },
+        data: { state: mapping ? 'VALIDATING' : 'MAPPING', sheets, ...(mapping ? { mapping } : {}), leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
+      });
+      await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.read', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, sheets: sheets.length, rows: rows.length, template: mapping !== null } });
     });
   }
 

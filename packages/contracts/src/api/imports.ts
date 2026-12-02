@@ -32,7 +32,8 @@ export const OrgImportLayout = z.discriminatedUnion('kind', [
       parent: FieldMap.optional(),
       type: FieldMap.optional(),
       description: FieldMap.optional(),
-      defaultTypeId: Uuid,
+      /** The type a unit takes when neither its type column nor its name gives one; without it, such a row is in error. */
+      defaultTypeId: Uuid.optional(),
     })
     .strict(),
   z
@@ -76,6 +77,10 @@ export const ImportsQuery = z
   .object({ importer: ImporterKey.optional(), cursor: PageQuery.shape.cursor, limit: PageQuery.shape.limit })
   .strict();
 
+export const ImporterTemplateQuery = z
+  .object({ format: z.enum(['xlsx', 'csv']).optional().meta({ description: 'UniVarse’s own workbook (the default), or the headings alone as a CSV.' }) })
+  .strict();
+
 export const ImportRowsQuery = z
   .object({ outcome: ImportRowOutcome.optional(), cursor: PageQuery.shape.cursor, limit: PageQuery.shape.limit })
   .strict();
@@ -108,7 +113,8 @@ export const ImportView = z
     createdAt: Instant,
     createdBy: z.object({ id: Uuid, displayName: z.string() }).strict(),
     sheets: z.array(ImportSheetInfo).nullable(),
-    mapping: ImportMappingBody.omit({ saveAs: true }).nullable(),
+    /** `fromTemplate`: the file was the importer's own template filled in, so it was checked without a mapping step (Q-B2). */
+    mapping: ImportMappingBody.omit({ saveAs: true }).extend({ fromTemplate: z.boolean().optional() }).nullable(),
     counts: Counts.nullable(),
     /** Q9: the same file was imported before, for the same importer. */
     sameFileBefore: z.object({ id: Uuid, at: Instant }).strict().nullable(),
@@ -165,6 +171,7 @@ export const IMPORT_NOTE_MESSAGES = {
   'import.org.exists_typed': 'Already in UniVarse as another type; the import doesn’t change it.',
   'import.org.exists_archived': 'Already in UniVarse, archived; the import doesn’t restore it.',
   'import.org.type_unknown': 'Not one of the institution’s unit types.',
+  'import.org.type_missing': 'No type: choose one from the Type list.',
   'import.org.code_twice': 'This code is given to another unit earlier in the file.',
   'import.org.parent_unknown': 'The unit it sits under isn’t in the file or in UniVarse.',
   'import.org.parent_ambiguous': 'More than one unit has that name; give its code instead.',
@@ -209,11 +216,12 @@ export const ImportOps = defineOperations({
   listImporters: { operationId: 'listImporters', summary: 'The importers you may use, with their fields', tag: 'imports', success: 200, response: ImporterList },
   getImporterTemplate: {
     operationId: 'getImporterTemplate',
-    summary: 'A CSV of the importer’s headers, to fill in',
+    summary: 'The importer’s template to fill in: UniVarse’s workbook for this institution, or its headings as a CSV',
     tag: 'imports',
     params: { key: importerKey },
+    query: ImporterTemplateQuery,
     success: 200,
-    binary: ['text/csv'],
+    binary: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'],
   },
   createImport: {
     operationId: 'createImport',
