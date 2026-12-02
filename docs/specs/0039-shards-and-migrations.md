@@ -575,6 +575,7 @@ The tenant detail's `shard` gains `id`, `kind` and `status`, a field added to th
   - no input from outside reaches one whose output goes back: OpenSSL decompresses at most a peer's certificate and parses it locally; PgBouncer requests no client certificate; our Fastify refuses a zstd-encoded body; and Node's `fetch`, which does decode zstd, calls only UniVarse's own API and Vault.
 
   Node's own copy is tracked separately, to take the first Node 24 release bundling zstd ≥ 1.6.0.
+  **Closed 2026-12-01:** the distroless bases of that day carry Debian's fix (`libzstd1` 1.5.7+dfsg-1+deb13u1). The bases were bumped and the exception removed, with zlib's two. Node 24.22.3 still bundles zstd 1.5.7, so that item stays open.
 - **Criterion 9, the owner's check on the stack, passed (2026-11-25):**
   1. **Two ready databases:** `pnpm stack:shards ready --count 2` made `t-b7d83b1e3e75` and `t-6a68a9730ac0`. Each was migrated (12 migrations, `rls:check` passed) and reached through PgBouncer as the app, so PgBouncer's fallback entry (Q-B1) is proved on the stack.
   2. **A dedicated institution:** created from the console with "Dedicated database", it claimed `t-b7d83b1e3e75`, which is now `ACTIVE` with one institution.

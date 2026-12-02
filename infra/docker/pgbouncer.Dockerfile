@@ -5,7 +5,7 @@
 # glibc, OpenSSL, zlib and zstd with its own package records; only the binary and libevent (with libevent's own
 # Debian package record, so scanners see it) are copied in. PB10's inventory and tie check verify all of it.
 ARG BUILD_IMAGE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
-ARG RUNTIME_IMAGE=gcr.io/distroless/base-debian13:nonroot@sha256:a0d70d6a97cd697d9362bc2aae4a6560dd65817e365d0043b07325a97975dc91
+ARG RUNTIME_IMAGE=gcr.io/distroless/base-debian13:nonroot@sha256:7088bf1cdc94a65af4e0d5ad94518ed489a372dec1ece38ff4411c6c15fb5864
 # Upstream publishes a SHA-256 per release and no signature; this pin is the reviewed tarball.
 ARG PGBOUNCER_VERSION=1.26.1
 ARG PGBOUNCER_SHA256=00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9
