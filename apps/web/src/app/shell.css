@@ -294,6 +294,8 @@
 
 /* ---------- Workspace shell ---------- */
 .ws {
+  /* The top bar's height: anything sticky below it (the Structure panel, the import's add card) sits under it by this. */
+  --ws-top-h: 68px;
   min-height: 100dvh;
 }
 .ws > div,
@@ -307,6 +309,8 @@
   position: sticky;
   top: 0;
   z-index: 10;
+  box-sizing: border-box;
+  min-height: var(--ws-top-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -496,6 +500,9 @@
     margin-top: auto;
     font-size: var(--uv-text-xs);
     color: var(--uv-text-muted);
+  }
+  .ws {
+    --ws-top-h: 80px;
   }
   .ws__top {
     padding: var(--uv-space-4) var(--uv-space-8);

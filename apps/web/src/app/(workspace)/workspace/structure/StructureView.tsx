@@ -10,6 +10,7 @@ import {
   Pause,
   Plus,
   Search,
+  Upload,
 } from '@univarse/ui';
 import { TextField } from '@univarse/ui/client';
 import Link from 'next/link';
@@ -267,6 +268,12 @@ export function StructureView({
           <Link href="/workspace/structure/types" className={buttonClass('plain')}>
             {canManageTypes ? 'Edit unit types' : 'Unit types'}
           </Link>
+          {canManage && !readOnly ? (
+            <Link href="/workspace/imports/new?importer=org.units" className={buttonClass('plain')}>
+              <Upload size={20} />
+              Import units
+            </Link>
+          ) : null}
           {canManage && root && !readOnly ? (
             <Button
               variant={editing ? 'quiet' : 'action'}

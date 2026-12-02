@@ -126,10 +126,10 @@
     grid-template-columns: minmax(0, 1fr) 380px;
   }
   .org__panel {
-    /* Below the workspace's own sticky top bar (about 80px on desktop), so the panel's top edge and breadcrumb show. */
+    /* Below the workspace's own sticky top bar, so the panel's top edge and breadcrumb show. */
     position: sticky;
-    top: 96px;
-    max-height: calc(100dvh - 96px - var(--uv-space-6));
+    top: calc(var(--ws-top-h) + var(--uv-space-4));
+    max-height: calc(100dvh - var(--ws-top-h) - var(--uv-space-4) - var(--uv-space-6));
     overflow-y: auto;
     overscroll-behavior: contain;
   }

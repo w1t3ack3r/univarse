@@ -158,7 +158,9 @@ k6 scenarios in `tools/load/`, run against staging with a large-tenant dataset (
 - **Imports** ([spec 0043](specs/0043-import-framework.md)):
   - the readers' fixtures are workbooks built by the tests themselves (title rows, merges, hidden sheets, formulas, a zip bomb, a `DOCTYPE`, macros). The owner's pilot set stays local and is checked against its answer key by hand;
   - the import flow's integration tests drive the worker's runner step by step, from a clean file written straight to storage;
-  - a marker value is fed through a refused file to prove it reaches no log.
+  - a marker value is fed through a refused file to prove it reaches no log;
+  - the template we write is read back by our own reader, and its recognition is tested on near misses (reordered, renamed, short, lower, hidden);
+  - the E2E (`imports.e2e.ts`) uploads through the scanner, so it needs ClamAV, and adds units to `demo-uni` that it archives at the end.
 
 - Factories (`packages/db/test/factories`) build valid aggregates with sensible defaults. Tests override only what matters.
 - Each integration test runs in a transaction that's rolled back, or on a per-worker schema clone. Tests don't depend on order.

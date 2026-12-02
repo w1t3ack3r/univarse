@@ -139,6 +139,17 @@ const EXPORT_DOWNLOAD: keyof paths = '/api/v1/exports/{id}/content';
 export const exportContentUrl = (id: string): string | null =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? EXPORT_DOWNLOAD.replace('{id}', id) : null;
 
+// Spec 0043: an importer's template, and an import's report of the rows in error, streamed as attachments.
+const TEMPLATE: keyof paths = '/api/v1/importers/{key}/template';
+const REPORT: keyof paths = '/api/v1/imports/{id}/report';
+const IMPORTER_KEY = /^[a-z][a-z0-9_]{1,30}(\.[a-z][a-z0-9_]{1,30})?$/;
+/** The importer's template: UniVarse's workbook, or (`csv`) its headings. Only an importer's key makes a URL. */
+export const importerTemplateUrl = (key: string, format: 'xlsx' | 'csv' = 'xlsx'): string | null =>
+  IMPORTER_KEY.test(key) ? `${TEMPLATE.replace('{key}', key)}${format === 'csv' ? '?format=csv' : ''}` : null;
+/** An import's report of the rows that can't be imported. Only a UUID makes a URL. */
+export const importReportUrl = (id: string): string | null =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? REPORT.replace('{id}', id) : null;
+
 const LOGO: keyof paths = '/api/v1/tenant/logo';
 
 /**

@@ -300,7 +300,7 @@ describe('[Q-B1, Q-B2] UniVarse’s own template', () => {
     expect(typeNames).toEqual(expect.arrayContaining(['Faculty', 'Department']));
     expect(book.sheets[3]?.rows.slice(1).map((r) => r.cells)).toEqual([['ART', 'Faculty of Arts', 'Faculty']]);
     const csv = await call(i.host, 'GET', '/api/v1/importers/org.units/template?format=csv', { cookie: sid });
-    expect([csv.status, csv.text.replace(/^﻿/, '').trim()]).toEqual([200, '"Name","Code","Sits under","Type","Description"']);
+    expect([csv.status, csv.text.replace(/^\uFEFF/, '').trim()]).toEqual([200, '"Name","Code","Sits under","Type","Description"']);
 
     // Filled in: the Units sheet, as Excel would save it; the other sheets come along and are left alone.
     const filled = await writeXlsx([
