@@ -188,7 +188,7 @@ describe('the tree’s rules, as row errors (Q8, Q13)', () => {
   });
 
   it('without a default type (the template, Q-B2), a row with no type and a name that gives none says so', () => {
-    const { defaultTypeId: _d, ...noDefault } = LIST as Extract<OrgLayout, { kind: 'list' }>;
+    const { defaultTypeId: _d, ...noDefault } = LIST;
     const rows = [row(2, 'Works', 'WKS', '', ''), row(3, 'Directorate of Works', 'DWK', '', ''), row(4, 'Physics', 'PHY', 'WKS', 'Department')];
     const p = planOrgImport(rows, noDefault, snapshot(), everywhere);
     expect(byRow(p, 2)?.errors).toEqual([{ code: 'import.org.type_missing' }]);
