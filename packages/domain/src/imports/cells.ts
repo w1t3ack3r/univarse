@@ -87,5 +87,14 @@ export function suggestHeaderRow(rows: readonly SourceRow[], names: readonly str
   return null;
 }
 
-/** Q6: a saved mapping applies to a file whose header row has the same headers, in the same columns. */
-export const headerSignature = (headers: readonly string[]): string => headers.map(headerKey).join('|').replace(/\|+$/, '');
+/**
+ * Q6: a saved mapping applies to a file whose header row has the same headers, in the same columns. Empty headers at
+ * the end don't count (a sheet's used range often runs past its last column). Trimmed as a list, not by a regex over
+ * the joined text, which would be slow on a row of many empty cells.
+ */
+export function headerSignature(headers: readonly string[]): string {
+  const keys = headers.map(headerKey);
+  let end = keys.length;
+  while (end > 0 && keys[end - 1] === '') end--;
+  return keys.slice(0, end).join('|');
+}
