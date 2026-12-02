@@ -26,6 +26,8 @@ export interface TaskState {
 export interface StatusInputs {
   readonly now: Date;
   readonly destination: string;
+  /** Whether the destination's drive (its path's root, `D:\\` say) is there; absent counts as there. */
+  readonly driveConnected?: boolean;
   /** The destination's sets, or why they couldn't be read. */
   readonly sets: readonly SetOnDisk[] | { readonly problem: string };
   readonly shipped: readonly Dated[] | { readonly problem: string };
@@ -73,7 +75,9 @@ export function statusReport(i: StatusInputs): StatusReport {
   const since = (d: Date) => i.now.getTime() - d.getTime();
 
   lines.push(`destination: ${i.destination}`);
-  if (failed(i.sets)) {
+  // With the drive out, "no complete backup set" would send the owner to run a backup that can only fail.
+  if (i.driveConnected === false) warn(`backup drive not connected (${i.destination}): connect it, then check again with \`pnpm stack:backup status\``);
+  else if (failed(i.sets)) {
     ok = false;
     warn(`the backup sets can't be read: ${i.sets.problem}`);
   } else {

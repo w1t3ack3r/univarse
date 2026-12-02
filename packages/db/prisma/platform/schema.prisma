@@ -84,8 +84,9 @@ model Shard {
   /// Name of the env var / secret holding the connection string — never the URL itself.
   secretRef String    @map("secret_ref")
   region    String
-  /// Spec 0039: unused since `status` (expand → contract: a later release drops it).
-  isActive  Boolean   @default(true) @map("is_active")
+  /// Spec 0039: unused since `status`. Hidden from the code since 2026-12-01 (`@ignore`); a later release drops it with
+  /// `org_unit`'s old columns, once no rollback image's client knows it (spec 0043 Q18's Step 2).
+  isActive  Boolean   @default(true) @map("is_active") @ignore
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Spec 0039 Q2–Q3: the server it lives on, its database's name there, how many institutions it takes, its PgBouncer
   /// server connections, and its state.
@@ -461,8 +462,9 @@ model PlatformUser {
   /// Spec 0032 Q6: after an undo the password may be the intruder's: it's refused until a reset replaces it
   passwordResetRequired Boolean      @default(false) @map("password_reset_required")
   role                  PlatformRole
-  /// Never used; superseded by PlatformMfaFactor (spec 0028 Q2). Dropped in a later release (expand, then contract).
-  totpSecretEnc         String?      @map("totp_secret_enc")
+  /// Never used; superseded by PlatformMfaFactor (spec 0028 Q2). Hidden from the code since 2026-12-01 (`@ignore`); a
+  /// later release drops it with `org_unit`'s old columns (spec 0043 Q18's Step 2).
+  totpSecretEnc         String?      @map("totp_secret_enc") @ignore
   isActive              Boolean      @default(true) @map("is_active")
   lastLoginAt           DateTime?    @map("last_login_at") @db.Timestamptz(3)
   /// Spec 0028 Q9: failed passwords and TOTP codes since the last success; 10 lock the account for 15 minutes.

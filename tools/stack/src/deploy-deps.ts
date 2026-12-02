@@ -21,7 +21,7 @@ import { fillVolumes, markApplied, renderedDir } from './volumes.js';
 import { realStatusInputs } from './backup/status-deps.js';
 import { statusReport } from './backup/status.js';
 
-const TRIVY_IMAGE = 'aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa';
+const TRIVY_IMAGE = 'aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb';
 
 export function compose(args: readonly string[], images: Readonly<Record<string, string>>) {
   const r = spawnSync('docker', ['compose', '-p', PROJECT, '-f', COMPOSE_FILE, ...args], {
