@@ -50,7 +50,6 @@ async function confirmItsMe(page: Page, u: User) {
 
 test('[ST13] Registrar edits course registration limits; admin sees them read-only; conflicts and reset', async ({ browser, viewport }, info) => {
   test.slow(); // three sessions, two step-ups
-  const nav = (page: Page) => page.getByRole('navigation', { name: 'Workspace' });
 
   // Admin switches Academics on: the registration settings belong to it.
   const admin = await signedIn(browser, 'INSTITUTION_ADMIN', viewport);
@@ -65,7 +64,7 @@ test('[ST13] Registrar edits course registration limits; admin sees them read-on
 
   // Registrar: reads, edits with plain validation, saves after confirming it's them.
   const reg = await signedIn(browser, 'REGISTRAR', viewport);
-  await nav(reg.page).getByRole('link', { name: 'Settings' }).click();
+  await navTo(reg.page, 'Settings'); // under "More" on a Registrar's phone since spec 0043 added Imports
   await expect(reg.page).toHaveTitle('Settings · UniVarse');
   const min = reg.page.getByLabel('Minimum units');
   const max = reg.page.getByLabel('Maximum units');
