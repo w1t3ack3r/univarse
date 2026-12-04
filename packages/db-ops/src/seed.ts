@@ -4,8 +4,8 @@
  * `pnpm db:seed` (scripts/seed.ts) and by the migrate image (spec 0019), compiled.
  */
 import type { ProductKey } from '@univarse/contracts';
-import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectUnitTypes, seedTenantBase, withTenantTx, type TenantTx } from '@univarse/db';
-import { canonicalJson, childPath, TEMPLATES, templateForType } from '@univarse/domain';
+import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type TenantTx } from '@univarse/db';
+import { canonicalJson, childPath, staffProjection, TEMPLATES, templateForType } from '@univarse/domain';
 import { TENANTS } from './seed-tenants.js';
 
 /** The development domain; the stack seeds `stack.univarse.localhost` (spec 0019 D6). */
@@ -59,6 +59,56 @@ async function seedTree(tx: TenantTx, tenantId: string, units: (typeof DEMO_TREE
     await tx.orgUnitCode.create({ data: { tenantId, code: u.code, unitId: row.id } });
     await tx.orgUnitChange.create({ data: { tenantId, unitId: row.id, kind: 'CREATED', code: u.code, name: u.name, typeId: type.id, parentId: parent.id, state: 'ACTIVE', effectiveFrom: lagosDay() } });
   }
+}
+
+/** The department the demo lecturer works in (spec 0044 Q14): the demo tree's Computer Science. */
+const LECTURER_DEPARTMENT = 'CSC';
+
+/**
+ * Spec 0044 Q14: the demo lecturer's staff profile, primary unit the Computer Science department (the demo tree holds
+ * it), written once. Returns the department's id, the grant's scope, or null where the institution has no such
+ * department (the paused institution), so it gets no grant at all.
+ */
+async function seedLecturer(tx: TenantTx, tenantId: string, userId: string, staffNumber: string): Promise<string | null> {
+  const dept = await tx.orgUnit.findUnique({ where: { tenantId_code: { tenantId, code: LECTURER_DEPARTMENT } }, select: { id: true } });
+  if (!dept) return null;
+  if (await tx.staffProfile.findUnique({ where: { tenantId_userId: { tenantId, userId } }, select: { id: true } })) return dept.id;
+  const status = await tx.employmentStatus.findUniqueOrThrow({ where: { tenantId_key: { tenantId, key: 'active' } }, select: { id: true } });
+  const cadre = await tx.staffCadre.findFirst({ where: { category: { key: 'academic' }, ranks: { some: {} } }, orderBy: { sortOrder: 'asc' }, select: { id: true, categoryId: true } });
+  const rank = cadre ? await tx.staffRank.findFirst({ where: { cadreId: cadre.id, key: 'lecturer_i' }, select: { id: true } }) : null;
+  const today = lagosDay();
+  const profile = await tx.staffProfile.create({
+    data: {
+      tenantId,
+      userId,
+      staffNumber,
+      title: 'Dr',
+      surname: 'Musa',
+      firstName: 'Ibrahim',
+      categoryId: cadre?.categoryId ?? null,
+      cadreId: cadre?.id ?? null,
+      rankId: rank?.id ?? null,
+      statusId: status.id,
+      primaryUnitId: dept.id,
+    },
+    select: { id: true },
+  });
+  await tx.staffNumber.create({ data: { tenantId, number: staffNumber, staffId: profile.id } });
+  await tx.staffUnit.create({ data: { tenantId, staffId: profile.id, unitId: dept.id, isPrimary: true, startsOn: today, reason: 'seed' } });
+  const fields: [string, string | null][] = [
+    ['staff_number', staffNumber],
+    ['title', 'Dr'],
+    ['surname', 'Musa'],
+    ['first_name', 'Ibrahim'],
+    ['category', cadre?.categoryId ?? null],
+    ['cadre', cadre?.id ?? null],
+    ['rank', rank?.id ?? null],
+    ['status', status.id],
+  ];
+  await tx.staffChange.createMany({
+    data: fields.filter(([, v]) => v !== null).map(([field, after]) => ({ tenantId, staffId: profile.id, field, after, effectiveOn: today, reason: 'seed' })),
+  });
+  return dept.id;
 }
 
 export interface SeedOptions {
@@ -115,6 +165,8 @@ export async function seed({ platformUrl, tenantUrl, domain = DEV_DOMAIN, log = 
       // Spec 0042 Q-A9: the template's unit types, as the pass would project them from the same profile (it then finds
       // them there and changes nothing), so the demo tree can be written in this same run.
       await projectUnitTypes(tx, tenant.id, template.profile.unitTypes);
+      // Spec 0044 Q2: and its staff groups, as the pass would.
+      await projectStaff(tx, tenant.id, staffProjection(template.profile));
       await seedTree(tx, tenant.id, DEMO_TREES[t.slug]);
 
       // Demo accounts: NO passwords. Activate via /api/v1/auth/activation/* (code arrives in Mailpit).
@@ -131,10 +183,13 @@ export async function seed({ platformUrl, tenantUrl, domain = DEV_DOMAIN, log = 
         });
         const roleId = roleIds.get(u.role);
         if (!roleId) throw new Error(`Seed role ${u.role} was not created`);
+        // Spec 0044 Q14: the demo lecturer works in a real department, and their grant is on it, never the root.
+        const scope = u.role === 'LECTURER' ? await seedLecturer(tx, tenant.id, user.id, u.username) : null;
+        if (u.role === 'LECTURER' && scope === null) continue;
         const exists = await tx.roleAssignment.findFirst({ where: { userId: user.id, roleId, revokedAt: null } });
         if (!exists) {
           await tx.roleAssignment.create({
-            data: { tenantId: tenant.id, userId: user.id, roleId, scopeType: 'INSTITUTION', reason: 'seed' },
+            data: { tenantId: tenant.id, userId: user.id, roleId, scopeType: scope === null ? 'INSTITUTION' : 'ORG_UNIT', scopeId: scope, reason: 'seed' },
           });
         }
       }

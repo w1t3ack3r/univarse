@@ -8,11 +8,12 @@ import {
   lagosDayStart,
   officeRoleProblem,
   periodOf,
+  reconcileGrants,
   type AppointmentRef,
   type OfficeRef,
   type RoleRef,
 } from './authority.js';
-import { OFFICE_DEFAULTS, ROLE_GRANT_DEFAULTS, STATUS_CLASS_BY_KEY, officeDefaultsFor, statusClassFor } from './defaults.js';
+import { OFFICE_DEFAULTS, STATUS_CLASS_BY_KEY, officeDefaultsFor, statusClassFor, type GrantScope, type UnitKindKey } from './defaults.js';
 import { normaliseStaffNumber, staffEffectiveDateProblem, staffNumberProblem, valueAsAt, type FieldChange } from './profile.js';
 import { isProblem, restoreToFor, statusAfterLift, transition, type OpenHold, type TransitionEffects } from './status.js';
 
@@ -210,7 +211,19 @@ describe('Q12: acting authority never outlives its reason', () => {
   });
 });
 
-const role = (key: string, over: Partial<RoleRef> = {}): RoleRef => ({ key, ...(ROLE_GRANT_DEFAULTS[key] ?? { grantableAt: ['INSTITUTION'], directGrant: true, unitKinds: [] }), permissions: [], ...over });
+// The seeded rules (contracts' SYSTEM_ROLE_GRANT_RULES) for the roles these tests use.
+const RULES: Record<string, { grantableAt: GrantScope[]; directGrant: boolean; unitKinds: UnitKindKey[] }> = {
+  DEAN: { grantableAt: ['ORG_UNIT'], directGrant: false, unitKinds: [] },
+  HOD: { grantableAt: ['ORG_UNIT'], directGrant: false, unitKinds: [] },
+  LECTURER: { grantableAt: ['ORG_UNIT'], directGrant: true, unitKinds: ['ACADEMIC', 'RESEARCH'] },
+  LEVEL_ADVISER: { grantableAt: ['ORG_UNIT'], directGrant: true, unitKinds: ['ACADEMIC', 'RESEARCH'] },
+};
+const role = (key: string, over: Partial<RoleRef> = {}): RoleRef => ({
+  key,
+  ...(RULES[key] ?? { grantableAt: ['INSTITUTION'], directGrant: true, unitKinds: [] }),
+  permissions: [],
+  ...over,
+});
 
 describe('Q14 to Q16: grants', () => {
   it('no office grants the power to grant, or a role outside its scope', () => {
@@ -300,5 +313,46 @@ describe('Q7, Q8: the profile', () => {
     expect(staffEffectiveDateProblem('2026-12-04', '2026-12-04')).toBeNull();
     expect(staffEffectiveDateProblem('2026-12-05', '2026-12-04')?.code).toBe('staff.effective_date_future');
     expect(staffEffectiveDateProblem('2026-02-30', '2026-12-04')?.code).toBe('staff.effective_date_invalid');
+  });
+});
+
+describe('Q13: grant rows change by revocation and addition, never by rewriting', () => {
+  const d = (s: string) => new Date(s);
+  const now = d('2026-12-04T10:00:00Z');
+
+  it('an extension keeps the row and adds one from the old end to the new', () => {
+    const rows = [{ id: 'r1', ...periodOf({ startsOn: '2026-08-01', endsOn: '2026-12-31' }) }];
+    const r = reconcileGrants(rows, [periodOf({ startsOn: '2026-08-01', endsOn: '2027-07-31' })], now);
+    expect(r.revoke).toEqual([]);
+    expect(r.add.map((p) => [p.from.toISOString(), p.to?.toISOString()])).toEqual([['2026-12-31T23:00:00.000Z', '2027-07-31T23:00:00.000Z']]);
+  });
+
+  it('a future cover revokes the running row now and adds the pieces either side of the cover', () => {
+    const rows = [{ id: 'r1', ...periodOf({ startsOn: '2026-08-01', endsOn: null }) }];
+    const periods = grantPeriods({ startsOn: '2026-08-01', endsOn: null }, [{ startsOn: '2027-01-01', endsOn: '2027-01-31' }]);
+    const r = reconcileGrants(rows, periods, now);
+    expect(r.revoke).toEqual(['r1']);
+    expect(r.add.map((p) => [p.from.toISOString(), p.to?.toISOString() ?? null])).toEqual([
+      ['2026-12-04T10:00:00.000Z', '2026-12-31T23:00:00.000Z'],
+      ['2027-01-31T23:00:00.000Z', null],
+    ]);
+  });
+
+  it('a back-dated end revokes from the effective moment and adds nothing', () => {
+    const rows = [{ id: 'r1', ...periodOf({ startsOn: '2026-08-01', endsOn: null }) }];
+    const cut = lagosDayStart('2026-12-02');
+    const r = reconcileGrants(rows, [periodOf({ startsOn: '2026-08-01', endsOn: '2026-12-01' })], cut);
+    expect(r).toEqual({ revoke: ['r1'], add: [] });
+  });
+
+  it('a row already over is left alone; a cancelled future appointment’s row is revoked', () => {
+    const past = { id: 'p', ...periodOf({ startsOn: '2025-01-01', endsOn: '2025-12-31' }) };
+    const future = { id: 'f', ...periodOf({ startsOn: '2027-01-01', endsOn: null }) };
+    expect(reconcileGrants([past, future], [], now)).toEqual({ revoke: ['f'], add: [] });
+  });
+
+  it('nothing changes when nothing does', () => {
+    const p = periodOf({ startsOn: '2026-08-01', endsOn: null });
+    expect(reconcileGrants([{ id: 'r1', ...p }], [p], now)).toEqual({ revoke: [], add: [] });
   });
 });

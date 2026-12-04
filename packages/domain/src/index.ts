@@ -27,3 +27,4 @@ export * from './staff/defaults.js';
 export * from './staff/status.js';
 export * from './staff/authority.js';
 export * from './staff/profile.js';
+export * from './staff/projection.js';

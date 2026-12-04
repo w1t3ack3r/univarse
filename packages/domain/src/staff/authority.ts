@@ -256,3 +256,42 @@ export function directGrantProblem(i: {
   }
   return null;
 }
+
+// ─── Grant rows (Q13)
+
+/** A `role_assignment` row of one appointment, unrevoked. */
+export interface GrantRow {
+  readonly id: string;
+  readonly from: Date;
+  readonly to: Date | null;
+}
+
+/**
+ * Q13: how an appointment's grant rows change when its periods do. `cut` is the change's moment: its effective moment, or
+ * now if that's later (a revocation never takes effect after it's recorded, so the rollback images, which skip revoked
+ * rows, agree with this code on every revoked row). A row that still lies inside one of the new periods is kept; any
+ * other row still counting at or after `cut` is revoked with effect from `cut`; what the kept rows don't cover from
+ * `cut` on is added. An extension so adds a row from the old end to the new one, and history before `cut` is never
+ * rewritten.
+ */
+export function reconcileGrants(rows: readonly GrantRow[], periods: readonly Period[], cut: Date): { revoke: string[]; add: Period[] } {
+  const inside = (r: GrantRow) => periods.some((p) => p.from <= r.from && (p.to === null || (r.to !== null && r.to <= p.to)));
+  const kept = rows.filter(inside);
+  const revoke = rows.filter((r) => !inside(r) && before(cut, r.to)).map((r) => r.id);
+  // A row ending before `cut` and outside the new periods (a back-dated change) is already over; only a revocation
+  // from `cut` is recorded for rows reaching past it.
+  let add: Period[] = periods.flatMap((p) => {
+    const c = intersect(p, { from: cut, to: null });
+    return c === null ? [] : [c];
+  });
+  for (const k of kept) {
+    add = add.flatMap((p) => {
+      if (!overlaps(p, k)) return [p];
+      const pieces: Period[] = [];
+      if (p.from < k.from) pieces.push({ from: p.from, to: k.from });
+      if (k.to !== null && before(k.to, p.to)) pieces.push({ from: k.to, to: p.to });
+      return pieces;
+    });
+  }
+  return { revoke, add: add.sort((x, y) => x.from.getTime() - y.from.getTime()) };
+}

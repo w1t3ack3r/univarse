@@ -45,33 +45,37 @@ enum RecordStatus {
 /// code neither reads nor writes them (`@ignore`): their defaults keep every row readable by the earlier images, and a
 /// later release drops them once no rollback target uses them. Read `unitType` and `state`.
 model OrgUnit {
-  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId     String         @map("tenant_id") @db.Uuid
+  id           String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
   /// Q8: null until assigned. Unique among every code the institution has used (`org_unit_code`).
   code         String?
   name         String
-  kind         OrgUnitKind    @default(ACADEMIC) @ignore
-  type         OrgUnitType    @default(UNIT) @ignore
+  kind         OrgUnitKind   @default(ACADEMIC) @ignore
+  type         OrgUnitType   @default(UNIT) @ignore
   /// Q1: the institution's own type; null exactly for the root (a CHECK).
-  typeId       String?        @map("type_id") @db.Uuid
-  parentId     String?        @map("parent_id") @db.Uuid
+  typeId       String?       @map("type_id") @db.Uuid
+  parentId     String?       @map("parent_id") @db.Uuid
   /// Materialized path of ancestor ids, e.g. "/<root>/<faculty>/<dept>/" — used for scope checks.
   path         String
-  status       RecordStatus   @default(ACTIVE) @ignore
+  status       RecordStatus  @default(ACTIVE) @ignore
   /// Q5: the unit's status.
-  state        OrgUnitStatus  @default(ACTIVE)
+  state        OrgUnitStatus @default(ACTIVE)
   description  String?
   /// Q9: set when an issued identifier first carries the code; never cleared (a trigger).
-  codeLockedAt DateTime?      @map("code_locked_at") @db.Timestamptz(3)
+  codeLockedAt DateTime?     @map("code_locked_at") @db.Timestamptz(3)
   /// Q-A2: the Idempotency-Key of the request that created it.
-  creationKey  String?        @map("creation_key") @db.Uuid
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version      Int            @default(0)
+  creationKey  String?       @map("creation_key") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int           @default(0)
 
-  parent   OrgUnit?      @relation("OrgTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  children OrgUnit[]     @relation("OrgTree")
-  unitType UnitType? @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent       OrgUnit?               @relation("OrgTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  children     OrgUnit[]              @relation("OrgTree")
+  staffPrimary StaffProfile[]         @relation("StaffPrimaryUnit")
+  staffUnits   StaffUnit[]            @relation("StaffUnits")
+  appointments Appointment[]          @relation("AppointmentUnit")
+  memberships  GovernanceMembership[] @relation("MembershipUnit")
+  unitType     UnitType?              @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -96,20 +100,21 @@ enum UnitTypeKind {
 /// Spec 0042 Q1: the institution's unit types, projected from its profile snapshot and then its own. Never deleted
 /// (Q2: archived); `key` and `kind` never change.
 model UnitType {
-  id        String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId  String          @map("tenant_id") @db.Uuid
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
   key       String
   name      String
   kind      UnitTypeKind
-  sortOrder Int             @map("sort_order")
-  status    RecordStatus    @default(ACTIVE)
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version   Int             @default(1)
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
 
   units    OrgUnit[]
-  contains UnitTypeRule[] @relation("RuleParent")
-  within   UnitTypeRule[] @relation("RuleChild")
+  offices  OfficeUnitType[]
+  contains UnitTypeRule[]   @relation("RuleParent")
+  within   UnitTypeRule[]   @relation("RuleChild")
 
   @@unique([tenantId, id])
   @@unique([tenantId, key])
@@ -118,10 +123,10 @@ model UnitType {
 
 /// Q1: a type's "may contain": a unit of `childTypeId` may sit under a unit of `parentTypeId`.
 model UnitTypeRule {
-  id           String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId     String       @map("tenant_id") @db.Uuid
-  parentTypeId String       @map("parent_type_id") @db.Uuid
-  childTypeId  String       @map("child_type_id") @db.Uuid
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  parentTypeId String   @map("parent_type_id") @db.Uuid
+  childTypeId  String   @map("child_type_id") @db.Uuid
   parent       UnitType @relation("RuleParent", fields: [tenantId, parentTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   child        UnitType @relation("RuleChild", fields: [tenantId, childTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -248,6 +253,8 @@ model UserAccount {
   recoveryCodes    RecoveryCode[]
   oneTimeTokens    OneTimeToken[]
   roleAssignments  RoleAssignment[]
+  staffProfile     StaffProfile?
+  accountHolds     AccountHold[]
   contactChanges   ContactChange[]
   noticeDismissals NoticeDismissal[]
 
@@ -430,19 +437,26 @@ model OneTimeToken {
 }
 
 model Role {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  key         String
-  name        String
-  description String?
-  isSystem    Boolean  @default(false) @map("is_system")
+  id                 String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  key                String
+  name               String
+  description        String?
+  isSystem           Boolean        @default(false) @map("is_system")
   /// Permission keys from packages/contracts (module.resource.action).
-  permissions String[]
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version     Int      @default(0)
+  permissions        String[]
+  /// Spec 0044 Q14: the scopes the role may be granted at (a trigger and the policy hold it too).
+  grantableAt        ScopeType[]    @default([INSTITUTION]) @map("grantable_at")
+  /// Q16: false when the role comes only through an appointment (DEAN, HOD).
+  directGrant        Boolean        @default(true) @map("direct_grant")
+  /// Q16: the unit kinds a unit-scoped grant may be on; empty means any.
+  grantableUnitKinds UnitTypeKind[] @default([]) @map("grantable_unit_kinds")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int            @default(0)
 
   assignments RoleAssignment[]
+  offices     Office[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, key])
@@ -459,26 +473,517 @@ enum ScopeType {
 }
 
 model RoleAssignment {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId    String    @map("tenant_id") @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  roleId      String    @map("role_id") @db.Uuid
-  scopeType   ScopeType @map("scope_type")
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  roleId             String    @map("role_id") @db.Uuid
+  scopeType          ScopeType @map("scope_type")
   /// null only for INSTITUTION scope.
-  scopeId     String?   @map("scope_id") @db.Uuid
-  validFrom   DateTime  @default(now()) @map("valid_from") @db.Timestamptz(3)
-  validTo     DateTime? @map("valid_to") @db.Timestamptz(3)
-  grantedById String?   @map("granted_by_id") @db.Uuid
-  reason      String?
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  scopeId            String?   @map("scope_id") @db.Uuid
+  validFrom          DateTime  @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validTo            DateTime? @map("valid_to") @db.Timestamptz(3)
+  grantedById        String?   @map("granted_by_id") @db.Uuid
+  reason             String?
+  /// Spec 0044 Q13: when UniVarse recorded the revocation. With the three below, written once and together (a trigger);
+  /// nothing else on the row ever changes.
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(3)
+  /// Q13: when the grant stopped counting in the institution's records; never after `revoked_at`.
+  revokedEffectiveAt DateTime? @map("revoked_effective_at") @db.Timestamptz(3)
+  revokedById        String?   @map("revoked_by_id") @db.Uuid
+  revokeReason       String?   @map("revoke_reason")
+  /// Q13: the appointment whose grant this is; null for a direct grant.
+  appointmentId      String?   @map("appointment_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user UserAccount @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
-  role Role        @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+  user        UserAccount  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  role        Role         @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+  appointment Appointment? @relation(fields: [tenantId, appointmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, userId])
+  @@index([tenantId, appointmentId])
   @@map("role_assignment")
+}
+
+// ───────────────────────── Staff (spec 0044) ─────────────────────────
+
+/// Q5: what an employment status does. The class is what code reads; the status's name is the institution's.
+enum StaffStatusClass {
+  IN_SERVICE
+  AWAY
+  SUSPENDED
+  SEPARATED
+}
+
+/// Q2: the staff categories (Academic, Administrative…), projected from the profile and then the institution's own.
+model StaffCategory {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  cadres   StaffCadre[]
+  profiles StaffProfile[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("staff_category")
+}
+
+/// Q2: a cadre, in one category, with its ranks in order.
+model StaffCadre {
+  id         String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String       @map("tenant_id") @db.Uuid
+  categoryId String       @map("category_id") @db.Uuid
+  key        String
+  name       String
+  sortOrder  Int          @map("sort_order")
+  status     RecordStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version    Int          @default(1)
+
+  category StaffCategory  @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  ranks    StaffRank[]
+  profiles StaffProfile[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@unique([tenantId, id, categoryId])
+  @@map("staff_cadre")
+}
+
+/// Q2: a rank, in order within its cadre (`position`), with its other titles (Associate Professor, also Reader).
+model StaffRank {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  cadreId     String       @map("cadre_id") @db.Uuid
+  key         String
+  name        String
+  otherTitles String[]     @default([]) @map("other_titles")
+  position    Int
+  status      RecordStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int          @default(1)
+
+  cadre    StaffCadre     @relation(fields: [tenantId, cadreId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  profiles StaffProfile[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, cadreId, key])
+  @@unique([tenantId, id, cadreId])
+  @@map("staff_rank")
+}
+
+/// Q3: the institution's own grades; none are seeded.
+model StaffGrade {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  profiles StaffProfile[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("staff_grade")
+}
+
+model EmploymentType {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  profiles StaffProfile[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("employment_type")
+}
+
+/// Q5: a status and its class. The class never changes once any profile has held the status (a trigger); a final status
+/// (Deceased) changes only as a correction.
+model EmploymentStatus {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  key         String
+  name        String
+  statusClass StaffStatusClass @map("status_class")
+  isFinal     Boolean          @default(false) @map("is_final")
+  sortOrder   Int              @map("sort_order")
+  status      RecordStatus     @default(ACTIVE)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int              @default(1)
+
+  profiles StaffProfile[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("employment_status")
+}
+
+/// Q4, Q8: a staff member, with their own account (one to one). The catalogue columns and `primary_unit_id` are caches
+/// of the history (`staff_change`, `staff_unit`), recomputed in the same transaction as each change.
+model StaffProfile {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  /// Q8: the account's username, kept equal to it.
+  staffNumber      String    @map("staff_number")
+  title            String?
+  surname          String
+  firstName        String    @map("first_name")
+  otherNames       String?   @map("other_names")
+  categoryId       String?   @map("category_id") @db.Uuid
+  cadreId          String?   @map("cadre_id") @db.Uuid
+  rankId           String?   @map("rank_id") @db.Uuid
+  gradeId          String?   @map("grade_id") @db.Uuid
+  employmentTypeId String?   @map("employment_type_id") @db.Uuid
+  statusId         String    @map("status_id") @db.Uuid
+  primaryUnitId    String?   @map("primary_unit_id") @db.Uuid
+  /// Q9: the last invitation, for the one-in-24-hours rule.
+  lastInvitedAt    DateTime? @map("last_invited_at") @db.Timestamptz(3)
+  creationKey      String?   @map("creation_key") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int       @default(0)
+
+  user           UserAccount            @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  category       StaffCategory?         @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  cadre          StaffCadre?            @relation(fields: [tenantId, cadreId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  rank           StaffRank?             @relation(fields: [tenantId, rankId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  grade          StaffGrade?            @relation(fields: [tenantId, gradeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  employmentType EmploymentType?        @relation(fields: [tenantId, employmentTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  status         EmploymentStatus       @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  primaryUnit    OrgUnit?               @relation("StaffPrimaryUnit", fields: [tenantId, primaryUnitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  units          StaffUnit[]
+  numbers        StaffNumber[]
+  changes        StaffChange[]
+  emailChanges   StaffEmailChange[]
+  appointments   Appointment[]
+  memberships    GovernanceMembership[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId])
+  @@unique([tenantId, staffNumber])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, surname])
+  @@index([tenantId, primaryUnitId])
+  @@map("staff_profile")
+}
+
+/// Q6: a unit the person belongs to, from `starts_on`; from `ends_on` they no longer do (the end is written once, with its
+/// reason). Immutable otherwise (a trigger); never deleted by the app.
+model StaffUnit {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  staffId         String    @map("staff_id") @db.Uuid
+  unitId          String    @map("unit_id") @db.Uuid
+  isPrimary       Boolean   @map("is_primary")
+  startsOn        DateTime  @map("starts_on") @db.Date
+  recordedAt      DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  addedById       String?   @map("added_by_id") @db.Uuid
+  reason          String?
+  endsOn          DateTime? @map("ends_on") @db.Date
+  endedRecordedAt DateTime? @map("ended_recorded_at") @db.Timestamptz(3)
+  endedById       String?   @map("ended_by_id") @db.Uuid
+  endReason       String?   @map("end_reason")
+
+  staff StaffProfile @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  unit  OrgUnit      @relation("StaffUnits", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, staffId])
+  @@index([tenantId, unitId])
+  @@map("staff_unit")
+}
+
+/// Q8: every staff number the institution has used, current or former. Never changed or deleted by the app.
+model StaffNumber {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  number    String
+  staffId   String   @map("staff_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  staff StaffProfile @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, staffId])
+  @@map("staff_number")
+}
+
+/// Q7: the employment history, field by field, with the date it takes effect and when it was recorded. Append-only.
+model StaffChange {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  seq         BigInt   @default(autoincrement())
+  staffId     String   @map("staff_id") @db.Uuid
+  field       String
+  before      String?
+  after       String?
+  effectiveOn DateTime @map("effective_on") @db.Date
+  recordedAt  DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  actorId     String?  @map("actor_id") @db.Uuid
+  reason      String?
+
+  staff StaffProfile @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, staffId, field, effectiveOn, seq])
+  @@map("staff_change")
+}
+
+enum AccountHoldReason {
+  EMPLOYMENT_SUSPENDED
+  EMPLOYMENT_SEPARATED
+  ADMINISTRATIVE
+}
+
+/// Q5: why an account is held `DISABLED`. Append-only but for the lift, written once. While any hold is unlifted the
+/// account is `DISABLED`; the last lift restores `restore_to`.
+model AccountHold {
+  id          String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  reason      AccountHoldReason
+  /// The effective date of the status that placed it (null for an administrative hold).
+  effectiveOn DateTime?         @map("effective_on") @db.Date
+  placedAt    DateTime          @default(now()) @map("placed_at") @db.Timestamptz(3)
+  placedById  String?           @map("placed_by_id") @db.Uuid
+  restoreTo   UserStatus        @map("restore_to")
+  liftedAt    DateTime?         @map("lifted_at") @db.Timestamptz(3)
+  liftedById  String?           @map("lifted_by_id") @db.Uuid
+  liftReason  String?           @map("lift_reason")
+
+  user UserAccount @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+  @@map("account_hold")
+}
+
+enum StaffEmailChangeState {
+  HELD
+  APPROVED
+  REJECTED
+}
+
+/// Q10: an email change on a not-yet-activated account bearing authority, held until a second person decides it.
+model StaffEmailChange {
+  id            String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                @map("tenant_id") @db.Uuid
+  staffId       String                @map("staff_id") @db.Uuid
+  newEmail      String                @map("new_email")
+  state         StaffEmailChangeState @default(HELD)
+  requestedById String                @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime              @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedById   String?               @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?             @map("decided_at") @db.Timestamptz(3)
+  version       Int                   @default(0)
+
+  staff StaffProfile @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, staffId])
+  @@map("staff_email_change")
+}
+
+enum OfficeScope {
+  INSTITUTION
+  UNIT
+}
+
+/// Q11: an office (authority, separate from rank), and the role it grants (Q15).
+model Office {
+  id           String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String       @map("tenant_id") @db.Uuid
+  key          String
+  name         String
+  scope        OfficeScope
+  singleHolder Boolean      @map("single_holder")
+  roleId       String?      @map("role_id") @db.Uuid
+  sortOrder    Int          @map("sort_order")
+  status       RecordStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int          @default(1)
+
+  role         Role?            @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  unitTypes    OfficeUnitType[]
+  appointments Appointment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("office")
+}
+
+/// Q11: the unit types a unit office may be held in.
+model OfficeUnitType {
+  id         String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  officeId   String @map("office_id") @db.Uuid
+  unitTypeId String @map("unit_type_id") @db.Uuid
+
+  office   Office   @relation(fields: [tenantId, officeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  unitType UnitType @relation(fields: [tenantId, unitTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, officeId, unitTypeId])
+  @@map("office_unit_type")
+}
+
+/// Q12: a staff member in an office, at a unit for a unit office, substantive or acting. `ends_on` is the last day;
+/// `ended_at` an end "now". Its changes are `appointment_change`; it's never deleted by the app.
+model Appointment {
+  id                  String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId            String    @map("tenant_id") @db.Uuid
+  officeId            String    @map("office_id") @db.Uuid
+  staffId             String    @map("staff_id") @db.Uuid
+  unitId              String?   @map("unit_id") @db.Uuid
+  startsOn            DateTime  @map("starts_on") @db.Date
+  endsOn              DateTime? @map("ends_on") @db.Date
+  endedAt             DateTime? @map("ended_at") @db.Timestamptz(3)
+  acting              Boolean   @default(false)
+  coversAppointmentId String?   @map("covers_appointment_id") @db.Uuid
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  reason              String
+  appointedById       String?   @map("appointed_by_id") @db.Uuid
+  creationKey         String?   @map("creation_key") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version             Int       @default(0)
+
+  office    Office              @relation(fields: [tenantId, officeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  staff     StaffProfile        @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  unit      OrgUnit?            @relation("AppointmentUnit", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  covers    Appointment?        @relation("Covers", fields: [tenantId, coversAppointmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  coveredBy Appointment[]       @relation("Covers")
+  changes   AppointmentChange[]
+  grants    RoleAssignment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, officeId, unitId])
+  @@index([tenantId, staffId])
+  @@map("appointment")
+}
+
+enum AppointmentChangeKind {
+  MADE
+  ENDED
+  EXTENDED
+  CANCELLED
+}
+
+/// Q12: what happened to an appointment, when it takes effect and when it was recorded, by whom and why. Append-only.
+model AppointmentChange {
+  id            String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                @map("tenant_id") @db.Uuid
+  seq           BigInt                @default(autoincrement())
+  appointmentId String                @map("appointment_id") @db.Uuid
+  kind          AppointmentChangeKind
+  /// For an end or an extension: the last day after it, or null (open).
+  endsOn        DateTime?             @map("ends_on") @db.Date
+  /// An end "now".
+  endedAt       DateTime?             @map("ended_at") @db.Timestamptz(3)
+  recordedAt    DateTime              @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  actorId       String?               @map("actor_id") @db.Uuid
+  /// A free-text reason from a person, or a code (`covered_holder_returned`, `separated`, …) from a rule.
+  reason        String
+
+  appointment Appointment @relation(fields: [tenantId, appointmentId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, appointmentId, seq])
+  @@map("appointment_change")
+}
+
+enum GovernanceBodyKind {
+  ACADEMIC
+  ADMINISTRATIVE
+  ASSEMBLY
+}
+
+/// Q17: a governance body (Senate, a Faculty Board…), the institution's own.
+model GovernanceBody {
+  id          String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String             @map("tenant_id") @db.Uuid
+  key         String
+  name        String
+  kind        GovernanceBodyKind
+  /// The function approval chains name (`academic_governing_body`…), or null for an assembly.
+  function    String?
+  scope       OfficeScope
+  sortOrder   Int                @map("sort_order")
+  status      RecordStatus       @default(ACTIVE)
+  creationKey String?            @map("creation_key") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int                @default(1)
+
+  members GovernanceMembership[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@unique([tenantId, creationKey])
+  @@map("governance_body")
+}
+
+enum GovernancePosition {
+  CHAIR
+  SECRETARY
+  MEMBER
+}
+
+/// Q17: a staff member on a body, for a unit for a unit body. Grants no role. `ends_on` is the last day; the end is
+/// written once.
+model GovernanceMembership {
+  id          String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String             @map("tenant_id") @db.Uuid
+  bodyId      String             @map("body_id") @db.Uuid
+  staffId     String             @map("staff_id") @db.Uuid
+  unitId      String?            @map("unit_id") @db.Uuid
+  position    GovernancePosition
+  exOfficio   Boolean            @default(false) @map("ex_officio")
+  startsOn    DateTime           @map("starts_on") @db.Date
+  endsOn      DateTime?          @map("ends_on") @db.Date
+  reason      String?
+  addedById   String?            @map("added_by_id") @db.Uuid
+  recordedAt  DateTime           @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  endedById   String?            @map("ended_by_id") @db.Uuid
+  endedAt     DateTime?          @map("ended_at") @db.Timestamptz(3)
+  endReason   String?            @map("end_reason")
+  creationKey String?            @map("creation_key") @db.Uuid
+
+  body  GovernanceBody @relation(fields: [tenantId, bodyId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  staff StaffProfile   @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  unit  OrgUnit?       @relation("MembershipUnit", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, bodyId])
+  @@index([tenantId, staffId])
+  @@map("governance_membership")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────
@@ -617,13 +1122,12 @@ model FileObject {
 
   /// Spec 0012 OB10: W3C trace context of the request that wrote this row (null before 2026-10-07).
   traceparent String?
+  importJobs  ImportJob[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, bucketKey])
   @@index([tenantId, ownerType, ownerId])
   @@index([tenantId, state, nextScanAt], map: "file_object_tenant_state_next")
-  importJobs ImportJob[]
-
   @@index([tenantId, uploadedById], map: "file_object_tenant_uploader")
   @@map("file_object")
 }
@@ -734,44 +1238,44 @@ enum ImportRowOutcome {
 
 /// Spec 0043: an import. Its steps only go forward (a trigger), except a commit that finds the data changed (Q12).
 model ImportJob {
-  id           String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId     String      @map("tenant_id") @db.Uuid
+  id            String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String      @map("tenant_id") @db.Uuid
   /// The importer's key (`org.units`), defined by the module that owns the records (Q17).
-  importer     String
-  fileId       String      @map("file_id") @db.Uuid
-  fileSha256   Bytes       @map("file_sha256")
-  state        ImportState @default(READING)
-  createdBy    String      @map("created_by") @db.Uuid
-  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  sheets       Json?
-  mapping      Json?
-  rows         Int?
-  toCreate     Int?        @map("to_create")
-  existing     Int?
-  skipped      Int?
-  errors       Int?
-  takesEffect  DateTime?   @map("takes_effect") @db.Date
-  skipErrors   Boolean?    @map("skip_errors")
-  commitKey    String?     @map("commit_key") @db.Uuid
-  committedBy  String?     @map("committed_by") @db.Uuid
-  committedAt  DateTime?   @map("committed_at") @db.Timestamptz(3)
-  createdCount Int?        @map("created_count")
+  importer      String
+  fileId        String      @map("file_id") @db.Uuid
+  fileSha256    Bytes       @map("file_sha256")
+  state         ImportState @default(READING)
+  createdBy     String      @map("created_by") @db.Uuid
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  sheets        Json?
+  mapping       Json?
+  rows          Int?
+  toCreate      Int?        @map("to_create")
+  existing      Int?
+  skipped       Int?
+  errors        Int?
+  takesEffect   DateTime?   @map("takes_effect") @db.Date
+  skipErrors    Boolean?    @map("skip_errors")
+  commitKey     String?     @map("commit_key") @db.Uuid
+  committedBy   String?     @map("committed_by") @db.Uuid
+  committedAt   DateTime?   @map("committed_at") @db.Timestamptz(3)
+  createdCount  Int?        @map("created_count")
   /// A code, never a message (Q15).
-  failure      String?
+  failure       String?
   /// Q12: why the last commit went back to the preview (a code).
-  commitProblem String?    @map("commit_problem")
-  attempts     Int         @default(0)
-  leaseUntil   DateTime?   @map("lease_until") @db.Timestamptz(3)
-  leaseToken   String?     @map("lease_token") @db.Uuid
-  expiresAt    DateTime    @map("expires_at") @db.Timestamptz(3)
-  endedAt      DateTime?   @map("ended_at") @db.Timestamptz(3)
-  purgeAfter   DateTime?   @map("purge_after") @db.Timestamptz(3)
-  rowsPurgedAt DateTime?   @map("rows_purged_at") @db.Timestamptz(3)
-  updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
-  version      Int         @default(0)
+  commitProblem String?     @map("commit_problem")
+  attempts      Int         @default(0)
+  leaseUntil    DateTime?   @map("lease_until") @db.Timestamptz(3)
+  leaseToken    String?     @map("lease_token") @db.Uuid
+  expiresAt     DateTime    @map("expires_at") @db.Timestamptz(3)
+  endedAt       DateTime?   @map("ended_at") @db.Timestamptz(3)
+  purgeAfter    DateTime?   @map("purge_after") @db.Timestamptz(3)
+  rowsPurgedAt  DateTime?   @map("rows_purged_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  version       Int         @default(0)
 
-  file      FileObject  @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict, map: "import_job_file_fkey")
-  rowsRead  ImportRow[]
+  file     FileObject  @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict, map: "import_job_file_fkey")
+  rowsRead ImportRow[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, commitKey])

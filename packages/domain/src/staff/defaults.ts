@@ -62,47 +62,11 @@ export const OFFICE_DEFAULTS: Readonly<Record<string, OfficeDefaults>> = Object.
 /** An office the profile names but these defaults don't: many holders, any unit type, no role. */
 export const officeDefaultsFor = (key: string): OfficeDefaults => OFFICE_DEFAULTS[key] ?? { singleHolder: false, unitTypes: [], role: null };
 
-/** Q14: the scopes a role may be granted at. `PROGRAMME` and the rest join as data when their slices come. */
+/** Q14: the scopes a role may be granted at (the `ScopeType` values). Each system role's list is seeded data, in
+ * `@univarse/contracts` (SYSTEM_ROLE_GRANT_RULES); the rules here read a role's own list. */
 export type GrantScope = 'INSTITUTION' | 'ORG_UNIT' | 'PROGRAMME' | 'COHORT' | 'COURSE_OFFERING' | 'HOSTEL';
 /** A unit type's kind, as the tree has it (spec 0042 Q1). */
 export type UnitKindKey = 'ACADEMIC' | 'ADMINISTRATIVE' | 'RESEARCH';
 
-export interface RoleGrantDefaults {
-  readonly grantableAt: readonly GrantScope[];
-  /** Q16: false when the role comes only through an appointment. */
-  readonly directGrant: boolean;
-  /** Q16: the unit kinds it may be granted on; empty means any. */
-  readonly unitKinds: readonly UnitKindKey[];
-}
-
-const institutionOnly: RoleGrantDefaults = { grantableAt: ['INSTITUTION'], directGrant: true, unitKinds: [] };
-const either: RoleGrantDefaults = { grantableAt: ['INSTITUTION', 'ORG_UNIT'], directGrant: true, unitKinds: [] };
-
-/** Q14, Q16: the system roles' grant rules, by key. */
-export const ROLE_GRANT_DEFAULTS: Readonly<Record<string, RoleGrantDefaults>> = Object.freeze({
-  INSTITUTION_ADMIN: institutionOnly,
-  REGISTRAR: institutionOnly,
-  BURSAR: institutionOnly,
-  LIBRARIAN: institutionOnly,
-  MANAGEMENT_VIEWER: institutionOnly,
-  ADMISSIONS_OFFICER: institutionOnly,
-  BURSARY_OFFICER: institutionOnly,
-  EXAMS_RECORDS_OFFICER: institutionOnly,
-  HELPDESK_AGENT: institutionOnly,
-  DEAN: { grantableAt: ['ORG_UNIT'], directGrant: false, unitKinds: [] },
-  HOD: { grantableAt: ['ORG_UNIT'], directGrant: false, unitKinds: [] },
-  LECTURER: { grantableAt: ['ORG_UNIT'], directGrant: true, unitKinds: ['ACADEMIC', 'RESEARCH'] },
-  LEVEL_ADVISER: { grantableAt: ['ORG_UNIT'], directGrant: true, unitKinds: ['ACADEMIC', 'RESEARCH'] },
-  STUDENT_AFFAIRS_OFFICER: either,
-  HOSTEL_OFFICER: either,
-  CLEARANCE_OFFICER: either,
-  // Their own phases grant them, at the institution; the staff routes never do (Q14).
-  STUDENT: institutionOnly,
-  APPLICANT: institutionOnly,
-});
-
 /** Roles the staff routes never grant (Q14): their own phases do. */
 export const NOT_STAFF_ROLES: ReadonlySet<string> = new Set(['STUDENT', 'APPLICANT']);
-
-/** A role the defaults don't know (an institution's own, later): at the institution only, directly. */
-export const roleGrantDefaultsFor = (key: string): RoleGrantDefaults => ROLE_GRANT_DEFAULTS[key] ?? institutionOnly;
