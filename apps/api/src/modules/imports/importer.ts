@@ -8,6 +8,7 @@ import type { SourceRow } from '@univarse/domain';
 import type { z } from 'zod';
 import type { Actor } from '../identity/actor.js';
 import type { SessionMeta } from '../identity/session.service.js';
+import type { XlsxSheet } from './xlsx-write.js';
 
 export interface ImportNote {
   readonly code: string;
@@ -61,6 +62,15 @@ export interface ImporterField {
   readonly synonyms: readonly string[];
 }
 
+/**
+ * Q-B1, Q-B2: the importer's own template. Its first sheet is the data sheet, headed in row 1 by the fields' labels in
+ * order; a file whose sheet is headed exactly so is the template filled in, and is checked with `layout`, no mapping.
+ */
+export interface ImporterTemplate<L> {
+  readonly layout: L;
+  workbook(ctx: Omit<ImportContext, 'now'>): Promise<XlsxSheet[]>;
+}
+
 export interface Importer<L = unknown, P = unknown> {
   readonly key: string;
   readonly title: string;
@@ -74,6 +84,7 @@ export interface Importer<L = unknown, P = unknown> {
   readonly fields: readonly ImporterField[];
   /** The layout's shape (the contract's). */
   readonly layout: z.ZodType<L>;
+  readonly template?: ImporterTemplate<L>;
   /** Q7–Q9, Q13: each row's outcome against the data as it is in `ctx.tx`, and the plan to write. */
   check(ctx: ImportContext, rows: readonly SourceRow[], layout: L): Promise<Checked<P>>;
   /** Q10: writes the plan through the records' own use case, in `ctx.tx`. Returns what each row created. */

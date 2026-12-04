@@ -11,7 +11,7 @@ import { etagOf, requireIfMatch } from '../../shared/http/etag.js';
 import { parse } from '../../shared/http/validate.js';
 import { CurrentTenant } from '../../shared/tenancy/tenant.guard.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
-import { contentDisposition } from '../files/file-types.js';
+import { contentDisposition, XLSX_MIME } from '../files/file-types.js';
 import { Authenticated, CurrentActor, RequireStepUp } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { Product } from '../products/product.guard.js';
@@ -51,9 +51,12 @@ export class ImportsController {
   @Contract(ImportOps.getImporterTemplate)
   @Get('importers/:key/template')
   @Authenticated()
-  template(@CurrentActor() actor: Actor, @Param('key') key: string, @Res({ passthrough: true }) reply: FastifyReply) {
-    const body = this.imports.template(actor, key);
-    void reply.header('content-type', 'text/csv; charset=utf-8').header('content-length', String(body.length)).header('content-disposition', contentDisposition(`${key}-template.csv`));
+  async template(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('key') key: string, @Query() query: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { format = 'xlsx' } = parse(ImportOps.getImporterTemplate.query, query);
+    const body = await this.imports.template(tenant, actor, key, format);
+    const type = format === 'csv' ? 'text/csv; charset=utf-8' : XLSX_MIME;
+    const name = `univarse-${key.replace(/\./g, '-')}-template.${format}`;
+    void reply.header('content-type', type).header('content-length', String(body.length)).header('content-disposition', contentDisposition(name));
     return body;
   }
 

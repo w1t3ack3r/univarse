@@ -1,0 +1,27 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { serverGet } from '@/lib/server-api';
+import { requireSession } from '@/lib/session';
+import { NewImport } from '../NewImport';
+import '../imports.css';
+
+export const metadata: Metadata = { title: 'Import units' };
+
+/** Spec 0043: a new import of the importer chosen (Structure's "Import units", or the Imports page). */
+export default async function NewImportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireSession();
+  const sp = await searchParams;
+  const key = typeof sp.importer === 'string' ? sp.importer : 'org.units';
+  const importers = await serverGet((api) => api.GET('/api/v1/importers'));
+  const importer = importers.status === 200 && importers.data ? importers.data.data.find((i) => i.key === key) : undefined;
+  if (!importer) notFound();
+  return (
+    <div className="page page--wide imp">
+      <Link className="imp__back" href="/workspace/imports">
+        Imports
+      </Link>
+      <NewImport importer={importer} />
+    </div>
+  );
+}

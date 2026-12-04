@@ -19,6 +19,8 @@ import { holdsSomewhere, INSTITUTION, PolicyService } from '../identity/policy.j
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { toCsv } from './csv-write.js';
 import { ImporterRegistry, type Importer } from './importer.js';
+import type { ReadSheet } from './read/sheet.js';
+import { writeXlsx } from './xlsx-write.js';
 
 type JobRow = TenantModels.Prisma.ImportJobGetPayload<object>;
 type Mapping = Omit<z.infer<typeof ImportMappingBody>, 'saveAs'>;
@@ -65,11 +67,19 @@ export class ImportsService {
     };
   }
 
-  template(actor: Actor, key: string): Buffer {
+  /**
+   * Q-B1: the importer's template: UniVarse's own workbook, made for this institution (its lists, its units), or the
+   * headings alone as a CSV. Either one, filled in, is recognised on upload (Q-B2).
+   */
+  async template(tenant: TenantContext, actor: Actor, key: string, format: 'xlsx' | 'csv'): Promise<Buffer> {
     // A path parameter: an unknown key, or one the person may not use, is the route's plain 404.
     const i = this.registry.get(key);
     if (!i || !holdsSomewhere(actor, i.permission)) throw notFound();
-    return toCsv([i.fields.map((f) => f.label)]);
+    const headings = i.fields.map((f) => f.label);
+    if (format === 'csv' || !i.template) return toCsv([headings]);
+    const { template } = i;
+    const sheets = await this.shards.tx(tenant.shardId, tenant.tenantId, (tx) => template.workbook({ tx, tenantId: tenant.tenantId, actor }));
+    return writeXlsx(sheets);
   }
 
   private usable(actor: Actor, key: string): Importer {
@@ -373,7 +383,7 @@ export class ImportsService {
       createdAt: job.createdAt.toISOString(),
       createdBy: { id: job.createdBy, displayName: names.get(job.createdBy) ?? '' },
       sheets: job.sheets === null ? null : this.sheets(job),
-      mapping: (job.mapping ?? null) as Mapping | null,
+      mapping: (job.mapping ?? null) as (Mapping & { fromTemplate?: boolean }) | null,
       counts,
       sameFileBefore: before,
       takesEffect: job.takesEffect ? job.takesEffect.toISOString().slice(0, 10) : null,
@@ -391,6 +401,16 @@ export class ImportsService {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Q-B2: the sheet that is the importer's template filled in: visible, and headed in its first row by exactly the
+ * template's headings, in order (case and spacing aside). The first such sheet, or null.
+ */
+export function templateSheet(sheets: readonly Pick<ReadSheet, 'hidden' | 'rows'>[], headings: readonly string[]): number | null {
+  const want = headerSignature(headings);
+  const i = sheets.findIndex((s) => !s.hidden && s.rows[0]?.n === 1 && headerSignature(s.rows[0].cells) === want);
+  return i < 0 ? null : i;
+}
 
 /** A row's cells as stored (a JSON array of strings). */
 export function cellsOf(v: unknown): string[] {

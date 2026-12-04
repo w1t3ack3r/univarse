@@ -187,6 +187,17 @@ describe('the tree’s rules, as row errors (Q8, Q13)', () => {
     expect(byRow(p, 6)?.errors).toEqual([{ code: 'import.org.code_twice', detail: 'Arts' }]);
   });
 
+  it('without a default type (the template, Q-B2), a row with no type and a name that gives none says so', () => {
+    const { defaultTypeId: _d, ...noDefault } = LIST;
+    const rows = [row(2, 'Works', 'WKS', '', ''), row(3, 'Directorate of Works', 'DWK', '', ''), row(4, 'Physics', 'PHY', 'WKS', 'Department')];
+    const p = planOrgImport(rows, noDefault, snapshot(), everywhere);
+    expect(byRow(p, 2)?.errors).toEqual([{ code: 'import.org.type_missing' }]);
+    expect(byRow(p, 2)?.unit?.typeFrom).toBe('default');
+    expect(byRow(p, 3)?.outcome).toBe('create');
+    expect(byRow(p, 3)?.unit?.typeFrom).toBe('name');
+    expect(byRow(p, 4)?.errors).toEqual([{ code: 'import.org.parent_in_error', detail: 'Works' }]);
+  });
+
   it('refuses units outside the person’s part of the structure (Q13)', () => {
     const inSci = { inScope: (id: string) => id === 'sci' || id === 'csc' };
     const rows = [row(2, 'Physics', 'PHY', 'SCI', 'Department'), row(3, 'Faculty of Arts', 'ART', '', 'Faculty'), row(4, 'History', 'HIS', 'ART', 'Department')];

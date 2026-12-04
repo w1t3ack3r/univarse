@@ -12,7 +12,7 @@ Surfaces: **C** = platform console · **A** = `/apply` · **St** = `/student` ·
 
 | Feature | Pri | AC |
 |---------|-----|----|
-| Bulk import (CSV/XLSX) with template download, async validation, **preview**, row-level error report, commit | M | Invalid rows never commit. Re-uploading the same file is idempotent. Imports of 50k rows finish in < 5 min. **Built in P2-S2** ([spec 0043](specs/0043-import-framework.md)): the engine and the org-units importer; the batched commit and the 50k-row test come with S3's staff importer (Q-A4) |
+| Bulk import (CSV/XLSX) with template download, async validation, **preview**, row-level error report, commit | M | Invalid rows never commit. Re-uploading the same file is idempotent. Imports of 50k rows finish in < 5 min. **Built in P2-S2** ([spec 0043](specs/0043-import-framework.md)): the engine and the org-units importer; the template is UniVarse's own workbook for the institution, recognised on upload so it needs no mapping, and a sheet of the institution's own is matched on the screens' "bridge"; the batched commit and the 50k-row test come with S3's staff importer (Q-A4) |
 | Export (CSV/XLSX/PDF) as an async job for large data sets | M | Export is authorised by the same permission as viewing. Exports are audited |
 | Saved filters, server-side pagination, search | M | |
 | Printable views (A4 print CSS) for slips, dockets, receipts, broadsheets | M | |

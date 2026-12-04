@@ -18,8 +18,11 @@ import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-hel
 import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
 import { FileStorage } from '../files/file-storage.js';
+import { XLSX_MIME } from '../files/file-types.js';
 import { hashPassword } from '../identity/password.js';
 import { ImportRunner } from './import-runner.js';
+import { readXlsx } from './read/xlsx.js';
+import { writeXlsx } from './xlsx-write.js';
 
 const rootEnv = new URL('../../../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -137,13 +140,14 @@ async function signIn(i: Inst, p: Person, stepUp = false): Promise<string> {
 }
 
 /** An import's file as the upload and scan would leave it: clean, in the clean bucket, the person's own. */
-async function importFile(i: Inst, p: Person, text: string): Promise<string> {
-  const bytes = Buffer.from(text, 'utf8');
+async function importFile(i: Inst, p: Person, content: string | Buffer, name = 'units.csv'): Promise<string> {
+  const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
+  const type = name.endsWith('.xlsx') ? XLSX_MIME : 'text/csv';
   const id = randomUUID();
   const key = `tenants/${i.id}/c/${id}/${randomUUID()}`;
-  await storage.put(storage.clean, key, bytes, 'text/csv');
+  await storage.put(storage.clean, key, bytes, type);
   await forTenant(shard, i.id).fileObject.create({
-    data: { id, tenantId: i.id, bucketKey: key, cleanKey: key, originalName: 'units.csv', mime: 'text/csv', sizeBytes: BigInt(bytes.length), state: 'CLEAN', sha256: createHash('sha256').update(bytes).digest(), detectedType: 'text/csv', ownerType: 'import', uploadedById: p.id },
+    data: { id, tenantId: i.id, bucketKey: key, cleanKey: key, originalName: name, mime: type, sizeBytes: BigInt(bytes.length), state: 'CLEAN', sha256: createHash('sha256').update(bytes).digest(), detectedType: type, ownerType: 'import', uploadedById: p.id },
   });
   return id;
 }
@@ -275,6 +279,78 @@ describe('[Q1–Q10, Q16] an import, end to end', () => {
     expect((await call(i.host, 'GET', `/api/v1/imports/${again}`, { cookie: sid })).body.sameFileBefore).toMatchObject({ id });
     expect(await checked(i, sid, again, levels(i), 3)).toMatchObject({ toCreate: 0, existing: 4, errors: 0 });
     expect((await commit(i, sid, again)).body.code).toBe('import.nothing_to_commit');
+  });
+});
+
+describe('[Q-B1, Q-B2] UniVarse’s own template', () => {
+  it('is a workbook made for the institution; filled in, it’s checked without a mapping step, and a row without a type says so', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg, true);
+    const fac = await call(i.host, 'POST', '/api/v1/org/units', { cookie: sid, body: { parentId: i.root, typeId: i.types.get('faculty'), name: 'Faculty of Arts', code: 'ART' }, headers: { 'idempotency-key': randomUUID() } });
+    expect(fac.status, fac.text).toBe(201);
+
+    const t = await app.getHttpAdapter().getInstance().inject({ method: 'GET', url: '/api/v1/importers/org.units/template', remoteAddress: ip(), headers: { host: i.host, cookie: sid } });
+    expect([t.statusCode, t.headers['content-type']]).toEqual([200, XLSX_MIME]);
+    expect(String(t.headers['content-disposition'])).toContain('univarse-org-units-template.xlsx');
+    const book = await readXlsx(new Uint8Array(t.rawPayload), { maxRows: 5000 });
+    expect(book.sheets.map((s) => s.name)).toEqual(['Units', 'How to fill this in', 'Unit types', 'Units already in UniVarse']);
+    expect(book.sheets[0]?.rows.map((r) => r.cells)).toEqual([['Name', 'Code', 'Sits under', 'Type', 'Description']]);
+    const typeNames = book.sheets[2]?.rows.slice(1).map((r) => r.cells[0]) ?? [];
+    expect(typeNames).toEqual(expect.arrayContaining(['Faculty', 'Department']));
+    expect(book.sheets[3]?.rows.slice(1).map((r) => r.cells)).toEqual([['ART', 'Faculty of Arts', 'Faculty']]);
+    const csv = await call(i.host, 'GET', '/api/v1/importers/org.units/template?format=csv', { cookie: sid });
+    expect([csv.status, csv.text.replace(/^\uFEFF/, '').trim()]).toEqual([200, '"Name","Code","Sits under","Type","Description"']);
+
+    // Filled in: the Units sheet, as Excel would save it; the other sheets come along and are left alone.
+    const filled = await writeXlsx([
+      {
+        name: 'Units',
+        rows: [
+          ['Name', 'Code', 'Sits under', 'Type', 'Description'],
+          ['Faculty of Science', 'SCI', '', 'Faculty', ''],
+          ['Department of Physics', 'PHY', 'SCI', 'Department', ''],
+          ['Department of History', 'HIS', 'ART', 'Department', ''],
+          ['Works', 'WKS', '', '', ''],
+        ],
+      },
+      { name: 'How to fill this in', rows: [['How to fill in the Units sheet']] },
+    ]);
+    const fileId = await importFile(i, reg, filled, 'units.xlsx');
+    const res = await call(i.host, 'POST', '/api/v1/imports', { cookie: sid, body: { importer: 'org.units', fileId } });
+    expect(res.status, res.text).toBe(202);
+    const id = String(res.body.id);
+    await step(i, id);
+    expect((await job(i, id)).state).toBe('VALIDATING');
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', rows: 4, toCreate: 3, existing: 0, errors: 1 });
+    const v = await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: sid });
+    expect(v.body.mapping).toMatchObject({ sheet: 0, headerRow: 1, fromTemplate: true, layout: { kind: 'list' } });
+    const errs = await call(i.host, 'GET', `/api/v1/imports/${id}/rows?outcome=ERROR`, { cookie: sid });
+    expect((errs.body.data as { n: number; errors: { code: string }[] }[]).map((r) => [r.n, r.errors.map((e) => e.code)])).toEqual([[5, ['import.org.type_missing']]]);
+    const audit = await forTenant(shard, i.id).auditEvent.findFirstOrThrow({ where: { action: 'import.read', entityId: id }, select: { after: true } });
+    expect(audit.after).toMatchObject({ template: true });
+
+    // The person may still map it themselves; the template's mark goes with the mapping it described.
+    const layout = { ...(v.body.mapping as { layout: Record<string, unknown> }).layout, defaultTypeId: i.types.get('directorate') };
+    const remapped = await checked(i, sid, id, layout);
+    expect(remapped).toMatchObject({ state: 'PREVIEW_READY', toCreate: 4, errors: 0 });
+    expect((await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: sid })).body.mapping).not.toHaveProperty('fromTemplate');
+
+    // A file merely like the template (its headings reordered) goes to the mapping step.
+    const like = await started(i, reg, sid, 'Code,Name,Sits under,Type,Description\r\nLAW,Faculty of Law,,Faculty,');
+    expect((await job(i, like)).mapping).toBeNull();
+    // The guard still lets no step be skipped: only READING may go straight to VALIDATING.
+    await expect(forTenant(shard, i.id).importJob.update({ where: { id: like }, data: { state: 'PREVIEW_READY' } })).rejects.toThrow(/only go forward/);
+  });
+
+  it('is the route’s 404 for someone who may not import units', async () => {
+    const i = await institution();
+    const lec = await person(i, 'LECTURER');
+    const sid = await signIn(i, lec);
+    for (const q of ['', '?format=csv']) expect((await call(i.host, 'GET', `/api/v1/importers/org.units/template${q}`, { cookie: sid })).status).toBe(404);
+    const reg = await signIn(i, await person(i, 'REGISTRAR'));
+    expect((await call(i.host, 'GET', '/api/v1/importers/org.units/template?format=pdf', { cookie: reg })).status).toBe(400);
   });
 });
 

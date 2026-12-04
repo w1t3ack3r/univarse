@@ -1121,9 +1121,10 @@ const DECLS: Record<RouteKey, Decl> = {
   'GET /api/v1/importers/:key/template': {
     auth: 'session',
     classes: [],
+    strictQuery: true,
     skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/importers/org.units/template', ...(cookie ? { cookie } : {}) }),
     prepare: () => ({
-      req: { method: 'GET', host: A, url: '/api/v1/importers/org.units/template', cookie: orgA.session },
+      req: { method: 'GET', host: A, url: '/api/v1/importers/org.units/template?format=csv', cookie: orgA.session },
       verify: (r) => {
         expectStatus(r, 200);
         expect(r.body).toContain('"Name"');

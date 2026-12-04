@@ -32,8 +32,8 @@ export type OrgLayout =
       readonly parent?: FieldMap;
       readonly type?: FieldMap;
       readonly description?: FieldMap;
-      /** The type a unit takes when neither a type column nor its name gives one. */
-      readonly defaultTypeId: string;
+      /** The type a unit takes when neither a type column nor its name gives one; without it, such a row is in error. */
+      readonly defaultTypeId?: string;
     }
   | {
       readonly kind: 'levels';
@@ -236,7 +236,7 @@ export function planOrgImport(rows: readonly SourceRow[], layout: OrgLayout, tre
     return { ref, errors };
   };
 
-  const typeFor = (row: SourceRow, name: string, typeField: FieldMap | undefined, fallback: { id: string; from: TypeSource }): { t: PlanType | null; from: TypeSource; error?: RowNote } => {
+  const typeFor = (row: SourceRow, name: string, typeField: FieldMap | undefined, fallback: { id: string | undefined; from: TypeSource }): { t: PlanType | null; from: TypeSource; error?: RowNote } => {
     const named = field(row, typeField).value;
     if (named !== null) {
       const t = typeByWord(tree.types, named);
@@ -244,6 +244,7 @@ export function planOrgImport(rows: readonly SourceRow[], layout: OrgLayout, tre
     }
     const fromName = typeFromName(tree.types, name);
     if (fromName) return { t: fromName, from: 'name' };
+    if (fallback.id === undefined) return { t: null, from: fallback.from, error: { code: 'import.org.type_missing' } };
     return { t: typeById.get(fallback.id) ?? null, from: fallback.from };
   };
 

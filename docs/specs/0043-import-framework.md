@@ -93,7 +93,7 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
 ## The flow
 
 1. **Start:**
-   1. The person chooses an importer (Structure → "Import units", or Imports → "New import"). A CSV template of its fields can be downloaded.
+   1. The person chooses an importer (Structure → "Import units", or Imports → "Import units"). UniVarse's template for it can be downloaded (Q-B1).
    2. They upload the file through the scanner.
    3. `POST /imports` creates the import (`READING`).
 2. **Read:** the worker reads the file into staged rows, as the cells say, row by row with each row's number. Then `MAPPING`.
@@ -114,14 +114,14 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
    2. The worker re-validates and writes. The import ends `DONE` with its counts, or goes back to `PREVIEW_READY` with new errors (Q12).
 7. **Afterwards:** "See them in the Structure". Cancelled or expired imports end `CANCELLED` or `EXPIRED`; the file and staged rows go after the retention (Q14).
 
-**States:** `READING` → `MAPPING` → `VALIDATING` → `PREVIEW_READY` → `COMMITTING` → `DONE`. Each of the first five may also end `FAILED` (with a code) or `CANCELLED`, and `READING` to `PREVIEW_READY` may end `EXPIRED`. [03](../03-domain-model.md)'s planned states grow to these.
+**States:** `READING` → `MAPPING` (or straight to `VALIDATING` for the template filled in, Q-B2) → `VALIDATING` → `PREVIEW_READY` → `COMMITTING` → `DONE`. Each of the first five may also end `FAILED` (with a code) or `CANCELLED`, and `READING` to `PREVIEW_READY` may end `EXPIRED`. [03](../03-domain-model.md)'s planned states grow to these.
 
 ## The API (Core)
 
 | Route | Permission | What it does |
 | --- | --- | --- |
 | `GET /api/v1/importers` | signed in | The importers the caller may use, with their fields and synonyms. |
-| `GET /api/v1/importers/{key}/template` | the importer's | A CSV with its headers. |
+| `GET /api/v1/importers/{key}/template` | the importer's | UniVarse's workbook for the institution (Q-B1), or `?format=csv` for the headings alone. |
 | `POST /api/v1/imports` | the importer's | `{ importer, fileId }`; the file must be the caller's, clean, and an import upload. 202 with the import. |
 | `GET /api/v1/imports`, `GET /api/v1/imports/{id}` | the importer's (Q13) | The caller's imports (or all, with the importer's permission across the institution); one with its state, counts and mapping. |
 | `GET /api/v1/imports/{id}/sheets` | the importer's | The sheets (with "hidden") and the first 50 rows of the chosen one, for the mapping screen. |
@@ -219,7 +219,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - the mirror;
   - the export catalogue, the purge and the isolation sweep;
   - the tests and the docs.
-- **PR B, the screens:** Imports, the mapping, the preview and the commit, through `/impeccable`; "Import units" on the Structure page; the top-bar token; E2E and axe.
+- **PR B, the screens:** Imports, the mapping, the preview and the commit, through `/impeccable`; "Import units" on the Structure page; the top-bar token; E2E and axe. With them, UniVarse's own template, recognised on upload (Q-B1, Q-B2).
 
 ## PR 0: what was built
 
@@ -283,7 +283,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - Mutation check: 6 mutants, all caught.
 - **Not in PR A:** the batched commit and the 50,000-row speed test (Q-A4), and the screens (PR B).
 
-### Decisions made while building PR A, for the owner's approval
+### Decisions made while building PR A (Q-A1 approved by the owner on 2026-12-01, Q-A2 to Q-A6 on 2026-12-02)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -294,11 +294,47 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 | Q-A5 | **The import routes are for a signed-in person, and the use case decides by the importer's permission** (not usable, or not theirs to see: 404). The commit asks for step-up on the route and MFA in the use case. | An import's permission is its importer's (Q13: no new permission), so no route can name one fixed permission. |
 | Q-A6 | **The sweep's file fixtures are written as the database client,** with the file already clean. | The scan is spec 0010's and already tested; the import's tests start from a clean file. |
 
+## PR B: what was built
+
+- **The UniVarse template (Q-B1, Q-B2):**
+  - `GET /importers/{key}/template` answers UniVarse's own workbook for the institution, written by our own small XLSX writer (`xlsx-write.ts`, on zip.js: inline strings only, never a formula). `?format=csv` gives the headings alone, as before.
+  - The workbook's sheets:
+    - **Units:** the headings, frozen, with the Type column a drop-down of the institution's types.
+    - **How to fill this in:** the instructions and an example in the institution's own types.
+    - **Unit types:** each type and what it may contain.
+    - **Units already in UniVarse:** the units the person may see, for "Sits under".
+  - A file with a visible sheet headed in row 1 exactly as the template is checked straight after reading, with the template's own mapping. The import guard allows `READING` → `VALIDATING` (migration `20261202120000_import_template`, expand only); the view's `mapping.fromTemplate` says so, and `import.read`'s audit records it.
+- **The domain (Q-B3):** the list layout's default type is optional. Without one, a row whose type neither its column nor its name gives is in error (`import.org.type_missing`).
+- **The screens** (`apps/web/src/app/(workspace)/workspace/imports`, through `/impeccable`: the owner locked "the bridge"):
+  - **Imports:** recent imports, and "Import units".
+  - **A new import:** the template card, and the drop zone (upload, then the virus check).
+  - **One import, following its state:** the bridge (match columns: the file's columns joined by connector lines to UniVarse's fields, the levels layout, a saved matching applied and saving one), the check (filters by outcome, every row with why, the report, the add with its day and a step-up), done, and the ended states.
+  - **On the Structure page:** "Import units". The nav's "Imports".
+  - **The top-bar height token (Q18):** `--ws-top-h`; the Structure panel and the add card sit under the top bar by it.
+- **Links:** `importerTemplateUrl` and `importReportUrl` in the API client (only a key or a UUID makes a URL).
+- **Tests:**
+  - the writer read back by our reader, recognition, and the type-missing outcome (mutation-checked: 6 of 6 caught);
+  - the integration test (download, fill in, upload, straight to the check; the guard still refuses a skipped step; a lecturer gets 404);
+  - E2E on desktop and phone with axe (the template filled in and added after a step-up; a sheet of their own matched on the bridge; a lecturer has no Imports). The E2E needs ClamAV: uploads are scanned.
+
+### Decisions made while building PR B, for the owner's approval
+
+| # | Decision | Why |
+| --- | --- | --- |
+| Q-B1 | **UniVarse's template is a workbook made for the institution** (four sheets, above), the default download; the CSV of headings stays. It lists only the units the person may see. | The owner asked for a sheet of UniVarse's own for IT Admins to fill in, instead of a random messy one (2026-12-02). Their own types in a drop-down keep the Type column clean. |
+| Q-B2 | **A file headed exactly as the template is recognised and checked without the mapping step**, with the template's mapping (case and spacing aside; the headings in order). The person can still match the columns themselves. Messy sheets go through the bridge as before. | "Works perfectly with UniVarse": the template needs no matching, and a reordered or renamed heading is no longer the template. |
+| Q-B3 | **The template never gives a row a default type:** a row without one is in error and says so. The bridge offers the same choice ("Show the row as one to fix", or a type). | A silent default would turn a forgotten Type into a wrong unit. |
+| Q-B4 | **The bridge applies the fixed clean-ups itself** (names and parents: collapse spaces; codes: tidy), guesses the first matching from the headings (the importer's synonyms), and doesn't offer value maps yet. The API takes both. | The pilot's sheets need no value map for units; value maps come with the first importer whose values need one (S3's staff). |
+| Q-B5 | **The nav's "Imports" needs `org.unit.manage`,** the only importer's permission today. The page lists recent imports: the person's own, and everyone's for an importer they hold across the institution (Q13). | No new permission (Q13). The next importer adds its own. |
+| Q-B6 | **Rows in error hold the add until the person chooses to leave them out**, and the report of those rows downloads from the add card. | Q10's choice made visible where the decision is taken. |
+| Q-B7 | **The top bar's height is a token** (`--ws-top-h`: 68px on a phone, 80px from 900px, as the bar's minimum height); sticky panels sit under it by it. | Q18. A second sticky panel (the add card) would otherwise repeat the Structure page's hard-coded 96px. |
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
 - ~~Approve or change Q-01 to Q-04 (PR 0).~~ Approved 2026-12-01.
-- Approve or change Q-A2 to Q-A6 (PR A).
+- ~~Approve or change Q-A2 to Q-A6 (PR A).~~ Approved 2026-12-02.
+- Approve or change Q-B1 to Q-B7 (PR B).
 - After the release and deploy: criterion 13 on the stack.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets. S2 is built and tested on the synthetic set until they arrive.
 

@@ -115,6 +115,7 @@ Built for imports in [spec 0043](specs/0043-import-framework.md):
 - the client reads the resource again for its state. Postgres holds the state, so nothing is lost if a worker stops.
 
 ```
+GET  /api/v1/importers/{key}/template      → UniVarse's workbook for the institution (?format=csv: the headings)
 POST /api/v1/imports                       → 202 ImportView { state: "READING", … }
 GET  /api/v1/imports/{id}/sheets/{sheet}   → the first 50 rows, the suggested header row, a saved mapping
 PUT  /api/v1/imports/{id}/mapping          → 202 { state: "VALIDATING" }   (If-Match)
@@ -123,7 +124,7 @@ GET  /api/v1/imports/{id}/report           → the rows in error, as a CSV (form
 POST /api/v1/imports/{id}/commit           → 202 { state: "COMMITTING" } (Idempotency-Key, If-Match, step-up)
 ```
 
-An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5).
+A file that is the importer's template filled in goes from `READING` straight to `VALIDATING`, with `mapping.fromTemplate` set (spec 0043 Q-B2). An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5).
 
 ## 9. Files
 

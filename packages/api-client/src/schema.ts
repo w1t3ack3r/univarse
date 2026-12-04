@@ -507,7 +507,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A CSV of the importer’s headers, to fill in */
+        /** The importer’s template to fill in: UniVarse’s workbook for this institution, or its headings as a CSV */
         get: operations["getImporterTemplate"];
         put?: never;
         post?: never;
@@ -5892,7 +5892,10 @@ export interface operations {
     };
     getImporterTemplate: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description UniVarse’s own workbook (the default), or the headings alone as a CSV. */
+                format?: "xlsx" | "csv";
+            };
             header?: never;
             path: {
                 /** @description The importer’s key (`org.units`). An unknown one, or one you may not use, is 404. */
@@ -5916,7 +5919,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "text/csv": string;
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
                 };
             };
             /** @description auth.unauthenticated */
@@ -6295,7 +6313,7 @@ export interface operations {
                                     }[];
                                 };
                                 /** Format: uuid */
-                                defaultTypeId: string;
+                                defaultTypeId?: string;
                             } | {
                                 /** @constant */
                                 kind: "levels";
@@ -6338,6 +6356,7 @@ export interface operations {
                                 };
                                 fillDown?: boolean;
                             };
+                            fromTemplate?: boolean;
                         } | null;
                         counts: {
                             rows: number;
@@ -6610,7 +6629,7 @@ export interface operations {
                                     }[];
                                 };
                                 /** Format: uuid */
-                                defaultTypeId: string;
+                                defaultTypeId?: string;
                             } | {
                                 /** @constant */
                                 kind: "levels";
@@ -6653,6 +6672,7 @@ export interface operations {
                                 };
                                 fillDown?: boolean;
                             };
+                            fromTemplate?: boolean;
                         } | null;
                         counts: {
                             rows: number;
@@ -6867,7 +6887,7 @@ export interface operations {
                                     }[];
                                 };
                                 /** Format: uuid */
-                                defaultTypeId: string;
+                                defaultTypeId?: string;
                             } | {
                                 /** @constant */
                                 kind: "levels";
@@ -6910,6 +6930,7 @@ export interface operations {
                                 };
                                 fillDown?: boolean;
                             };
+                            fromTemplate?: boolean;
                         } | null;
                         counts: {
                             rows: number;
@@ -7149,7 +7170,7 @@ export interface operations {
                                     }[];
                                 };
                                 /** Format: uuid */
-                                defaultTypeId: string;
+                                defaultTypeId?: string;
                             } | {
                                 /** @constant */
                                 kind: "levels";
@@ -7192,6 +7213,7 @@ export interface operations {
                                 };
                                 fillDown?: boolean;
                             };
+                            fromTemplate?: boolean;
                         } | null;
                         counts: {
                             rows: number;
@@ -7466,7 +7488,7 @@ export interface operations {
                             }[];
                         };
                         /** Format: uuid */
-                        defaultTypeId: string;
+                        defaultTypeId?: string;
                     } | {
                         /** @constant */
                         kind: "levels";
@@ -7590,7 +7612,7 @@ export interface operations {
                                     }[];
                                 };
                                 /** Format: uuid */
-                                defaultTypeId: string;
+                                defaultTypeId?: string;
                             } | {
                                 /** @constant */
                                 kind: "levels";
@@ -7633,6 +7655,7 @@ export interface operations {
                                 };
                                 fillDown?: boolean;
                             };
+                            fromTemplate?: boolean;
                         } | null;
                         counts: {
                             rows: number;
@@ -8241,7 +8264,7 @@ export interface operations {
                                         }[];
                                     };
                                     /** Format: uuid */
-                                    defaultTypeId: string;
+                                    defaultTypeId?: string;
                                 } | {
                                     /** @constant */
                                     kind: "levels";

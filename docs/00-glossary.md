@@ -81,6 +81,7 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **Code lock** | Once a unit's code is on an issued identifier (a matric number), it is never corrected: a change is dated and the old code stays reserved for ever | `OrgUnit.codeLockedAt`, `OrgUnitCode` |
 | **Import** | Bringing an institution's records in from a spreadsheet: read, mapped, checked, previewed, then committed ([spec 0043](specs/0043-import-framework.md)) | `ImportJob` (`import_job`) |
 | **Importer** | What one kind of record needs from an import: its fields, its checks and the use case it writes through. Defined by the module that owns the records | `Importer`, `org.units` |
+| **Template (import)** | UniVarse's own workbook for an importer, made for the institution: the sheet to fill in, how to fill it in, and the lists it draws from. Filled in, it's recognised on upload and needs no mapping ([spec 0043](specs/0043-import-framework.md) Q-B1, Q-B2) | `GET /importers/{key}/template` |
 | **Mapping** | Which of a file's columns holds which field, with the clean-ups and value maps to apply; kept for the next file with the same headers | `ImportMapping` (`import_mapping`) |
 | **Staged row** | A row as read from an import's file, with its outcome once checked; deleted 30 days after the import ends | `ImportRow` (`import_row`) |
 | **Preview** | Every row's outcome (to create, already there, skipped, in error) before anything is written | `GET /imports/{id}/rows` |

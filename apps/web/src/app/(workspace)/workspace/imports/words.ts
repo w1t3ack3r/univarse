@@ -1,0 +1,76 @@
+// Spec 0043: the words the import screens use for states, outcomes and counts. Codes come from the API; the
+// messages for a row's notes are the contract's (IMPORT_NOTE_MESSAGES), so the screen and the report agree.
+import type { ResponseBody } from '@/lib/client-api';
+
+export type ImportView = ResponseBody<'/api/v1/imports/{id}', 'get'>;
+export type ImportState = ImportView['state'];
+export type SheetView = ResponseBody<'/api/v1/imports/{id}/sheets/{sheet}', 'get'>;
+export type RowPage = ResponseBody<'/api/v1/imports/{id}/rows', 'get'>;
+export type ImportRow = RowPage['data'][number];
+export type Importer = ResponseBody<'/api/v1/importers', 'get'>['data'][number];
+export type Mapping = NonNullable<ImportView['mapping']>;
+export type Layout = Mapping['layout'];
+
+/** The four steps the strip shows, and where each state sits on it. */
+export const STEPS = ['Upload', 'Match columns', 'Check', 'Add'] as const;
+export const stepOf = (s: ImportState): number => {
+  switch (s) {
+    case 'READING':
+      return 0;
+    case 'MAPPING':
+      return 1;
+    case 'VALIDATING':
+    case 'PREVIEW_READY':
+      return 2;
+    default:
+      return 3;
+  }
+};
+
+export const STATE_WORDS: Record<ImportState, string> = {
+  READING: 'Reading the file',
+  MAPPING: 'Columns to match',
+  VALIDATING: 'Checking the rows',
+  PREVIEW_READY: 'Ready to add',
+  COMMITTING: 'Adding',
+  DONE: 'Added',
+  FAILED: 'Stopped',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired',
+};
+
+/** The states the worker is busy in: the screen polls while it's in one. */
+export const BUSY: ReadonlySet<ImportState> = new Set(['READING', 'VALIDATING', 'COMMITTING']);
+export const FINISHED: ReadonlySet<ImportState> = new Set(['DONE', 'FAILED', 'CANCELLED', 'EXPIRED']);
+
+export type Outcome = ImportRow['outcome'];
+export const OUTCOME_WORDS: Record<Outcome, string> = { CREATE: 'New', EXISTS: 'Already there', SKIPPED: 'Skipped', ERROR: 'Can’t import' };
+
+/** Counted nouns: "1 unit", "24 units". */
+export const units = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'unit' : 'units'}`;
+export const rows = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'row' : 'rows'}`;
+
+/** A 0-based column's letters, as the spreadsheet shows them: 0 → A, 26 → AA. */
+export function columnName(i: number): string {
+  let n = i + 1;
+  let out = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+const when = new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' });
+export const at = (iso: string) => when.format(new Date(iso));
+
+/** Today in Lagos, as YYYY-MM-DD (the latest day an import may take effect). */
+export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
+
+/** A heading's key for matching it to a field: lower case, letters and digits, single spaces. */
+export const headingKey = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
