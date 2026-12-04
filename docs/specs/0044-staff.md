@@ -1,6 +1,6 @@
 # Spec 0044: Phase 2's P2-S3, staff
 
-**Status:** **For the owner's approval** (Q1 to Q22, the threat row T46).
+**Status:** **Revision 1 (2026-12-04), for the owner's approval** (Q1 to Q28, the threat row T46). Revision 1 answers the owner's review of the first draft; "Revision 1: what changed" (at the end) maps each finding to its answer.
 **Phase:** 2, slice **P2-S3** of [spec 0040](0040-phase-2-institution-setup.md) ("Staff").
 **Builds on:**
 
@@ -25,7 +25,8 @@
   - one joint appointment listed twice, under two departments;
   - an employment column holding a mix of terms;
   - an "admin role" column naming offices, one of them two offices in one cell;
-- the existing identity model: `user_account` (username unique, email unique, `PENDING_ACTIVATION` until activated), activation by a code sent to the account's email, `role_assignment` with `validFrom` and `validTo` (grants are loaded for each request, already only those in force), and step-up.
+- the existing identity model: `user_account` (username unique, email unique, status `PENDING_ACTIVATION`, `ACTIVE`, `LOCKED` or `DISABLED`), activation by a code sent to the account's email, `role_assignment` with `validFrom` and `validTo` (grants are loaded for each request, and only those in force count), and step-up;
+- **the owner's review of the first draft (2026-12-04):** six items to resolve before approval, and eight smaller gaps. Revision 1 answers each.
 
 ## Why
 
@@ -34,51 +35,99 @@ S1 built the institution's structure; nobody holds a place in it yet. Every late
 - a lecturer is assigned to a course offering (Phase 4) and enters its scores (Phase 5);
 - a department's results are approved by its HOD and its faculty's board.
 
-Today the only way to have an account is to be the institution's first administrator, and the only grants are institution-wide. S3 gives the institution its staff: who they are, where they work, their rank, and the offices that give them authority over part of the structure for a term. It's also the first slice to create accounts in bulk, so it is where most of T42's controls take effect.
+Today the only way to have an account is to be the institution's first administrator, and the only grants are institution-wide. S3 gives the institution its staff: who they are, where they work, their rank, and the offices that give them authority over part of the structure for a term.
+
+**S3 is where UniVarse moves from knowing the structure to knowing who may act within it.** It's the first slice to create accounts in bulk and to grant authority over part of the tree, so it carries most of T41's and T42's controls, and its authority model is what S5's approvals and the later results and examination workflows will rely on. The decisions below favour rules the database and the policy enforce over rules people must remember.
 
 ## What exists today
 
-- **Accounts:** `user_account` has the login username (unique, upper-case), email (unique, lower-case), phone, display name and status. An account is `PENDING_ACTIVATION` until its holder activates it: they enter their username, a 6-digit code goes to the account's email, and they choose a password. Provisioning is the only thing that creates one, for the first administrator, and emails them.
-- **Grants:** `role_assignment` (role, scope type and id, `validFrom`, `validTo`, granted by, reason, revoked at). Grants are loaded for each request, and only those in force count. **No route grants or revokes a role.** The system roles `DEAN` and `HOD` exist but hold only `org.unit.view`.
+- **Accounts:** `user_account` has the login username (unique, upper-case), email (unique, lower-case), phone, display name and status. An account is `PENDING_ACTIVATION` until its holder activates it: they enter their username, a 6-digit code goes to the account's email, and they choose a password. Provisioning is the only thing that creates one, for the first administrator, and emails them. Nothing sets an account `DISABLED` today.
+- **Roles and grants:**
+  - the 18 system roles exist in every institution, among them `INSTITUTION_ADMIN`, `REGISTRAR`, `BURSAR`, `LIBRARIAN`, `DEAN`, `HOD`, `LECTURER` and `MANAGEMENT_VIEWER`. Only four hold permissions: `INSTITUTION_ADMIN` and `REGISTRAR` (identity, structure, settings, audit), and `DEAN`, `HOD`, `LECTURER` and `MANAGEMENT_VIEWER` (`org.unit.view`). The others, `BURSAR` and `LIBRARIAN` included, hold none until their products arrive;
+  - `role_assignment` has role, scope type and id, `validFrom`, `validTo`, granted by, reason and revoked at. **No route grants or revokes a role;**
+  - the policy counts a unit-scoped grant only where a route checks a unit. A permission checked at the institution (the unit types, for instance) is never satisfied by one.
 - **The profile snapshot** (`institution_profile`) holds, per spec 0041's appendix:
   - **staff categories** (13), **employment types** (12) and **employment statuses** (15);
   - **cadres**, each in a category. Academic, administrative and secretarial cadres have ranks in order; other cadres have none yet;
-  - **offices** with a scope (institution, unit or programme): head and deputy head of the institution, Registrar, Bursar, Librarian, Provost of a college, Dean, Deputy Dean, HOD, Deputy HOD, Director, Examination Officer, the three programme offices, and the SIWES and Teaching Practice coordinators;
+  - **offices** with a scope (institution, unit or programme);
   - **governance bodies** with their kind (academic, administrative, assembly), function and scope (institution or unit).
 
   Nothing reads them yet. **There are no grades** in any profile.
-- **The import framework** commits all at once. Its interface declares the batched mode; nothing implements it.
+- **The import framework** commits all at once. Its interface declares the batched mode; nothing implements it. An import's staged rows and file are deleted 30 days after it ends (done, failed or cancelled), and at once when it expires (spec 0043 Q14).
 
 ## Decisions for approval
 
+### The model
+
 | # | Decision | Recommendation, and why |
 | --- | --- | --- |
-| Q1 | **What S3 builds:**<ul><li>the staff catalogues;</li><li>staff profiles, with an account each;</li><li>units and joint appointments;</li><li>the employment history;</li><li>invitations;</li><li>offices and appointments, which grant roles;</li><li>direct role grants;</li><li>governance bodies and their members;</li><li>the staff importer, with the batched commit and value maps;</li><li>the screens.</li></ul>**Not:**<ul><li>promotions and their criteria, payroll and salary steps, leave management, recruitment;</li><li>full committee management, external (non-staff) members, and appointment eligibility rules (spec 0040 Q7);</li><li>the programme offices (Programme Coordinator, Level Coordinator, Course Adviser), which need programmes (S4).</li></ul> | Spec 0040 Q7, with the programme offices placed where their scope exists. |
-| Q2 | **The catalogues become the institution's own tables**, projected from its profile snapshot (by the migration for institutions already live, at assignment for new ones, only into an institution with none: spec 0042 Q1 and Q-A4's rule):<ul><li>`staff_category`;</li><li>`staff_cadre`, in a category;</li><li>`staff_rank`, in a cadre, **in order**, with its other titles (Associate Professor, also titled Reader: one rank);</li><li>`staff_grade`;</li><li>`employment_type`;</li><li>`employment_status`, each with its class (Q5).</li></ul>**The institution edits them:** rename, reorder, add its own, archive. A key is made once from the first name and never changes. Nothing in use is deleted, only archived. | The same pattern as unit types: the institution owns its copy, and the documents' `[VERIFY]` ladders are a starting point to check against its own Scheme of Service. |
-| Q3 | **Grades are the institution's own list, empty by default,** and optional on a profile. No salary scale is seeded. | Grades are salary classifications (CONUASS and others), which differ by ownership and change with agreements. Payroll is out of scope, so a seeded scale would be a claim UniVarse can't keep. An institution that records grades adds its own. |
-| Q4 | **A staff profile holds only what S3's work needs** (NDPA's data minimisation):<ul><li>staff number;</li><li>title (Dr, Prof., Mr, Mrs, Ms, Engr…, free text from a suggested list);</li><li>surname, first name and other names;</li><li>email and phone, on the account;</li><li>category, cadre, rank, grade;</li><li>employment type and status;</li><li>the primary unit, and any other units (Q6).</li></ul>**Not held:** date of birth, gender, state of origin, national identity numbers, address, salary, bank details, next of kin. | Each later need (retirement age, payroll) brings its own decision with its lawful basis. Every field here is one some screen in S3 needs. |
-| Q5 | **Employment statuses have a class**, which decides what the status does:<ul><li>**`IN_SERVICE`:** Active, On Probation, Confirmed;</li><li>**`AWAY`:** on leave of any kind, sabbatical, secondment, study leave, On Retirement (pre-retirement leave). The person keeps their account and appointments; an acting appointment can cover them;</li><li>**`SUSPENDED`:** On Suspension. The account is set to the existing `DISABLED` status, so it can't sign in, and its appointments stay but grant nothing. Lifting the suspension sets it back to `ACTIVE`, or to `PENDING_ACTIVATION` if it was never activated;</li><li>**`SEPARATED`:** Retired, Resigned, Terminated, Deceased. The account is `DISABLED`, and every current appointment, membership and direct grant ends on the effective date.</li></ul>**On either, the person's sessions end at once, and work running on their behalf stops** (an import they committed is checked against their account's status before each batch). A status the institution adds takes a class. A change to or from `SUSPENDED` or `SEPARATED` needs step-up and a reason. **No new account status:** a new value in `user_account.status` would stop the rollback images reading accounts (spec 0042 Q16's lesson). | A Registrar who retires must stop being able to approve things on that date without anyone remembering to revoke three roles (T41). The class is what code reads; the status's name is the institution's. |
-| Q6 | **A staff member has one primary unit and may have others** (a joint appointment): each with a start date and an optional end date. No share or percentage is recorded. **A staff member is in a unit's scope when any of their current units is in it.** | The pilot's joint appointment works in two departments. Percentages belong to workload and payroll, which aren't here. |
-| Q7 | **The employment history is kept: `staff_change`**, append-only, as `org_unit_change` is:<ul><li>the kind: `CREATED`, `NAMED`, `RANKED`, `GRADED`, `CATEGORISED`, `EMPLOYMENT_TYPE`, `STATUS`, `UNIT_ADDED`, `UNIT_ENDED`, `PRIMARY_UNIT`, `NUMBER_CORRECTED`;</li><li>the profile's state after it;</li><li>its effective date (today or earlier, in `Africa/Lagos`), who made it, and why. A reason is required for a status, a rank change and a staff-number correction.</li></ul>A rank change is a record of a promotion decided elsewhere, never a promotion workflow. | The documents ask for history, so that changing something never rewrites the past. "Promotion history" is then a read of this table, with no promotion module. |
-| Q8 | **Every staff profile has its own account** (`user_account`, one to one):<ul><li>**the username is the staff number** (trimmed, upper-case; 2 to 30 letters, digits and `/ - .`). It is unique among every username in the institution, students' later included;</li><li>the account is created `PENDING_ACTIVATION` with no password;</li><li>**a staff number can be corrected** (step-up, a reason, recorded as `NUMBER_CORRECTED`). If the account is already active, its holder is emailed about the change. The old number is never reused.</li></ul> | The documents and [05](../05-modules-and-features.md) log staff in by staff number. One account per person keeps who-did-what plain. A separated person's profile and account are kept, disabled, for the history. |
-| Q9 | **Invitations are an explicit action, never a side effect:**<ul><li>"Invite" on a staff page, or for selected staff, or "every pending staff member with an email" in one unit's scope. Never by the import itself;</li><li>the invitation is an email to the account's address, as provisioning's is: the username, and the link to activate;</li><li>**at most one invitation per account in 24 hours**, and a confirmation that counts the emails to be sent;</li><li>each is audited (`staff.invited`, the count for a bulk invite);</li><li>staff without an email are listed, and can't be invited until one is added;</li><li>**changing an email voids any activation code already sent** for that account.</li></ul> | An HR roll's email column is often wrong (the pilot's are missing or in capitals). Importing, checking, then inviting means a typo is fixed before anyone receives an account (T46). |
-| Q10 | **Offices become the institution's own table, `office`**, projected from the profile like the catalogues:<ul><li>key, name, scope (`INSTITUTION`, `UNIT` or `PROGRAMME`), status;</li><li>**the role it grants** (one role; Q12);</li><li>**single-holder or many:** single for the head of the institution, Registrar, Bursar, Librarian, Provost, Dean, HOD and Director; many for deputies, Examination Officers and coordinators;</li><li>**for a unit office, the unit types it may be held in.** For example, a Dean in a faculty, school or college; an HOD in a department or academic unit; a Director in a directorate, institute or centre. Defaults are by key; the institution edits them.</li></ul>The institution renames an office ("Head of Department" or "HOD"), adds its own, changes its role or unit types, and archives it. | An office is authority, separate from rank (the documents' central point). Holding an office where it doesn't apply (an HOD of a faculty) is refused. |
-| Q11 | **An appointment** is a staff member in an office, at a unit (for a unit office), from a start date to an optional end date, acting or substantive, with a reason:<ul><li>**the start may be in the future** (up to a year ahead) or back-dated, and the end is optional (a term);</li><li>**a single-holder office has at most one substantive holder** at a unit on any day, and at most one acting holder. An acting holder may overlap the substantive one, who is away;</li><li>**ending one early, extending it, or cancelling it** (a mistake, ended before it began) is recorded in `appointment_change` (append-only) with a reason. An early end is on a date, or **"now"**, which ends the grant at that moment (a removal for cause). An appointment is never deleted;</li><li>a `SEPARATED` staff member can't be appointed, and their appointments end on the separation date (Q5);</li><li>**nobody appoints themselves,** or ends or extends their own appointment.</li></ul> | Authority with a term, written down: "with effect from 1 August, for three years". A future start needs no job: the grant simply isn't in force yet (Q12). |
-| Q12 | **An appointment grants its office's role,** scoped and dated:<ul><li>a `role_assignment` with the office's role, scope `INSTITUTION` for an institution office, or `ORG_UNIT` on the appointment's unit;</li><li>**`validFrom` is the start date's first moment and `validTo` the day after the end date, both in `Africa/Lagos`.** It's linked to the appointment (`role_assignment.appointment_id`), and written in the same transaction;</li><li>the grant follows the appointment: ending, extending or cancelling it changes `validTo` in the same transaction ("now" sets it to the moment); a suspension stops the grant counting (Q5);</li><li>**setting or changing an office's role is a grant decision,** so it needs `identity.role.assign` as well as `staff.catalogue.manage`, with step-up. A change re-grants every current and future appointment to the office in one transaction; the confirmation counts the holders affected.</li></ul>**Default roles:**<ul><li>head of the institution and deputies: `MANAGEMENT_VIEWER`;</li><li>Registrar: `REGISTRAR`;</li><li>Bursar: `BURSAR`;</li><li>Librarian: `LIBRARIAN`;</li><li>Provost, Dean, Deputy Dean: `DEAN`;</li><li>HOD, Deputy HOD: `HOD`;</li><li>Director, Examination Officer, the coordinators: none until a product gives them work. An office may grant no role.</li></ul> | Grants are already checked for each request against their dates, so an appointment ends on its date with nothing to run (T41). Roles stay the institution's to edit; offices only say which one. |
-| Q13 | **Direct role grants** (`identity.role.assign`, the first route to use it): a role, at the institution or on a unit, from and to dates, and a reason, with step-up. For roles that come with a job rather than an office (an Admissions Officer, a Bursary Officer, a Lecturer). **A grant that came from an appointment can only be changed through it.** Nobody grants a role to themselves. Revoking ends the grant now and keeps the row. | Not every role is an office. One rule for both paths: dated, reasoned, stepped up, audited, never self-granted. |
-| Q14 | **Governance bodies become the institution's own table, `governance_body`**, projected from the profile: key, name, kind, function, scope (institution or unit), status. **Membership:**<ul><li>a staff member, a position (`CHAIR`, `SECRETARY`, `MEMBER`), and start and optional end dates. For a unit body (a Faculty Board), also the unit it sits for;</li><li>**ex officio** is recorded as a flag on the membership, not derived from offices yet;</li><li>**membership grants no role.** S5's approval chain checks membership when a body decides.</li></ul>The institution renames, adds, and archives bodies. | The documents keep bodies apart from the tree and from offices. Deriving ex officio membership from offices is full committee management, which is later. |
-| Q15 | **Permissions:**<ul><li>**`staff.profile.view`:** see staff in scope: number, names, title, units, rank, offices, memberships. **Not** their email or phone;</li><li>**`staff.profile.manage`** (privileged): create and edit profiles; units; email and phone; invitations. Status changes to `SUSPENDED` or `SEPARATED`, and staff-number corrections, also need step-up;</li><li>**`staff.appointment.manage`** (privileged, step-up): appointments;</li><li>**`staff.catalogue.manage`** (privileged, step-up): the catalogues, offices and bodies, at the institution's scope only. An office's role also needs `identity.role.assign` (Q12);</li><li>**`governance.body.manage`** (privileged, step-up): bodies and their members;</li><li>**`identity.role.assign`** (existing, step-up): direct grants.</li></ul>**Scope:** a staff profile's context is `ORG_UNIT` with the paths of its current units, so a grant on a faculty covers its departments' staff. An appointment is checked on its unit, and for a move of authority, on both the staff member and the unit.<br>**Seeded:**<ul><li>`INSTITUTION_ADMIN`: all;</li><li>`REGISTRAR`: all but `identity.role.assign` (Registry keeps the staff establishment);</li><li>`DEAN` and `HOD`: `staff.profile.view` (in their appointment's scope);</li><li>`MANAGEMENT_VIEWER`: `staff.profile.view`.</li></ul> | Contact details are seen by those who manage them, not by everyone who can see a colleague. The Registrar runs the establishment and makes appointments, but **which role an office grants, and grants outside offices, stay with the institution's administrator:** otherwise the Registrar could map an office to `INSTITUTION_ADMIN` and appoint someone to it. |
-| Q16 | **The policy's `ORG_UNIT` context takes several paths** (any one covering is enough), built from the **loaded** staff member's current units. A unit's own context stays one path. | A joint appointment puts a person in two departments; either HOD may see them. |
-| Q17 | **The staff importer** (on spec 0043's engine; its permission is `staff.profile.manage`):<ul><li>**fields:** staff number (the key), title, surname, first name, other names, full name (split when the parts aren't given: the surname is the part in capitals or before a comma, otherwise the last word, shown in the preview), email, phone, unit (by code or name), category, cadre, rank (by name or other title), grade, employment type, status, office, appointed from;</li><li>**value maps** on the bridge (Q-B4's deferral): a cell value to the catalogue entry meant (`SL`, `Snr. Lecturer` → Senior Lecturer; `Full-time` → Permanent/Pensionable). Saved with the mapping. The rank's other titles and common abbreviations are offered as suggestions;</li><li>**category and cadre** may come from the rank: a rank sits in one cadre, in one category;</li><li>**a row with a staff number already in UniVarse is "already there".** The import never changes an existing profile: differences are warnings, and changes are made on the staff page, where they're dated (spec 0043 Q9's rule);</li><li>**a staff number twice in the file** is one person with two units when the rows agree on everything but the unit and office (the pilot's joint appointment); otherwise both rows are in error;</li><li>**a row with no staff number** is a note, a vacancy or a total row (spec 0043 Q5), and is listed as not read;</li><li>**UniVarse's own template** for staff (spec 0043 Q-B1), with the institution's ranks, units, types and statuses as drop-downs.</li></ul> | The pilot's roll needs value maps for ranks and employment terms, and its joint appointment needs the duplicate rule. Updates by import stay out, as spec 0043 decided. |
-| Q18 | **Offices from the import:** the office column takes one or more offices (`Dean / HOD` is two). A unit office is held at the row's unit, **or at the nearest ancestor of a unit type the office may be held in** (a Dean listed in a department is Dean of its faculty). An office that can't be placed is that row's error. Appointments from an import start on "appointed from", or the import's "Takes effect" date, and are substantive with no end. The preview shows each appointment and where it was placed. | The pilot's roll names offices beside a person's department. Q10's unit types make "Dean of which unit" a rule rather than a guess. |
-| Q19 | **The batched commit** (spec 0043 Q11, Q-A4), built here for staff:<ul><li>batches of 500 rows `[CONFIG]`, each one transaction that also marks its rows done;</li><li>a restart resumes at the first row not done and never writes one twice;</li><li>**a row is checked again in its batch** (spec 0043 Q12). A row that now fails (its staff number taken meanwhile) stops the import there, with the rows before it written and that row's error shown. The person can skip it and continue;</li><li>**the row limit for staff is 50,000,** and reading and checking 50,000 rows takes under 5 minutes on the CI runner;</li><li>the scanner's limits (spec 0043 Q-A2) are measured with a 50,000-row workbook, and raised only if it needs them, as an owner's decision with the measurement.</li></ul> | Spec 0043's acceptance 5 and 9, with their real importer. Stopping at a row that newly fails is honest about what's written. |
-| Q20 | **An import of staff creates accounts, so it is held harder** (T42, T46):<ul><li>step-up at commit, as every import;</li><li>accounts are `PENDING_ACTIVATION`, and **nothing is emailed:** invitations follow (Q9);</li><li>no password column exists, and one in the file is never read (the bridge offers no field for it);</li><li>appointments from an import need `staff.appointment.manage` too, in scope on the unit each lands at;</li><li>the import's audit records its counts: staff created, accounts created, appointments made.</li></ul> | Bulk account creation and bulk authority are the two things T42 is about. Keeping invitations separate is the check between them and a live account. |
-| Q21 | **The screens** (PR C, through `/impeccable` with `--target apps/web`):<ul><li>**Staff:** a list with search and filters (unit, category, rank, status, "not invited yet"), and bulk invite;</li><li>**a staff member's page:** profile, units, current and past appointments, memberships, roles and their source, the history, invite;</li><li>**Offices:** each office's holders by unit, vacancies, and terms ending in the next 60 days;</li><li>**Governance bodies:** each body's members;</li><li>**Staff settings:** the catalogues and offices;</li><li>**the unit page** gains Leadership (its current office holders) and Staff (spec 0042's deferral);</li><li>"Import staff" on Staff and on Imports.</li></ul> | What S3's journeys need, with no placeholder sections. |
-| Q22 | **Emails about authority:** an appointment, its early end, a role granted directly, and a status change to `SUSPENDED` or `SEPARATED` each email the person, if their account is active. No email for an import's appointments until the person is invited and activates. **No outbox event** for other products yet (spec 0042 Q15's rule). | A person learns at once that they've been given (or lost) authority, so a wrong or fraudulent appointment is noticed by the one person sure to notice it (T41, T46). |
+| Q1 | **What S3 builds:**<ul><li>the staff catalogues;</li><li>staff profiles, with an account each;</li><li>units and joint appointments;</li><li>the employment history;</li><li>invitations;</li><li>offices and appointments, which grant roles;</li><li>direct role grants;</li><li>governance bodies and their members;</li><li>the staff importer, with the batched commit and value maps;</li><li>the screens.</li></ul>**Not:**<ul><li>promotions and their criteria, payroll and salary steps, leave management, recruitment;</li><li>full committee management, external (non-staff) members, and appointment eligibility rules (spec 0040 Q7);</li><li>**the programme offices** (Programme Coordinator, Level Coordinator, Course Adviser): neither projected nor appointable until S4 brings programmes and the `PROGRAMME` scope.</li></ul> | Spec 0040 Q7. A programme office projected now would sit in the table with nowhere to be held. |
+| Q2 | **The catalogues, offices and bodies become the institution's own tables**, projected from its profile snapshot (by the migration for institutions already live, at assignment for new ones). **They're projected in five groups:**<ol><li>the classification: categories, cadres and their ranks;</li><li>employment types;</li><li>employment statuses;</li><li>offices (institution and unit scope);</li><li>governance bodies.</li></ol>**Each group is all or nothing,** in one transaction, and only into an institution with none of that group. A second run adds nothing, and the institution's edits are never overwritten.<br>**The institution edits them:** rename, reorder, add its own, archive. A key is made once from the first name and never changes. Nothing in use is deleted, only archived. Ranks are in order within their cadre, with other titles (Associate Professor, also titled Reader: one rank). | Spec 0042 Q1 and Q-A4's pattern. Grouping keeps a cadre from arriving without its ranks if a projection is interrupted. |
+| Q3 | **Grades are the institution's own list, empty by default,** and optional on a profile. No salary scale is seeded. | Grades are salary classifications (CONUASS and others), which differ by ownership and change with agreements. Payroll is out of scope, so a seeded scale would be a claim UniVarse can't keep. |
+| Q4 | **A staff profile holds only what S3's work needs** (NDPA's data minimisation):<ul><li>staff number;</li><li>title (Dr, Prof., Mr, Mrs, Ms, Engr…, free text from a suggested list);</li><li>surname, first name and other names;</li><li>email and phone, on the account;</li><li>category, cadre, rank, grade;</li><li>employment type and status;</li><li>units (Q6).</li></ul>**Not held:** date of birth, gender, state of origin, national identity numbers, address, salary, bank details, next of kin. | Each later need (retirement age, payroll) brings its own decision with its lawful basis. Every field here is one some screen in S3 needs. |
+| Q5 | **Employment statuses have a class, and the class decides what a status does:**<ul><li>**`IN_SERVICE`:** Active, On Probation, Confirmed;</li><li>**`AWAY`:** on leave of any kind, sabbatical, secondment, study leave, and On Retirement (pre-retirement leave);</li><li>**`SUSPENDED`:** On Suspension;</li><li>**`SEPARATED`:** Retired, Resigned, Terminated, Deceased.</li></ul>**The effects of moving between classes are fixed by the transition table below.** A status the institution adds takes a class. **A status's class never changes once any profile has held it,** because changing it would change, silently, what every holder's account and authority do. **Deceased is final:** it can't be changed except as a correction of a mistaken record (step-up, a reason). | The class is what code reads; the status's name is the institution's. A Registrar who retires must stop being able to approve things on that date without anyone remembering to revoke three roles (T41). |
+| Q6 | **Every unit a staff member belongs to is a dated row, `staff_unit`:** the unit, whether it's the primary one, a start date and an optional end date. **One primary unit at a time;** others are joint appointments. No share or percentage is recorded. A change of primary unit ends one primary row and starts another, so the unit history is complete. `staff_profile.primary_unit_id` is a cache of the current one. **A staff member is in a unit's scope when any of their current units is in it.** | The pilot's joint appointment works in two departments. Percentages belong to workload and payroll, which aren't here. |
+| Q7 | **The employment history is field by field, with two times: `staff_change`.** Append-only, each row records:<ul><li>the field (name parts, title, category, cadre, rank, grade, employment type, status, staff number);</li><li>the value before and after;</li><li>**`effective_on`**: the date it takes effect in the institution's records (today or earlier, in `Africa/Lagos`);</li><li>**`recorded_at`**: when UniVarse recorded it;</li><li>who made it, and why. A reason is required for a status, a rank change and a staff-number correction.</li></ul>**A field's value as at a date** is the change to that field with the latest `effective_on` on or before it; between two changes effective on the same day, the later recorded wins. **A back-dated change is allowed even when a later-effective change to the same field exists:** it fills the history before that change and never overrides it. The current value is the value as at today, cached on `staff_profile` and recomputed in the same transaction. Unit changes are `staff_unit`'s own dated rows (Q6). A rank change records a promotion decided elsewhere; it's never a promotion workflow. | The owner's example: a rank change recorded on 10 December, effective 1 December, with another already effective 5 December. The history then shows the first rank from 1 to 4 December and the second from 5 December on, and the current rank is still the second. Field-level rows make that a lookup per field, with no replay. |
+| Q8 | **Every staff profile has its own account** (`user_account`, one to one):<ul><li>**the username is the staff number** (trimmed, upper-case; 2 to 30 letters, digits and `/ - .`), unique among every username in the institution, students' later included;</li><li>the account is created `PENDING_ACTIVATION` with no password;</li><li>**a staff number can be corrected** (step-up, a reason). The correction, in one transaction: changes the username; **voids every outstanding activation and reset code** for the account; ends its sessions; and, if the account is active, emails its holder. The old number is kept in `staff_number` and never reused.</li></ul> | The documents and [05](../05-modules-and-features.md) log staff in by staff number. A code issued against the old username must not work after it changes. A separated person's profile and account are kept, disabled, for the history. |
+
+#### Q5's transition table
+
+An account can be held disabled for more than one reason. **`account_hold`** (new) records each hold: the account, the reason (`EMPLOYMENT_SUSPENDED`, `EMPLOYMENT_SEPARATED`, `ADMINISTRATIVE`), when it began, who placed it, and when it was lifted. **The account is `DISABLED` while any hold is unlifted.** Lifting one hold never lifts another, so ending a suspension can't reactivate an account disabled for a security reason. When the last hold is lifted, the account returns to `ACTIVE`, or to `PENDING_ACTIVATION` if it has no password. Accounts already `DISABLED` before this release get an `ADMINISTRATIVE` hold in the migration. **No new account status is added:** a new value in `user_account.status` would stop the rollback images reading accounts (spec 0042 Q16's lesson).
+
+| From → to | Account | Sessions | Appointments | Direct grants and memberships | Step-up |
+| --- | --- | --- | --- | --- | --- |
+| `IN_SERVICE` ↔ `AWAY` | Unchanged | Unchanged | **Keep granting**, unless an acting appointment covers one (Q11) | Unchanged | No |
+| any → `SUSPENDED` | `EMPLOYMENT_SUSPENDED` hold placed | **Ended at once** | Kept, but **grant nothing** while suspended; an acting appointment may cover them | Kept; grant nothing while the account is disabled | Yes, with a reason |
+| `SUSPENDED` → `IN_SERVICE` or `AWAY` | That hold lifted; still `DISABLED` if another hold remains | — | Grant again for what's left of their dates | Count again | Yes, with a reason |
+| any → `SEPARATED` | `EMPLOYMENT_SEPARATED` hold placed | **Ended at once** | **Every current and future one ends** on the effective date | **End** on the effective date | Yes, with a reason |
+| `SEPARATED` → `IN_SERVICE` (re-employment) | That hold lifted, as above | — | **Nothing is restored:** new appointments are made | **Nothing is restored** | Yes, with a reason |
+| `Deceased` → any | Only a correction of a mistaken record | — | Nothing is restored | Nothing is restored | Yes, with a reason |
+
+**Re-employment** reuses the same profile and staff number, so the history is one record, and it's recorded as a status change with the reason. A separation's effective date may be back-dated; grants that ended earlier stay ended. **Work running on a person's behalf stops when their account is held:** an import they committed is checked before each batch (Q20).
+
+### Authority
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q9 | **Invitations are an explicit action, never a side effect, and need step-up:**<ul><li>"Invite" on a staff page, or for selected staff, or "every pending staff member with an email" in one unit's scope. Never by creating or importing staff;</li><li>the invitation is an email to the account's address, as provisioning's is: the username, and the link to activate. **The confirmation lists the emails to be sent, and marks each account that bears authority** (Q10);</li><li>**at most one invitation per account in 24 hours;**</li><li>each is audited (`staff.invited`, with the count for a bulk invite);</li><li>staff without an email are listed, and can't be invited until one is added.</li></ul> | An HR roll's email column is often wrong (the pilot's are missing or in capitals). Importing, checking, then inviting means a typo is fixed before anyone receives an account (T46). Step-up on every invite costs one confirmation per batch, and an invite is where an account becomes reachable. |
+| Q10 | **An account "bears authority" when it holds, or will hold:**<ul><li>a current or future appointment, **whether or not its office grants a role today** (an office's role can be set later);</li><li>a current or future direct grant;</li><li>a current or future governance membership.</li></ul>**For such an account, changing its email:**<ul><li>needs step-up, voids every outstanding activation and reset code, and is audited;</li><li>**if the account isn't activated yet, needs a second person's approval:** the change is held, unapplied, until another holder of `staff.profile.manage` in scope approves it. Nobody approves their own. No invitation can be sent while a change is held;</li><li>if the account is active, goes through spec 0032's correction (the old address is told).</li></ul>An account bearing no authority has its email changed with `staff.profile.manage`, voiding outstanding codes. | The owner's T46 point: whoever controls the email at activation inherits the account. For an account that carries authority, one person must not be able to point it at an address of their choosing and then invite it. |
+| Q11 | **Offices become the institution's own table, `office`**, projected from the profile (Q2), institution and unit offices only (Q1):<ul><li>key, name, scope (`INSTITUTION` or `UNIT`), status;</li><li>**the role it grants**, or none (Q13);</li><li>**single-holder or many:** single for the head of the institution, Registrar, Bursar, Librarian, Provost, Dean, HOD and Director; many for deputies, Examination Officers and coordinators;</li><li>**for a unit office, the unit types it may be held in.** For example, a Dean in a faculty, school or college; an HOD in a department or academic unit; a Director in a directorate, institute or centre. Defaults are by key; the institution edits them.</li></ul>The institution renames an office, adds its own, changes its unit types, and archives it. | An office is authority, separate from rank (the documents' central point). Holding an office where it doesn't apply (an HOD of a faculty) is refused. |
+| Q12 | **An appointment** is a staff member in an office, at a unit (for a unit office), from a start date to an optional end date, with a reason, **substantive or acting:**<ul><li>**the start may be in the future** (up to a year ahead) or back-dated; the end is optional (a term);</li><li>**a single-holder office has at most one substantive holder** at a unit on any day;</li><li>**an acting appointment either fills a vacancy, or covers a named substantive appointment** (`covers_appointment_id`). It may cover one only if, on the acting appointment's start date, the substantive holder's status class is `AWAY` or `SUSPENDED`. At most one acting appointment covers a substantive one on any day, and at most one acting holder fills a vacancy;</li><li>**while an acting appointment covers a substantive one, the substantive holder's grant from it doesn't count:** only one person exercises the office at a time. When the cover ends, the substantive grant counts again for what's left of its dates. If the substantive holder returns early, the acting appointment isn't ended automatically: the Offices page flags a cover whose substantive holder is back, and someone with `staff.appointment.manage` ends it;</li><li>**ending one early, extending it, or cancelling it** (a mistake) is recorded in `appointment_change` (append-only) with a reason. An early end is on a date, or **"now"** (a removal for cause), which ends the grant at that moment. An appointment is never deleted;</li><li>a `SEPARATED` staff member can't be appointed;</li><li>**nobody appoints themselves,** or ends or extends their own appointment.</li></ul> | Authority with a term, written down: "with effect from 1 August, for three years". The owner's review: an acting holder must not share the office with the holder they cover, and "acting" must mean covering someone who is actually away, or a vacancy. |
+| Q13 | **An appointment's authority is a set of dated grants, and their history is kept:**<ul><li>each grant is a `role_assignment` with the office's role, scope `INSTITUTION` for an institution office or `ORG_UNIT` on the appointment's unit, linked to the appointment (`appointment_id`);</li><li>**the grant's periods are the appointment's dates, less any days an acting appointment covers it** (a pure function in `packages/domain`). `validFrom` is a period's first moment and `validTo` the moment after its last day, in `Africa/Lagos`; "now" ends one at that moment;</li><li>**a grant row is never rewritten or deleted.** When an appointment's dates, its cover or its office's role change, the grants that no longer apply are ended (`revokedAt` and a reason: `appointment_ended`, `covered`, `office_role_changed`…), and new rows are written for what now applies, in the same transaction. Who held which role, when, and why it changed is always readable;</li><li>**changing an office's role** (Q15: `identity.role.assign` and step-up), at a moment M:<ul><li>past appointments keep the grants they had;</li><li>a current appointment's old-role grant ends at M, and a new-role grant runs from M to its end;</li><li>a future appointment's grants are replaced by new-role grants from its start;</li><li>the confirmation counts the holders affected.</li></ul></li></ul> | Grants are already checked for each request against their dates, so an appointment ends on its date with nothing to run (T41). The owner's review: a role change must never give a past appointment a role it didn't have, and the old grants must stay traceable. |
+| Q14 | **A role can be granted only at the scopes it allows:** `role.grantable_at` (new, expand only), `INSTITUTION` and/or `ORG_UNIT`. Seeded:<ul><li>**institution only:** `INSTITUTION_ADMIN`, `REGISTRAR`, `BURSAR`, `LIBRARIAN`, `MANAGEMENT_VIEWER`, `ADMISSIONS_OFFICER`, `BURSARY_OFFICER`, `EXAMS_RECORDS_OFFICER`, `HELPDESK_AGENT`;</li><li>**either:** `DEAN`, `HOD`, `LECTURER`, `LEVEL_ADVISER`, `STUDENT_AFFAIRS_OFFICER`, `HOSTEL_OFFICER`, `CLEARANCE_OFFICER`;</li><li>**neither, by staff routes:** `STUDENT` and `APPLICANT`, which their own phases grant.</li></ul>**A unit office can grant only a role grantable at `ORG_UNIT`, and an institution office only one grantable at `INSTITUTION`.** **No office may grant a role that holds `identity.role.assign`** (so not `INSTITUTION_ADMIN`): authority to grant authority is given only directly. Direct grants obey the same scopes. | The owner's review: a unit office must never carry institution-wide administration. The policy already refuses a unit grant for anything checked at the institution; this rule stops the grant being made at all. |
+| Q15 | **Which role an office grants is a grant decision:** setting or changing it needs `identity.role.assign` as well as `staff.catalogue.manage`, with step-up. **Default roles** (each exists; what each holds after S3 is in Q19's table):<ul><li>head of the institution and deputies: `MANAGEMENT_VIEWER`;</li><li>Registrar: `REGISTRAR`;</li><li>Bursar: `BURSAR`;</li><li>Librarian: `LIBRARIAN`;</li><li>Provost, Dean, Deputy Dean: `DEAN`;</li><li>HOD, Deputy HOD: `HOD`;</li><li>Director, Examination Officer, the coordinators: none until a product gives them work.</li></ul>`BURSAR` and `LIBRARIAN` hold no permissions yet: appointing a Bursar records the office and grants nothing usable until the bursary product. | Otherwise the Registrar, who manages offices, could map an office to a powerful role and appoint someone to it. The review asked that every default role exist, with its permissions stated: they do, and Q19 states them. |
+| Q16 | **Direct role grants** (`identity.role.assign`, the first route to use it): a role, at the institution or on a unit (within Q14's scopes), from and to dates, and a reason, with step-up. For roles that come with a job rather than an office (an Admissions Officer, a Lecturer). **A grant from an appointment can only be changed through the appointment.** Nobody grants a role to themselves. Revoking ends the grant now and keeps the row. | Not every role is an office. One rule for both paths: dated, scoped by Q14, reasoned, stepped up, audited, never self-granted. |
+| Q17 | **Governance bodies become the institution's own table, `governance_body`** (Q2): key, name, kind, function, scope (institution or unit), status. **Membership:**<ul><li>a staff member, a position (`CHAIR`, `SECRETARY`, `MEMBER`), and start and optional end dates. For a unit body (a Faculty Board), also the unit it sits for;</li><li>**ex officio** is a flag on the membership, not derived from offices yet;</li><li>**membership grants no role.** S5's approval chain checks membership when a body decides;</li><li>a separated member's memberships end (Q5).</li></ul>The institution creates, renames and archives bodies. | The documents keep bodies apart from the tree and from offices. Deriving ex officio membership from offices is full committee management, which is later. |
+
+### Permissions and visibility
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q18 | **Permissions, each with one job:**<ul><li>**`staff.profile.view`:** see staff in scope, with the fields in Q20's table marked "view";</li><li>**`staff.profile.manage`** (privileged): create and edit profiles, units, contact details and statuses; invitations (step-up); approving another person's held email change (Q10). Status changes into or out of `SUSPENDED` or `SEPARATED`, and staff-number corrections, also need step-up;</li><li>**`staff.appointment.manage`** (privileged, step-up): appointments;</li><li>**`staff.catalogue.manage`** (privileged, step-up): the staff catalogues and offices, at the institution's scope only. An office's role also needs `identity.role.assign` (Q15);</li><li>**`governance.body.manage`** (privileged, step-up): governance bodies and their members, at the institution's scope;</li><li>**`identity.role.assign`** (existing, step-up): direct grants and offices' roles.</li></ul>**Scope:** a staff profile's context is `ORG_UNIT` with the paths of its current units (Q22). An appointment is checked on its unit and on the staff member: both must be in the actor's scope. | One permission, one boundary. Bodies leave the catalogue permission, as the owner's review suggested. |
+| Q19 | **The roles after S3** (seeded; institutions edit roles later, S7):<ul><li>**`INSTITUTION_ADMIN`:** every permission above;</li><li>**`REGISTRAR`:** all but `identity.role.assign`. The Registry keeps the staff establishment and makes appointments; offices' roles and direct grants stay with the institution's administrator;</li><li>**`DEAN` and `HOD`:** `org.unit.view` and `staff.profile.view`, in their appointment's scope. **Their scoped management of staff and of the structure stays deferred, explicitly.** S3 builds what it needs (scoped grants through appointments). Which management a Dean or HOD gets is decided with the work that needs it: S5's curriculum approvals for academic decisions, or S7, where roles become editable, for structure management;</li><li>**`MANAGEMENT_VIEWER`:** `org.unit.view` and `staff.profile.view` (institution);</li><li>**`LECTURER`:** `org.unit.view`, unchanged;</li><li>**`BURSAR`, `LIBRARIAN` and the other roles:** nothing yet.</li></ul> | The owner's review: spec 0042 left "a Dean's scoped management" to S3, and S3 settles it by deferring it, by name, to the slices whose work it is, rather than leaving it implicit. Giving HODs establishment powers now would make every department its own Registry. |
+| Q20 | **What each permission shows:**<ul><li>**view:** staff number, title, names, current units, category, cadre, rank, current offices, current memberships, and **whether the person is in service, away or separated**. A suspension shows as "away" to a viewer;</li><li>**manage only:** email and phone; the exact employment status (a medical leave, a suspension); employment type; grade; the history; unit and appointment history; account state (invited, activated, holds); roles and their sources;</li><li>**filters** offer only the fields the person can see.</li></ul>**The unit page's Leadership and Staff sections need `staff.profile.view`** in scope. `org.unit.view` alone never shows a person. | A colleague's leave type, suspension or contact details aren't a viewer's business. The unit page mustn't become a way round the staff permission. |
+| Q21 | **Who can see an appointment:** office holders are visible to anyone with `staff.profile.view` covering the unit, as "Leadership". Acting covers, ended and cancelled appointments, and the reasons, need `staff.appointment.manage`. | Who leads a unit is part of the structure; why someone was removed is not. |
+| Q22 | **The policy's `ORG_UNIT` context takes several paths** (any one covering is enough), built from the **loaded** staff member's current units. A unit's own context stays one path. | A joint appointment puts a person in two departments; either HOD may see them. |
+
+### The import
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q23 | **The staff importer** (on spec 0043's engine; its permission is `staff.profile.manage`, and offices need `staff.appointment.manage` too):<ul><li>**fields:** staff number (the key), title, surname, first name, other names, full name, email, phone, unit (by code or name), category, cadre, rank (by name or other title), grade, employment type, status, office, appointed from;</li><li>**value maps** on the bridge (Q-B4's deferral): a cell value to the catalogue entry meant, saved with the mapping. **Suggestions are offered only where the meaning is certain:** a rank's own other titles and abbreviations of that same rank (`SL`, `Snr. Lecturer` → Senior Lecturer). **Employment terms are never suggested:** "Full-time" doesn't mean Permanent/Pensionable, so the person maps each one, or leaves it unmapped and the rows are in error. **Every value in the file must be mapped or be an exact entry** before commit;</li><li>**category and cadre** may come from the rank: a rank sits in one cadre, in one category;</li><li>**a full name is split** only when the parts aren't given: the surname is the part before a comma, or the part in capitals when the rest isn't. **Any other split** (the last word as surname, an all-capitals name, a compound surname) **is marked "to confirm"** in the preview, each with the proposed split. The person confirms them, row by row or all at once, or maps separate name columns. Commit is held until every row is confirmed;</li><li>**a row whose staff number was in UniVarse before the import began is "already there".** The import never changes an existing profile: differences are warnings, and changes are made on the staff page (spec 0043 Q9's rule);</li><li>**a row with no staff number** is a note, a vacancy or a total row (spec 0043 Q5), and is listed as not read;</li><li>**UniVarse's own template** for staff (spec 0043 Q-B1), with the institution's ranks, units, types and statuses as drop-downs.</li></ul> | The owner's review: a value map is a statement about what a term means, so UniVarse proposes only what can't be wrong, and a name split UniVarse can't be sure of is the person's to confirm. Updates by import stay out, as spec 0043 decided. |
+| Q24 | **One person, one group of rows, in one batch:**<ul><li>**before anything is committed,** rows are grouped by staff number. A group is one person when its rows agree on everything but the unit and the office (the pilot's joint appointment); otherwise every row in it is in error. **The first row's unit is the primary one**, and the preview says so;</li><li>**offices:** the office column takes one or more offices (`Dean / HOD` is two). A unit office is held at its row's unit, or at the nearest ancestor of a type the office may be held in (a Dean listed in a department is Dean of its faculty). An office that can't be placed is that row's error. Appointments from an import start on "appointed from", or the import's "Takes effect" date, and are substantive with no end. The preview shows each one and where it lands;</li><li>**the batched commit** (spec 0043 Q11, Q-A4): batches of about 500 rows `[CONFIG]`, **made of whole groups, so a person's rows are never split between batches.** Each batch is one transaction that also marks its groups done;</li><li>**three cases, told apart:**<ul><li>**there before the import began:** "already there" (above);</li><li>**created by this import** (an earlier batch, or before a restart): recognised by its done mark, and never written again;</li><li>**taken by someone else since the check:** that group fails its re-check (spec 0043 Q12). The import stops there, with the batches before it written and the error shown; the person can skip it and continue;</li></ul></li><li>**the row limit for staff is 50,000,** and reading and checking 50,000 rows takes under 5 minutes on the CI runner;</li><li>the scanner's limits (spec 0043 Q-A2) are measured with a 50,000-row workbook, and raised only if it needs them, as an owner's decision with the measurement.</li></ul> | The owner's review found the batch-boundary bug: a joint appointment split across two batches would have looked "already there" in the second. Grouping first, and batching by group, makes that impossible. |
+| Q25 | **Each batch re-checks everything it relies on** before it writes, in its own transaction:<ul><li>the committing person's account is active, with no hold;</li><li>their grants **as they are now** still include `staff.profile.manage`, and `staff.appointment.manage` for offices, covering each group's units;</li><li>the import hasn't been cancelled;</li><li>each group still passes its checks (uniqueness included).</li></ul>A failure of the first three stops the import, says why, and writes nothing more. **This replaces spec 0043 Q-A3's "grants as they were at the commit" for batched imports.** | The owner's review: a long import must stop when the person behind it loses the authority to run it, not only when their account is held. An all-at-once import is one transaction, so Q-A3 stays right for it. |
+| Q26 | **An import of staff creates accounts, so it is held harder** (T42, T46):<ul><li>step-up at commit, as every import;</li><li>accounts are `PENDING_ACTIVATION`, and **nothing is emailed:** invitations follow (Q9);</li><li>no password column exists, and one in the file is never read (the bridge offers no field for it);</li><li>the import's audit records its counts: staff created, accounts created, appointments made.</li></ul> | Bulk account creation and bulk authority are the two things T42 is about. Keeping invitations separate is the check between them and a live account. |
+
+### Screens and notices
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q27 | **The screens** (PR C, through `/impeccable` with `--target apps/web`), each showing only Q20's fields for the person's permission:<ul><li>**Staff:** a list with search and filters, and bulk invite;</li><li>**a staff member's page:** profile, units, appointments, memberships, roles and their source, the history, invite, holds;</li><li>**Offices:** each office's holders by unit, vacancies, acting covers, and terms ending in the next 60 days;</li><li>**Governance bodies:** each body's members;</li><li>**Staff settings:** the catalogues and offices;</li><li>**the unit page** gains Leadership and Staff (Q20);</li><li>"Import staff" on Staff and on Imports;</li><li>**held email changes** waiting for a second person (Q10).</li></ul> | What S3's journeys need, with no placeholder sections. |
+| Q28 | **Emails about authority:** an appointment, its early end, a cover, a role granted directly, and a hold placed or lifted each email the person, if their account is active. **They go through the outbox in the same transaction as the change:** the change never depends on the email, and the relay retries a failed send. No email for an import's appointments until the person is invited and activates. **No outbox event** for other products yet (spec 0042 Q15's rule). | A person learns at once that they've been given (or lost) authority, so a wrong or fraudulent appointment is noticed by the one person sure to notice it (T41, T46). |
 
 ## ADRs
 
-None. S3 uses the policy, the profile pattern (ADR-039) and the import framework (ADR-040) as they are. Q16 widens the `ORG_UNIT` context within ADR-028.
+None. S3 uses the policy, the profile pattern (ADR-039) and the import framework (ADR-040) as they are. Q22 widens the `ORG_UNIT` context, and Q14 restricts where roles are granted, both within ADR-028.
 
 ## Threats
 
@@ -86,144 +135,220 @@ None. S3 uses the policy, the profile pattern (ADR-039) and the import framework
 
 | # | Threat | Vector | Controls |
 | --- | --- | --- | --- |
-| T46 | **The wrong person activates a staff account** | An HR roll or a typing slip puts someone else's email on a staff account; or an insider changes a not-yet-activated account's email to their own, then activates it. Either way, that person inherits the account's appointments | Accounts are created without email being sent; invitations are explicit, after the profiles are checked (Q9); changing an email voids outstanding codes; **changing the email of an account that holds or will hold a grant needs step-up**, is audited, and on an active account goes through spec 0032's correction (the old address is told); privileged grants already need MFA before they count; the appointment email goes to the account's address; the staff page shows when the account was activated; each invite and activation is audited |
+| T46 | **The wrong person activates a staff account** | An HR roll or a typing slip puts someone else's email on a staff account; or an insider changes a not-yet-activated account's email to their own, then invites and activates it. Either way, that person inherits the account's authority | Accounts are created with no email sent; invitations are explicit, stepped up, and list the accounts bearing authority (Q9); an email change voids outstanding codes; **for an account bearing authority (Q10), an email change needs step-up, and before activation a second person's approval**; a staff-number change voids codes and ends sessions (Q8); privileged grants already need MFA before they count; the appointment email goes to the account's address; the staff page shows when the account was activated; every invite, change and activation is audited |
 
 **And two of spec 0040's take effect:**
 
 - **T41, authority widening through the structure:**
-  - an appointment's grant ends on its date, with nothing to run;
-  - a separation ends every appointment and grant on its date;
+  - an appointment's grant ends on its date, with nothing to run, and "now" ends it at once;
+  - only one of a substantive holder and their acting cover exercises the office on any day (Q12, Q13);
+  - a separation ends every appointment and grant on its date, and a suspension stops them counting;
   - nobody appoints themselves or grants themselves a role;
-  - every appointment, end and grant needs step-up, and is audited with its dates and reason;
-  - an office's role change counts the holders it affects.
+  - roles are granted only at the scopes they allow, and no office grants the power to grant (Q14);
+  - which role an office grants is decided only by those who may grant roles (Q15);
+  - every appointment, end and grant needs step-up, and is audited with its dates and reason; grant history is never rewritten (Q13);
+  - a long import stops when its committer loses the authority to run it (Q25).
 - **T42, a bulk import becoming the attack:**
   - the staff import creates `PENDING_ACTIVATION` accounts only, with no email;
   - a row limit of 50,000;
   - no password field;
   - names, emails and phones never reach a log, an error or a trace (spec 0043 Q15);
-  - the staged rows are deleted 30 days after the import ends (spec 0043 Q14).
+  - the staged rows are deleted 30 days after the import ends (spec 0043 Q14: done, failed or cancelled; at once when expired).
 
 **Personal data:**
 - staff names, emails and phones are personal data. Only Q4's fields are held;
-- contact details are shown only to those who manage profiles (Q15);
+- contact details and the exact status are shown only to those who manage profiles (Q20);
 - the audit records ids, never names or contacts.
 
 ## The API (`@Product('core')`)
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /staff` | `staff.profile.view` | Paged; `?q=` (name or number), `?unitId=`, `?categoryId=`, `?rankId=`, `?statusClass=`, `?invited=` |
+| `GET /staff` | `staff.profile.view` | Paged; `?q=` (name or number), `?unitId=`, `?categoryId=`, `?rankId=`, `?serviceState=`; for `staff.profile.manage` also `?statusId=`, `?invited=` |
 | `POST /staff` | `staff.profile.manage` | Creates the profile and its account |
-| `GET /staff/:id`, `PATCH /staff/:id` | view, manage | `ETag` and `If-Match`; a change takes an effective date and, where Q7 says, a reason |
-| `GET /staff/:id/history` | `staff.profile.view` | |
+| `GET /staff/:id` | `staff.profile.view` | Q20's fields for the caller's permission; `ETag` |
+| `PATCH /staff/:id` | `staff.profile.manage` | `If-Match`; an effective date and, where Q7 says, a reason |
+| `GET /staff/:id/history` | `staff.profile.manage` | |
 | `POST /staff/:id/units`, `POST /staff/:id/units/:unitId/end` | `staff.profile.manage` | |
-| `POST /staff/:id/invite`, `POST /staff/invite` | `staff.profile.manage` | The bulk route takes ids or a unit, and returns the count sent |
-| `GET /appointments`, `POST /appointments` | view, `staff.appointment.manage` | `?officeId=`, `?unitId=`, `?current=`, `?endingWithin=` |
-| `POST /appointments/:id/end`, `/extend`, `/cancel` | `staff.appointment.manage` | Each with a reason |
-| `GET /staff/:id/roles`, `POST /staff/:id/roles`, `POST /staff/:id/roles/:grantId/revoke` | view, `identity.role.assign` | Grants from appointments are shown, and refused here |
-| `GET` and `PUT /staff/catalogues`, `GET` and `PUT /offices` | view, `staff.catalogue.manage` | As spec 0042's unit types |
-| `GET /governance-bodies`, `POST /governance-bodies/:id/members`, `POST .../members/:memberId/end` | `staff.profile.view`, `governance.body.manage` | |
+| `POST /staff/:id/email` | `staff.profile.manage` | Applied, or held for a second person (Q10) |
+| `GET /staff/email-changes`, `POST /staff/email-changes/:id/approve`, `/reject` | `staff.profile.manage` | Never one's own |
+| `POST /staff/:id/invite`, `POST /staff/invite` | `staff.profile.manage` | Step-up. The bulk route takes ids or a unit, and returns the count sent |
+| `GET /appointments` | `staff.profile.view` | Current holders; with `staff.appointment.manage`, also covers, ended and cancelled ones and reasons (Q21). `?officeId=`, `?unitId=`, `?current=`, `?endingWithin=` |
+| `POST /appointments`, `POST /appointments/:id/end`, `/extend`, `/cancel` | `staff.appointment.manage` | Each with a reason |
+| `GET /staff/:id/roles` | `staff.profile.manage` | Each grant with its source |
+| `POST /staff/:id/roles`, `POST /staff/:id/roles/:grantId/revoke` | `identity.role.assign` | Grants from appointments are refused here |
+| `GET /staff/catalogues`, `GET /offices` | `staff.profile.view` | |
+| `PUT /staff/catalogues`, `PUT /offices` | `staff.catalogue.manage` | An office's role also needs `identity.role.assign` (Q15) |
+| `GET /governance-bodies`, `GET /governance-bodies/:id` | `staff.profile.view` | |
+| `POST /governance-bodies`, `PATCH /governance-bodies/:id` | `governance.body.manage` | Create, rename, archive |
+| `POST /governance-bodies/:id/members`, `POST .../members/:memberId/end` | `governance.body.manage` | |
 
-Each write is idempotent by its `Idempotency-Key` and audited in the same transaction as its change (`staff.created`, `staff.changed`, `staff.invited`, `appointment.made`, `appointment.ended`, `role.granted`, `role.revoked`, `governance.member.added`, …). Out of scope is 404.
+Each write is idempotent by its `Idempotency-Key` and audited in the same transaction as its change (`staff.created`, `staff.changed`, `staff.invited`, `staff.email_change.held`, `appointment.made`, `appointment.ended`, `role.granted`, `role.revoked`, `account.hold.placed`, `governance.member.added`, …). Out of scope is 404.
 
 ## The data (tenant, forced RLS)
 
-- **The catalogues:** `staff_category`, `staff_cadre`, `staff_rank` (cadre, position, other titles), `staff_grade`, `employment_type`, `employment_status` (class). Each has key, name, order, status, version.
-- **`staff_profile`:** user id (unique), staff number (unique), title, surname, first name, other names, category, cadre, rank, grade, employment type and status, primary unit, version. `staff_unit` for the other units, with dates.
-- **`staff_number`:** every staff number used, so none is reused (as `org_unit_code`).
-- **`staff_change`:** append-only (Q7).
-- **`office`** and `office_unit_type`; **`appointment`**, and **`appointment_change`** (append-only); `role_assignment.appointment_id`.
+- **The catalogues:** `staff_category`, `staff_cadre`, `staff_rank` (cadre, position, other titles), `staff_grade`, `employment_type`, `employment_status` (class, final). Each has key, name, order, status, version.
+- **`staff_profile`:** user id (unique), staff number (unique), title, surname, first name, other names, category, cadre, rank, grade, employment type and status, primary unit (a cache), version.
+- **`staff_unit`** (Q6), **`staff_number`** (every number used), **`staff_change`** (Q7, append-only).
+- **`account_hold`** (Q5).
+- **`staff_email_change`** (Q10: held changes, their approver and outcome).
+- **`office`** and `office_unit_type`; **`appointment`** (with `covers_appointment_id`), and **`appointment_change`** (append-only).
+- **`role_assignment.appointment_id`** and **`role.grantable_at`** (new columns, with defaults).
 - **`governance_body`** and `governance_membership`.
 
-Every table has `tenant_id` and forced RLS. `pnpm rls:check` covers each. **Expand only:** new tables and one nullable column. Nothing is dropped.
+Every table has `tenant_id` and forced RLS. `pnpm rls:check` covers each. **Expand only:** new tables and new columns with defaults; no new enum value in an existing column. Nothing is dropped.
 
 ## Acceptance criteria
 
-1. **The catalogues and offices are projected:**
-   - every institution already live has its profile's categories, cadres, ranks, types, statuses, offices and bodies after the migration;
-   - a new institution has them at assignment;
-   - a second run adds nothing;
-   - edits are kept, and keys never change.
-2. **Staff and accounts:** creating a staff member creates a `PENDING_ACTIVATION` account with the staff number as its username and no password; a duplicate staff number or email is refused; a corrected number is never reused.
-3. **Statuses:**
-   - `SUSPENDED` disables the account and ends its sessions; lifting it restores `ACTIVE` (or `PENDING_ACTIVATION`);
-   - `SEPARATED` disables the account, ends its sessions, and ends every appointment, membership and direct grant on its date;
-   - an import committed by a person suspended meanwhile stops before its next batch;
-   - both need step-up.
-4. **Appointments:**
-   - grant the office's role scoped to the unit, for exactly their dates (tested at the day's edges in `Africa/Lagos`);
-   - a future one grants nothing until its day;
-   - an ended one grants nothing from the day after its end, and one ended "now" grants nothing from that moment;
-   - a second substantive holder of a single-holder office is refused, an acting one is allowed;
-   - an office held at a unit type it can't be is refused;
-   - self-appointment and self-grant are refused;
-   - setting an office's role without `identity.role.assign` is refused (the Registrar can't map an office to `INSTITUTION_ADMIN`).
-5. **An HOD sees their department's staff, and a Dean their faculty's,** through appointments only; neither sees another unit's (404); neither sees an email or phone.
-6. **Invitations:**
-   - none is sent by creating or importing staff;
-   - one per account per 24 hours;
-   - none without an email;
-   - an email change voids the codes already sent;
-   - each is audited.
-7. **The staff importer:**
-   - the pilot's staff list imports into a fresh institution, after its units are imported, as the answer key says: **177 staff** (the vacancy row not read, the joint appointment one person with two units), with the ranks and units it lists;
-   - its HODs, Deans and Examination Officers become appointments at the right units;
-   - **a second import of the same file adds nothing.**
+Each PR meets its own criteria before it's merged; PR A isn't done because its routes answer.
 
-   Locally, not in CI: the set stays off GitHub.
-8. **The batched commit:** a worker killed mid-commit resumes at the first row not done and writes no row twice; a row that newly fails stops the import at that row (spec 0043's acceptance 5).
-9. **Speed:** reading and checking 50,000 staff rows takes under 5 minutes on the CI runner (spec 0043's acceptance 9).
+**PR A, the model and the API:**
+
+1. **Projection:**
+   - every institution already live has its profile's five groups after the migration;
+   - a new institution has them at assignment;
+   - an institution with part of a group gets nothing of that group;
+   - a second run adds nothing, edits are kept, keys never change;
+   - no programme office is projected.
+2. **Staff and accounts:**
+   - creating a staff member creates a `PENDING_ACTIVATION` account with the staff number as its username and no password;
+   - a duplicate staff number or email is refused;
+   - a corrected number is never reused, voids outstanding codes and ends sessions.
+3. **History (Q7):** the owner's example (recorded 10 December, effective 1 December, with a change effective 5 December) reads correctly as at 3 and 6 December and today; a primary-unit change keeps both units' dates.
+4. **The transition table (Q5):** every row is tested, including:
+   - a suspension lifted on an account with an `ADMINISTRATIVE` hold stays `DISABLED`;
+   - a separation ends appointments, grants and memberships on its date, and re-employment restores none;
+   - a status's class can't change once used;
+   - Deceased changes only as a correction.
+5. **Appointments and grants:**
+   - grants for exactly the appointment's dates, at the day's edges in `Africa/Lagos`;
+   - a future one grants nothing until its day; "now" ends one at that moment;
+   - a second substantive holder of a single-holder office is refused;
+   - an acting cover is refused unless the covered holder is `AWAY` or `SUSPENDED` on its start, and while it runs only the acting holder's grant counts;
+   - an office held at a unit type it can't be is refused;
+   - self-appointment and self-grant are refused.
+6. **Grant history (Q13):** after an office's role changes, a past appointment's grants are unchanged, a current one's old grant ends at the moment and its new one starts there, a future one's start with the new role; no grant row is rewritten or deleted.
+7. **Role scopes (Q14, Q15):**
+   - an institution-only role can't be granted on a unit, directly or through an office;
+   - no office can grant a role holding `identity.role.assign`;
+   - setting an office's role without `identity.role.assign` is refused.
+8. **Email and invitations (Q9, Q10):**
+   - none is sent by creating staff;
+   - an invite needs step-up, and one per account per 24 hours;
+   - an email change on an unactivated account bearing authority is held until a second person approves it, and its requester can't;
+   - every email change voids outstanding codes.
+9. **Visibility (Q20, Q21):**
+   - an HOD sees their department's staff, a joint appointee from either department, and no one else (404);
+   - an HOD sees neither an email, a phone nor an exact status;
+   - the unit page's people need `staff.profile.view`.
 10. **Isolation and permissions:**
     - a cross-tenant test for each new table;
     - every route in the route sweep with its permission;
-    - positive and negative `ORG_UNIT` tests for each scoped permission, including a joint appointment's two units.
-11. **Values never reach logs:** a marker name, email and phone fed through the importer, the routes' errors and the worker appear in no log or trace.
-12. **The screens** (PR C), E2E on desktop and phone with axe:
-    - an HOD appointed, and their department's staff seen by them;
-    - the template filled in and imported, then invited;
+    - positive and negative `ORG_UNIT` tests for each scoped permission.
+11. **Emails** about authority are written to the outbox in the change's transaction (Q28).
+
+**PR B, the staff importer:**
+
+12. **The pilot's staff list** imports into a fresh institution, after its units, as the answer key says:
+    - **177 staff:** the vacancy row not read, the joint appointment one person with two units and the first as primary;
+    - the ranks and units it lists;
+    - its HODs, Deans, Directors and Examination Officers become appointments at the right units;
+    - **a second import of the same file adds nothing.**
+
+    Locally, not in CI: the set stays off GitHub.
+13. **Value maps and names:** no employment term is suggested; commit is held while a value is unmapped or a name split is unconfirmed.
+14. **The batched commit:**
+    - a joint appointment placed across a batch size boundary lands in one batch;
+    - a worker killed mid-commit resumes at the first group not done and writes none twice;
+    - a group taken by someone else meanwhile stops the import at that group (spec 0043's acceptance 5).
+15. **Re-checks (Q25):** a committer whose grant is revoked, or whose account is held, between two batches stops the import before the next one.
+16. **Speed:** reading and checking 50,000 staff rows takes under 5 minutes on the CI runner (spec 0043's acceptance 9).
+17. **Values never reach logs:** a marker name, email and phone fed through the importer, the routes' errors and the worker appear in no log or trace.
+
+**PR C, the screens:**
+
+18. E2E on desktop and phone with axe:
+    - an HOD appointed, and their department's staff seen by them, without contact details;
+    - the template filled in and imported, then invited after a step-up;
+    - an acting HOD covering one on leave;
     - a lecturer sees no Staff management.
-13. **Released, deployed and checked on the stack by the owner:**
+
+**After the release:**
+
+19. **Released, deployed and checked on the stack by the owner:**
     - in `demo-uni`, import a small staff list and appoint an HOD;
     - sign in as that HOD (a test account) and see only that department's staff;
     - end the appointment "now" and see the access gone at once.
 
 ## The PRs
 
-- **PR A, the model and the API:** the catalogues, offices and bodies with their projection; staff profiles, accounts, units, history; statuses and their effects; invitations; appointments and their grants; direct grants; memberships; the policy's several paths (Q16). Unit and integration tests, the route sweep, the cross-tenant tests.
-- **PR B, the staff importer:** the importer, value maps in the API and on the bridge, the batched commit, the 50,000-row test, the template, the pilot's staff list locally.
-- **PR C, the screens:** through `/impeccable`; E2E and axe.
+- **PR A, the model and the API:** acceptance 1 to 11.
+- **PR B, the staff importer:** acceptance 12 to 17.
+- **PR C, the screens:** acceptance 18.
 
 ## Size
 
-**L, about 3 weeks** (spec 0040 said L). The batched commit and value maps move here from S2.
+**L, about 4 weeks** (spec 0040 said L; the first draft said 3). Revision 1 adds the transition table, account holds, acting covers, the grant history, role scopes, held email changes and per-batch re-checks. PR A is the largest: about 2 weeks.
 
 ## The owner's steps
 
-- Approve or change Q1 to Q22, and T46.
-- **Check the seeded office → role defaults (Q12) and the statuses' classes (Q5)** against how the pilot institution works.
+- Approve or change Q1 to Q28, and T46.
+- **Check the seeded defaults against how the pilot institution works:**
+  - the office → role defaults (Q15);
+  - each role's grantable scopes (Q14);
+  - the statuses' classes (Q5).
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets, a staff roll among them.
-- After the release and deploy: criterion 13 on the stack.
+- After the release and deploy: criterion 19 on the stack.
 
 ## Affected docs
 
 Updated as each PR is built:
 
-- [00](../00-glossary.md): staff profile, cadre, rank, grade, office, appointment, acting, governance body, membership, invitation, status class.
+- [00](../00-glossary.md): staff profile, cadre, rank, grade, office, appointment, acting cover, governance body, membership, invitation, status class, account hold, bearing authority.
 - [03 §2–§3](../03-domain-model.md): the entities as built.
+- [04](../04-business-rules.md): the transition table; an appointment's grant periods.
 - [05 §2–§3](../05-modules-and-features.md): staff, appointments and the staff import.
 - [06](../06-api-guidelines.md): the routes.
-- [07](../07-data-and-database.md): the append-only tables.
-- [08](../08-security.md): T46; the staff import's controls.
-- [12](../12-testing-strategy.md): the date-edge and scope tests; the 50,000-row test.
+- [07](../07-data-and-database.md): the append-only tables; grant rows never rewritten.
+- [08](../08-security.md): T46; the staff import's controls; role scopes.
+- [12](../12-testing-strategy.md): the date-edge, transition and scope tests; the 50,000-row test.
 - [18](../18-roadmap.md): P2-S3's progress.
-- Spec 0043: Q-A2's measurement, and acceptance 5 and 9 met here.
+- Spec 0043: Q-A2's measurement; acceptance 5 and 9 met here; Q-A3 refined for batches (Q25).
 
 ## Out of scope
 
 - **Promotions** (criteria, assessments, external assessors), **payroll and salary steps, leave management, recruitment** (spec 0040 Q7).
-- **The programme offices** (Programme Coordinator, Level Coordinator, Course Adviser): with programmes and the `PROGRAMME` scope (S4).
+- **The programme offices:** with programmes and the `PROGRAMME` scope (S4).
+- **A Dean's or HOD's scoped management** of staff or of the structure (Q19): with the work that needs it.
 - **Full committee management:** committees, external members, ex officio membership derived from offices, meetings.
 - **Appointment eligibility rules** (an HOD's minimum rank, `[VERIFY]` in spec 0040 Q9).
 - **Updating staff by import** (spec 0043 Q9's rule), and **staff self-service** (a person editing their own profile).
 - **Editing a role's permissions** (S7's settings, or later).
 - **Reporting relationships** ("reports to"), beyond what the tree and offices already say.
+
+## Revision 1: what changed
+
+The owner's review of the first draft (2026-12-04) found the architecture sound and asked for six items before approval, and eight smaller gaps.
+
+| The review's finding | Revision 1 |
+| --- | --- |
+| 1. Q5: statuses' effects underspecified (AWAY, restoring a suspension, rehire) | Q5's transition table; `account_hold`, so a suspension's end never lifts another hold; re-employment on the same profile restores nothing; Deceased final; a class fixed once used |
+| 2A. Acting appointments | Q12: an acting appointment covers a named substantive one whose holder is `AWAY` or `SUSPENDED`, or fills a vacancy; only one of them exercises the office on any day (Q13) |
+| 2B. An office's role change | Q13: past grants unchanged, current ones split at the moment, future ones replaced; grant rows never rewritten |
+| 2C. Role-to-scope compatibility | Q14: `role.grantable_at`; offices only grant roles allowed at their scope; no office grants the power to grant |
+| 2D. The default roles exist? | Q15 and "What exists today": all exist; Q19 states each one's permissions; `BURSAR` and `LIBRARIAN` hold none yet |
+| 3. One permission matrix; Dean/HOD management | Q18 (one job each; bodies under `governance.body.manage` only); Q19 (roles after S3; Dean/HOD management deferred by name); Q20 (fields per permission; the unit page); the API table names every permission |
+| 4. Email changes and invitations (T46, Q9) | Q10: "bearing authority" includes appointments that grant nothing yet; step-up on every invite; a second person's approval for an unactivated account's email change; Q8: a staff-number correction voids codes and ends sessions |
+| 5. Q7: back-dated history | Q7: field-level changes with `effective_on` and `recorded_at`, and the rule for reading them; Q6: the primary unit's dates in `staff_unit` |
+| 6. The batch-boundary bug | Q24: grouped by staff number before commit, batches of whole groups, three cases told apart |
+| 7. Re-check authority each batch | Q25 |
+| 8. Value maps and name splits | Q23: suggestions only where certain, never for employment terms; uncertain splits held for confirmation |
+| Programme offices | Q1, Q11: not projected until S4 |
+| Partial projection | Q2: five groups, each all or nothing |
+| A status's class changed after use | Q5: never |
+| Governance API | The API table: create, rename, archive |
+| Staff-number correction | Q8 |
+| An import's primary unit | Q24: the first row's |
+| Notification failures | Q28: through the outbox, in the change's transaction |
+| Import retention | Confirmed in the code: done, failed, cancelled 30 days; expired at once |
+| The estimate | About 4 weeks; per-PR acceptance |
