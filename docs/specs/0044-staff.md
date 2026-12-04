@@ -1,6 +1,6 @@
 # Spec 0044: Phase 2's P2-S3, staff
 
-**Status:** **Revision 3 (2026-12-04), the final revision for the owner's approval** (Q1 to Q28, the threat row T46). Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
+**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). PR A (the model and the API) is next. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
 **Phase:** 2, slice **P2-S3** of [spec 0040](0040-phase-2-institution-setup.md) ("Staff").
 **Builds on:**
 
@@ -324,7 +324,7 @@ Each PR meets its own criteria before it's merged; PR A isn't done because its r
 
 ## The owner's steps
 
-- Approve or change Q1 to Q28, and T46.
+- ~~Approve or change Q1 to Q28, and T46.~~ Approved 2026-12-04 (revision 3).
 - **Check the seeded defaults against how the pilot institution works:**
   - the office → role defaults (Q15);
   - each role's grantable scopes (Q14);
