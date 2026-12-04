@@ -23,3 +23,7 @@ export * from './platform/shards.js';
 export * from './org/tree.js';
 export * from './imports/cells.js';
 export * from './imports/org-plan.js';
+export * from './staff/defaults.js';
+export * from './staff/status.js';
+export * from './staff/authority.js';
+export * from './staff/profile.js';
