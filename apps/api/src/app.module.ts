@@ -40,6 +40,14 @@ import {
   type SettingsRegistry,
 } from './modules/settings/settings.service.js';
 import { TenantProfileController } from './modules/tenant-profile/tenant-profile.controller.js';
+import { AppointmentsService } from './modules/staff/appointments.service.js';
+import { StaffAuthority } from './modules/staff/authority.js';
+import { StaffCatalogueService } from './modules/staff/catalogue.service.js';
+import { StaffDirectory } from './modules/staff/directory.js';
+import { GovernanceService } from './modules/staff/governance.service.js';
+import { StaffGrantsService } from './modules/staff/grants.service.js';
+import { StaffController } from './modules/staff/staff.controller.js';
+import { StaffService } from './modules/staff/staff.service.js';
 import { OrgController } from './modules/org/org.controller.js';
 import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
 import { ImporterRegistry } from './modules/imports/importer.js';
@@ -77,6 +85,7 @@ export const API_CONTROLLERS = [
   ExportsController,
   OrgController,
   ImportsController,
+  StaffController,
 ] as const;
 
 export interface AppOverrides {
@@ -151,6 +160,14 @@ export class AppModule {
         ImporterRegistry,
         OrgUnitsImporter,
         ImportsService,
+        // Spec 0044: staff, appointments, grants, catalogues and offices, governance bodies.
+        StaffDirectory,
+        StaffAuthority,
+        StaffService,
+        AppointmentsService,
+        StaffGrantsService,
+        StaffCatalogueService,
+        GovernanceService,
         overrides.settingsRegistry
           ? { provide: SETTINGS_REGISTRY, useValue: overrides.settingsRegistry }
           : settingsRegistryProvider,

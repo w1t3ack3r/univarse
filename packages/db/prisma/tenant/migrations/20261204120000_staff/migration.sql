@@ -646,7 +646,8 @@ ALTER TABLE "appointment" ADD CONSTRAINT "appointment_cover_check" CHECK ("cover
   ADD CONSTRAINT "appointment_reason_check" CHECK (char_length("reason") BETWEEN 1 AND 500);
 ALTER TABLE "appointment_change" ADD CONSTRAINT "appointment_change_reason_check" CHECK (char_length("reason") BETWEEN 1 AND 500);
 
-ALTER TABLE "governance_membership" ADD CONSTRAINT "governance_membership_dates_check" CHECK ("ends_on" IS NULL OR "ends_on" >= "starts_on"),
+-- A membership may end the day before it starts: one recorded ahead of time that never ran (a separation, Q5).
+ALTER TABLE "governance_membership" ADD CONSTRAINT "governance_membership_dates_check" CHECK ("ends_on" IS NULL OR "ends_on" >= "starts_on" - 1),
   ADD CONSTRAINT "governance_membership_end_check" CHECK (("ended_at" IS NULL) = ("end_reason" IS NULL));
 
 -- Q14, Q16: a role's grant rules are always there (Prisma's lists are nullable columns).

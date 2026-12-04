@@ -13,6 +13,7 @@ import {
   holdsSomewhere,
   INSTITUTION,
   orgUnit,
+  orgUnits,
   permissionsHeld,
   scopeRoots,
   PolicyService,
@@ -175,6 +176,17 @@ describe('[Q13] the ORG_UNIT scope (spec 0042), from the loaded unit’s path', 
     }
   });
 
+  it('[0044 Q22] a person in two units is covered by a grant on either; with no unit, only by the institution', () => {
+    const MTH = '0190a000-0000-7000-8000-000000000005';
+    const joint = orgUnits([{ path: `/${ROOT}/${SCI}/${CSC}/` }, { path: `/${ROOT}/${ENG}/` }]);
+    const hodOf = (unit: string) => actorWith([grant('org.unit.view', 'ORG_UNIT', unit)]);
+    expect(evaluate(hodOf(CSC), 'org.unit.view', joint, NOW)).toEqual({ allowed: true });
+    expect(evaluate(hodOf(ENG), 'org.unit.view', joint, NOW)).toEqual({ allowed: true });
+    expect(evaluate(hodOf(MTH), 'org.unit.view', joint, NOW)).toEqual({ allowed: false, reason: 'forbidden' });
+    expect(evaluate(hodOf(CSC), 'org.unit.view', orgUnits([]), NOW)).toEqual({ allowed: false, reason: 'forbidden' });
+    expect(evaluate(actorWith([grant('org.unit.view', 'INSTITUTION', null)]), 'org.unit.view', orgUnits([]), NOW)).toEqual({ allowed: true });
+  });
+
   it('holdsSomewhere and scopeRoots: the first gate of a scoped route, and a list’s scope', () => {
     const a = actorWith([grant('org.unit.view', 'ORG_UNIT', SCI), grant('org.unit.view', 'ORG_UNIT', ENG), grant('org.unit.view', 'ORG_UNIT', SCI), grant('org.unit.manage', 'ORG_UNIT', SCI)]);
     expect(holdsSomewhere(a, 'org.unit.view')).toBe(true);
@@ -190,7 +202,7 @@ describe('[Q13] the ORG_UNIT scope (spec 0042), from the loaded unit’s path', 
 describe('[PS6] the resource context type (D2)', () => {
   it('[PS6] only the contexts built so far type-check (ORG_UNIT from spec 0042; PROGRAMME and the rest later)', () => {
     const a = actorWith([]);
-    // @ts-expect-error -- an ORG_UNIT context names its unit and path, built from the loaded unit.
+    // @ts-expect-error -- an ORG_UNIT context holds paths, built from the loaded unit or person.
     evaluate(a, 'identity.user.view', { scope: 'ORG_UNIT', id: RESOURCE_ID }, NOW);
     // @ts-expect-error -- no PROGRAMME context yet (ADR-028): it arrives with S4.
     evaluate(a, 'identity.user.view', { scope: 'PROGRAMME', programmeId: RESOURCE_ID }, NOW);

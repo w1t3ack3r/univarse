@@ -267,9 +267,9 @@ export interface GrantRow {
 }
 
 /**
- * Q13: how an appointment's grant rows change when its periods do. `cut` is the change's moment: its effective moment, or
- * now if that's later (a revocation never takes effect after it's recorded, so the rollback images, which skip revoked
- * rows, agree with this code on every revoked row). A row that still lies inside one of the new periods is kept; any
+ * Q13: how an appointment's grant rows change when its periods do. `cut` is the change's moment: its effective moment,
+ * or now if that is still to come (a revocation never takes effect after it's recorded, so the rollback images, which
+ * skip revoked rows, agree with this code on every revoked row). A row that still lies inside one of the new periods is kept; any
  * other row still counting at or after `cut` is revoked with effect from `cut`; what the kept rows don't cover from
  * `cut` on is added. An extension so adds a row from the old end to the new one, and history before `cut` is never
  * rewritten.
