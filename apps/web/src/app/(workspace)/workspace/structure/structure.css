@@ -836,3 +836,71 @@
   font-size: var(--uv-text-sm);
   color: var(--uv-text-muted);
 }
+
+/* ---------- Spec 0044 PR C: the unit's Leadership and Staff (staff.profile.view) ---------- */
+.org-people {
+  display: grid;
+  gap: var(--uv-space-2);
+  padding-top: var(--uv-space-4);
+  border-top: 1px solid var(--uv-border);
+}
+.org-people__title {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.org-people__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.org-people__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--uv-space-3);
+  padding: 6px 0;
+  font-size: var(--uv-text-sm);
+}
+.org-people__office,
+.org-people__meta {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.org-people__name {
+  font-weight: 600;
+  color: var(--uv-deep);
+  text-decoration: none;
+  min-height: 24px;
+}
+@media (hover: hover) {
+  .org-people__name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.org-people__vacant {
+  padding: 1px 8px;
+  border-radius: var(--uv-radius-pill);
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+}
+.org-people__none,
+.org-people__loading {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.org-people__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: fit-content;
+  font-weight: 600;
+  font-size: var(--uv-text-sm);
+  color: var(--uv-deep);
+  text-underline-offset: 4px;
+}

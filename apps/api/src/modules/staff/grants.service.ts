@@ -3,7 +3,7 @@
 // never self-granted, and a grant from an appointment changes only through it.
 import { Injectable } from '@nestjs/common';
 import type { TenantTx } from '@univarse/db';
-import { addDays, directGrantProblem, isDay, type UnitKindKey } from '@univarse/domain';
+import { addDays, directGrantProblem, isDay, NOT_STAFF_ROLES, type UnitKindKey } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
 import { Outbox } from '../../shared/outbox/outbox.js';
@@ -38,6 +38,18 @@ export class StaffGrantsService {
     private readonly outbox: Outbox,
     private readonly directory: StaffDirectory,
   ) {}
+
+  /** PR C: the roles staff may hold (never a student's or an applicant's), for the grant form and an office's role. */
+  async roleOptions(tenant: TenantContext) {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const roles = await tx.role.findMany({ orderBy: { name: 'asc' }, select: { id: true, key: true, name: true, permissions: true, grantableAt: true, directGrant: true } });
+      return {
+        data: roles
+          .filter((r) => !NOT_STAFF_ROLES.has(r.key))
+          .map((r) => ({ id: r.id, key: r.key, name: r.name, grantableAt: r.grantableAt, directGrant: r.directGrant, grantsGrants: r.permissions.includes('identity.role.assign') })),
+      };
+    });
+  }
 
   async list(tenant: TenantContext, actor: Actor, id: string, now = new Date()) {
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {

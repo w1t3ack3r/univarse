@@ -167,6 +167,9 @@ k6 scenarios in `tools/load/`, run against staging with a large-tenant dataset (
   - `staff-import.speed.int.spec.ts` reads and checks 50,000 rows in under 5 minutes, and annotates its run with the workbook's part sizes against the scanner's limits;
   - `staff-import.leak.int.spec.ts` starts tracing first, captures the API's and the worker's logs at debug, and finds no marker name, email or phone in any line or span;
   - the owner's pilot staff list is checked against its answer key locally, by a scratch script that prints no value from the files.
+- **The Staff screens** ([spec 0044](specs/0044-staff.md) PR C):
+  - `staff.int.spec.ts` [12] tests the desk's counts at their edges and in each scope, vacancies, role options and the `invitable` filter, mutation-checked;
+  - the E2E (`staff.e2e.ts`) imports the template through the scanner (so it needs ClamAV), invites after a step-up, appoints an HOD who then signs in, and covers them while on leave. Staff are never deleted, so its people stay in `demo-uni` under its run's tag, in a department of its own that it archives; it ends their terms through the screens and disables the account it activated (`activateStaff`, standing in for the invitation's activation).
 
 - Factories (`packages/db/test/factories`) build valid aggregates with sensible defaults. Tests override only what matters.
 - Each integration test runs in a transaction that's rolled back, or on a per-worker schema clone. Tests don't depend on order.

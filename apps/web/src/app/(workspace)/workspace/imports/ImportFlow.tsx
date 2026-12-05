@@ -7,18 +7,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import { Bridge } from './Bridge';
 import { Preview } from './Preview';
-import { BUSY, stepOf, STEPS, units, type ImportView } from './words';
+import { StaffBridge } from './StaffBridge';
+import { BUSY, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
 
 export type UnitType = ResponseBody<'/api/v1/org/unit-types', 'get'>['data'][number];
 
 const POLL_MS = 1_500;
 const longDay = new Intl.DateTimeFormat('en-NG', { dateStyle: 'long', timeZone: 'UTC' });
 
-const BUSY_WORDS = {
-  READING: (file: string) => `Reading ${file || 'the file'}…`,
-  VALIDATING: () => 'Checking every row against the structure…',
-  COMMITTING: () => 'Adding the units…',
-} as const;
 
 /**
  * Spec 0043: one import, following its state. The worker reads, checks and writes; the page polls while it does,
@@ -59,6 +55,16 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
   };
 
   const mapping = view.state === 'MAPPING' || (view.state === 'PREVIEW_READY' && remapping);
+  const words = recordsOf(view.importer);
+  const isStaff = view.importer === STAFF_IMPORTER;
+  const busy =
+    view.state === 'READING'
+      ? `Reading ${view.fileName || 'the file'}…`
+      : view.state === 'VALIDATING'
+        ? words.checking
+        : view.batches && view.batches.total > 1
+          ? `${words.adding.replace('…', '')}: ${String(view.batches.done)} of ${String(view.batches.total)} batches done…`
+          : words.adding;
   const step = mapping ? 1 : stepOf(view.state);
   const again = '/workspace/imports/new?importer=' + encodeURIComponent(view.importer);
 
@@ -66,7 +72,7 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
     <>
       <div className="imp__head imp__head--flow">
         <div>
-          <h1 className="page__title">Import units</h1>
+          <h1 className="page__title">{words.title}</h1>
           <p className="imp__file">{view.fileName}</p>
         </div>
         <Steps steps={STEPS} current={step} />
@@ -76,11 +82,17 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
       {view.state === 'READING' || view.state === 'VALIDATING' || view.state === 'COMMITTING' ? (
         <Card className="imp-busy">
           <span className="uv-btn__spinner imp-busy__spin" aria-hidden="true" />
-          <p role="status">{BUSY_WORDS[view.state](view.fileName)}</p>
+          <p role="status">{busy}</p>
+          {view.state === 'COMMITTING' && view.batches && view.batches.total > 1 ? (
+            <span className="imp-drop__bar imp-busy__bar" role="progressbar" aria-label="Batches added" aria-valuemin={0} aria-valuemax={view.batches.total} aria-valuenow={view.batches.done}>
+              <span className="imp-drop__fill" style={{ transform: `scaleX(${String(view.batches.done / view.batches.total)})` }} />
+            </span>
+          ) : null}
         </Card>
       ) : null}
 
-      {mapping ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
+      {mapping && isStaff ? <StaffBridge view={view} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
+      {mapping && !isStaff ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
 
       {view.state === 'PREVIEW_READY' && !remapping ? <Preview view={view} types={types} onChanged={changed} onRemap={() => setRemapping(true)} onCancel={() => void cancel()} /> : null}
 
@@ -90,14 +102,13 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
             <Check />
           </span>
           <div className="imp-done__text">
-            <h2 className="imp-done__title">{units(view.createdCount ?? 0)} added</h2>
-            <p>
-              {view.takesEffect ? `They’re part of the structure from ${longDay.format(new Date(`${view.takesEffect}T00:00:00Z`))}.` : 'They’re part of the structure now.'}
-            </p>
+            <h2 className="imp-done__title">{words.count(view.createdCount ?? 0)} added</h2>
+            <p>{view.takesEffect ? `${words.since} ${longDay.format(new Date(`${view.takesEffect}T00:00:00Z`))}.` : `${words.since} today.`}</p>
+            {isStaff ? <p>Nobody has been emailed yet. Invite them from Staff when you’re ready.</p> : null}
           </div>
           <div className="imp-done__actions">
-            <Link className={buttonClass('action')} href="/workspace/structure">
-              See them in the Structure
+            <Link className={buttonClass('action')} href={isStaff ? '/workspace/staff?invitable=true' : words.href}>
+              {words.where}
             </Link>
             <Link className={buttonClass('plain')} href={again}>
               Import another file

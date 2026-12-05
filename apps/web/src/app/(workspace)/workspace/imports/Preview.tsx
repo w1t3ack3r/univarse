@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useStepUp } from '@/components/StepUp';
 import { ApiError, client, importReportUrl, unwrap } from '@/lib/client-api';
 import type { UnitType } from './ImportFlow';
-import { at, OUTCOME_WORDS, rows as rowsWord, today, units, type ImportRow, type ImportView, type Outcome } from './words';
+import { StaffHeld } from './StaffHeld';
+import { at, OUTCOME_WORDS, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
 
 const PAGE = 100;
 const FILTERS: readonly (Outcome | 'ALL')[] = ['ALL', 'CREATE', 'EXISTS', 'SKIPPED', 'ERROR'];
@@ -15,8 +16,9 @@ const TYPE_FROM = { column: 'from the file', name: 'from its name', level: 'from
 
 /**
  * The check (spec 0043 Q5–Q10, Q12): the counts, every row's outcome with why, the report of the rows in error, and
- * the add: a day the units take effect (today or earlier), skipping the rows in error when there are some, a fresh
- * step-up. The worker writes; the page follows.
+ * the add: a day the records take effect (today or earlier), skipping the rows in error when there are some, a fresh
+ * step-up. The worker writes; the page follows. Spec 0044 Q23: a staff import also holds the add while a value isn't
+ * matched or a proposed name split isn't confirmed, and shows each row as the person it makes.
  */
 export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: ImportView; types: readonly UnitType[]; onChanged: (v: ImportView) => void; onRemap: () => void; onCancel: () => void }) {
   const counts = view.counts ?? { rows: 0, toCreate: 0, existing: 0, skipped: 0, errors: 0 };
@@ -31,6 +33,9 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
   const key = useRef(crypto.randomUUID());
   const stepUp = useStepUp();
   const typeName = new Map(types.map((t) => [t.id, t.name]));
+  const words = recordsOf(view.importer);
+  const isStaff = view.importer === STAFF_IMPORTER;
+  const held = (view.held?.values ?? 0) + (view.held?.names ?? 0);
 
   const load = (outcome: Outcome | 'ALL', after: string | null) => {
     setLoading(true);
@@ -49,8 +54,9 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
     void load(filter, null);
   }, [filter, view.id, view.version]);
 
-  // Rows in error hold the add until the person chooses to leave them out (Q10).
-  const blocked = counts.errors > 0 && !skip;
+  // Rows in error hold the add until the person chooses to leave them out (Q10); unmatched values and unconfirmed
+  // name splits hold it until they're settled (spec 0044 Q23).
+  const blocked = (counts.errors > 0 && !skip) || held > 0;
   const add = async () => {
     setProblem(null);
     setPending(true);
@@ -86,7 +92,12 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
             </button>
           </Notice>
         ) : null}
-        {view.sameFileBefore ? <Notice tone="info">This file was imported before, on {at(view.sameFileBefore.at)}. Units already in UniVarse are left as they are.</Notice> : null}
+        {view.sameFileBefore ? (
+          <Notice tone="info">
+            This file was imported before, on {at(view.sameFileBefore.at)}. {isStaff ? 'Staff' : 'Units'} already in UniVarse are left as they are.
+          </Notice>
+        ) : null}
+        {isStaff && view.held ? <StaffHeld view={view} onChanged={onChanged} /> : null}
 
         <div className="check__filters" role="group" aria-label="Show rows">
           {FILTERS.map((f) => (
@@ -103,8 +114,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
             <thead>
               <tr role="row">
                 <th scope="col" role="columnheader">Row</th>
-                <th scope="col" role="columnheader">Unit</th>
-                <th scope="col" role="columnheader">Type</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Person' : 'Unit'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : 'Type'}</th>
                 <th scope="col" role="columnheader">What happens</th>
               </tr>
             </thead>
@@ -112,6 +123,10 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
               {list.map((r) => (
                 <tr key={r.n} role="row">
                   <td className="check__n" role="cell">{r.n}</td>
+                  {r.staff ? (
+                    <StaffCells s={r.staff} />
+                  ) : (
+                    <>
                   <td role="cell">
                     {r.unit ? (
                       <>
@@ -132,6 +147,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
                       <span className="check__from">None</span>
                     )}
                   </td>
+                    </>
+                  )}
                   <td role="cell">
                     <span className={`check__outcome check__outcome--${r.outcome.toLowerCase()}`}>{OUTCOME_WORDS[r.outcome]}</span>
                     {r.errors.map((e, n) => (
@@ -163,7 +180,7 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
       <aside className="check__side" aria-labelledby="check-add-title">
         <Card className="check__add">
           <h2 id="check-add-title" className="check__add-title">
-            {counts.toCreate ? `${units(counts.toCreate)} to add` : 'Nothing new to add'}
+            {counts.toCreate ? `${words.count(counts.toCreate)} to add` : 'Nothing new to add'}
           </h2>
           <p className="check__add-text">
             {rowsWord(counts.rows)} read: {counts.toCreate.toLocaleString('en-NG')} new, {counts.existing.toLocaleString('en-NG')} already there, {counts.skipped.toLocaleString('en-NG')} skipped
@@ -178,16 +195,22 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
               </a>
               <label className="bridge__check">
                 <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
-                Add the rest, leaving out the {rowsWord(counts.errors)} that can’t be imported and the units under them
+                Add the rest, leaving out the {rowsWord(counts.errors)} that can’t be imported {isStaff ? 'and the other rows of the same people' : 'and the units under them'}
               </label>
             </>
           ) : null}
-          <TextField label="They’re part of the structure from" type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} hint="Today, or an earlier day." />
-          {blocked && counts.toCreate ? (
+          <TextField label={words.since} type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} hint="Today, or an earlier day." />
+          {held > 0 ? (
+            <p className="check__hold">
+              First {view.held?.values ? 'match the values above' : ''}
+              {view.held?.values && view.held.names ? ' and ' : ''}
+              {view.held?.names ? 'confirm the names above' : ''}.
+            </p>
+          ) : blocked && counts.toCreate ? (
             <p className="check__hold">First choose to leave out the {rowsWord(counts.errors)} that can’t be imported, or fix your file and upload it again.</p>
           ) : null}
           <Button type="button" block pending={pending} disabled={blocked || counts.toCreate === 0 || !day || day > today()} onClick={() => void add()}>
-            {counts.toCreate ? `Add ${units(counts.toCreate)}` : 'Add the units'}
+            {counts.toCreate ? `Add ${words.count(counts.toCreate)}` : `Add ${words.all}`}
           </Button>
           <div className="check__secondary">
             <Button type="button" variant="plain" onClick={onRemap}>
@@ -200,5 +223,30 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
         </Card>
       </aside>
     </div>
+  );
+}
+
+/** Spec 0044: a staff row as the person it makes: name and number, their unit (primary or joint), post and offices. */
+function StaffCells({ s }: { s: NonNullable<ImportRow['staff']> }) {
+  const name = [s.title, s.firstName, s.otherNames, s.surname].filter(Boolean).join(' ');
+  return (
+    <>
+      <td role="cell">
+        <span className="check__name">{name || 'No name'}</span>
+        <span className="check__code">{s.staffNumber}</span>
+        {s.nameFrom === 'proposed' ? <span className="check__from"> {s.confirmed ? 'name confirmed' : 'name split to confirm'}</span> : null}
+      </td>
+      <td role="cell">
+        {s.unit ? s.unit.name : <span className="check__from">No unit</span>}
+        <span className="check__from"> {s.primary ? 'primary' : 'joint'}</span>
+        {s.rank || s.status ? <span className="check__note">{[s.rank, s.status].filter(Boolean).join(' · ')}</span> : null}
+        {s.offices.map((o) => (
+          <span key={`${o.office}${o.unit?.id ?? ''}`} className="check__note">
+            {o.office}
+            {o.unit ? `, ${o.unit.name}` : ''}
+          </span>
+        ))}
+      </td>
+    </>
   );
 }

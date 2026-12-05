@@ -1671,6 +1671,35 @@ const DECLS: Record<RouteKey, Decl> = {
       };
     },
   },
+  'GET /api/v1/staff/desk': {
+    auth: 'session',
+    classes: ['self'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/staff/desk', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/staff/desk', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        const d = json(r) as { emailChanges: number; termsEnding: number; notInvited: number };
+        // The held change is the sweep's own (asked for by another person); counts only, never a person.
+        expect(d.emailChanges).toBeGreaterThanOrEqual(1);
+        expect(Object.keys(d).sort()).toEqual(['emailChanges', 'notInvited', 'termsEnding']);
+      },
+    }),
+  },
+  'GET /api/v1/staff/roles': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/staff/roles', ...(cookie ? { cookie } : {}) }),
+    prepare: async () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/staff/roles', cookie: await staffSession() },
+      verify: (r) => {
+        expectStatus(r, 200);
+        const keys = (json(r).data as { key: string }[]).map((x) => x.key);
+        expect(keys).toContain('HOD');
+        expect(keys).not.toContain('STUDENT');
+      },
+    }),
+  },
   'GET /api/v1/staff/catalogues': {
     auth: 'session',
     classes: ['collection'],
@@ -1967,6 +1996,21 @@ const DECLS: Record<RouteKey, Decl> = {
       verify: (r) => {
         expectStatus(r, 200);
         expect((json(r).data as { id: string }[]).map((o) => o.id)).toContain(stf.hodOffice);
+      },
+    }),
+  },
+  'GET /api/v1/offices/vacancies': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/offices/vacancies', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/offices/vacancies', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        const rows = json(r).data as { office: { id: string }; unit: { id: string } | null }[];
+        expect(rows.length).toBeGreaterThan(0);
+        // Every unit named is tenant A's own.
+        expect(JSON.stringify(rows)).not.toContain(stf.markerB);
       },
     }),
   },

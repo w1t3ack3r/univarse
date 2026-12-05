@@ -1,6 +1,6 @@
 # Spec 0044: Phase 2's P2-S3, staff
 
-**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A merged** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B built** (the staff importer; acceptance 12 to 17), its decisions B1 to B16 for the owner's approval. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
+**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A merged** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B merged** ([#219](https://github.com/w1t3ack3r/univarse/pull/219), the staff importer; acceptance 12 to 17; its decisions B1 to B16 approved by the owner on 2026-12-05). PR C (the screens) is next. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
 **Phase:** 2, slice **P2-S3** of [spec 0040](0040-phase-2-institution-setup.md) ("Staff").
 **Builds on:**
 
@@ -176,7 +176,9 @@ None. S3 uses the policy, the profile pattern (ADR-039) and the import framework
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /staff` | `staff.profile.view` | Paged; `?q=` (name or number), `?unitId=`, `?categoryId=`, `?rankId=`, `?serviceState=`; for `staff.profile.manage` also `?statusId=`, `?invited=` |
+| `GET /staff` | `staff.profile.view` | Paged; `?q=` (name or number), `?unitId=`, `?categoryId=`, `?rankId=`, `?serviceState=`; for `staff.profile.manage` also `?statusId=`, `?invited=`, and (PR C) `?invitable=`: not invited yet, with an email, not separated, in the units the caller manages |
+| `GET /staff/desk` (PR C) | `staff.profile.view` | Three counts for the Staff page's desk: held email changes asked for by someone else, terms ending in the next 60 days, staff not invited yet; each in the caller's scope, `null` without its permission |
+| `GET /staff/roles` (PR C) | `staff.profile.view` | The roles a staff member may be granted (never Student or Applicant), with their scopes, whether they're granted directly and whether they grant roles |
 | `POST /staff` | `staff.profile.manage` | Creates the profile and its account |
 | `GET /staff/:id` | `staff.profile.view` | Q20's fields for the caller's permission; `ETag` |
 | `PATCH /staff/:id` | `staff.profile.manage` | `If-Match`; an effective date and, where Q7 says, a reason |
@@ -190,6 +192,7 @@ None. S3 uses the policy, the profile pattern (ADR-039) and the import framework
 | `GET /staff/:id/roles` | `staff.profile.manage` | Each grant with its source |
 | `POST /staff/:id/roles`, `POST /staff/:id/roles/:grantId/revoke` | `identity.role.assign` | Grants from appointments are refused here |
 | `GET /staff/catalogues`, `GET /offices` | `staff.profile.view` | |
+| `GET /offices/vacancies` (PR C) | `staff.profile.view` | Each single-holder office with no substantive holder today, at each active unit of a type it allows in the caller's scope (institution offices to an institution-wide viewer only), with a vacancy's acting holder |
 | `PUT /staff/catalogues`, `PUT /offices` | `staff.catalogue.manage` | An office's role also needs `identity.role.assign` (Q15) |
 | `GET /governance-bodies`, `GET /governance-bodies/:id` | `staff.profile.view` | |
 | `POST /governance-bodies`, `PATCH /governance-bodies/:id` | `governance.body.manage` | Create, rename, archive |
@@ -383,7 +386,7 @@ PR A ([#218](https://github.com/w1t3ack3r/univarse/pull/218)) built acceptance 1
   - 46 appointments: 4 Deans at faculties, 20 Heads of Department and 19 Examination Officers at departments, 1 Examination Officer and 1 Director at the directorate, and 1 Director at the centre;
   - **the same file again adds nothing** (177 people already there).
 
-### Decisions made while building PR B (for the owner's approval)
+### Decisions made while building PR B (approved by the owner on 2026-12-05)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -404,11 +407,50 @@ PR A ([#218](https://github.com/w1t3ack3r/univarse/pull/218)) built acceptance 1
 | B15 | **The reader allows 20 rows above an importer's limit** (a title and the header). | Otherwise a 50,000-person roll, with its header row, would be refused. |
 | B16 | **The test institutions' prefix `sim-`** joins the prune allowlist. | The staff import tests' own institutions, removed at the end. |
 
+## PR C: what was built
+
+The screens, through `/impeccable` (`--target apps/web`). The owner chose **the desk first** (2026-12-05): a Registry officer's workspace that is also a clean staff directory for HODs and Deans, in the workspace's own look (sage ground, white cards, deep green, one lime action). The direction is kept in `apps/web/.impeccable/surfaces/src-app-workspace-workspace-staff.md`.
+
+- **Staff** (`/workspace/staff`), in the navigation for anyone with `staff.profile.view` at any scope:
+  - **the desk**, for a manager, on the roll's first unfiltered page: three cards, each with up to three of its people and a link to its worklist. Email changes to approve (`/staff/email-changes`), terms ending in the next 60 days (Offices, ending), not invited yet (the roll, `?invitable=true`). When nothing waits, one calm line says so. A viewer has no desk;
+  - **the roll:** search by name or number, and filters by unit, category, rank and service; a manager also filters by exact status and "Not invited yet". On a phone the filters fold behind a button, and the table restacks as rows. 50 a page, with quiet "Next page" and "Back to the first page". **The search never goes in the page's address** (a name is personal data): the roll searches and pages through the API, whose logs and traces drop query strings, and the address keeps only the filters' ids, so the desk's and the unit page's links still land on a filtered roll. Every form is `method="post"` (the web's forms rule);
+  - **bulk invite:** a manager chooses rows (or everyone on the page who can be invited); "Invite N people" turns lime while "Import staff" steps back; a fresh step-up; the result in words ("2 invitations sent. Not sent: 1 has no email");
+  - a viewer (an HOD, a Dean) sees the roll of their units with no account column, no selection, no Import and no Staff settings (Q20).
+- **A staff member's page:** an initials tile, the name, the number, the service chip and the exact status, the account and its holds (a manager's); the record's facts (email, phone, grade and employment for a manager only); units; offices as lanes; governance bodies; roles with their source (`identity.role.assign`); the history (a manager's: integrity signals, changes, units, holds). A manager's actions: invite, change the email (held for a second person when it must be), change the record (only what changed, from a day, with a reason), add a unit, end a joint unit. A grantor grants and revokes roles.
+- **Offices** (`/workspace/staff/offices`): a lane per office and unit, 120 days back to 240 ahead, today marked, the next 60 days shaded. A term is deep green, an acting term lime-wash with a deep edge, a cover on a second row of the same lane, an ended term deep-soft; a vacant lane is hatched. Pills: every office, vacant, ending in 60 days; and a filter by office. An appointer appoints (the lime "Appoint someone", or a lane's own "Appoint someone" / "Appoint an acting cover"), and ends, extends or cancels a term in a panel under the lanes. On a phone the lanes read as a list.
+- **Governance bodies**, a body's page (its members, add, end, rename, archive), **email changes to approve**, and **Staff settings** (the catalogues and the offices, each entry editable in place; an office's role from `GET /staff/roles`, never one that grants roles).
+- **The Structure page's unit** gains **Leadership** (who holds each office there, acting ones marked, and its vacancies) and **Staff** (the first 8, then "See them all in Staff"), for `staff.profile.view` over the unit. Hidden in "as at" mode and on the institution itself.
+- **Imports:** "Import staff" on Staff and on Imports. The staff bridge (fields in groups; the names as parts or one column; a field's value maps kept while its column is unchanged); **values to match** (each value UniVarse doesn't have, with its rows; a suggested rank chosen already; "Leave it empty"); **names to confirm** (the proposed splits, "All N splits are right"); the add held while either waits; a batched commit's progress ("2 of 3 batches done"); done: "N staff added", nobody emailed yet, and the link to the not-invited list.
+- **The API gains three reads and a filter:** `GET /staff/desk`, `GET /offices/vacancies`, `GET /staff/roles`, and `?invitable=` on `GET /staff` (see the table above). No new permission, enum or table.
+- **Tests:**
+  - `staff.int.spec.ts` [12] (5): the desk's counts and their edges (the 60th day in, the 61st out, an ended term out, one's own held change out), a unit-scoped manager's desk, a viewer's nulls, a Lecturer refused, another institution's own; vacancies (a substantive holder fills one, a future term doesn't, a vacancy's acting holder, a unit viewer's, a Lecturer refused, another institution's); role options; `?invitable=`. Mutation-checked: 7 of 7 caught;
+  - the route sweep's three new routes;
+  - `apps/web/e2e/staff.e2e.ts`: acceptance 18 on desktop and phone with axe, and a sweep of the other Staff pages with axe;
+  - `nav.spec.ts`: Staff for a unit viewer; a link needing any of several permissions.
+
+### Decisions made while building PR C (approved by the owner on 2026-12-05)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| C1 | **`GET /staff/desk`** gives the desk's three counts, each in the caller's scope, `null` where the caller lacks its permission. An email change counts only when someone else asked for it. | The desk needs counts the lists can't give without paging everything. A change one asked for oneself can't be approved by oneself (Q10). |
+| C2 | **`GET /offices/vacancies`**: a single-holder office with no substantive holder today, at each active unit of a type it allows, in the caller's view scope. Institution offices go to an institution-wide viewer only. A vacancy's acting holder comes with it. | Offices and the unit's Leadership both show vacancies; the scope rules stay in one place, on the server. |
+| C3 | **`GET /staff/roles`** (`staff.profile.view`) lists the roles a staff member may be granted, with their scopes and whether they grant roles. *Amended after approval:* it was `identity.role.assign`, whose step-up blocked the pages that load the list. Granting still needs `identity.role.assign` and a step-up. | The grant form and the office settings need them; the list is the role catalogue, nothing about a person. Student and Applicant are never given to staff. |
+| C4 | **`?invitable=true`** on `GET /staff` is a manager's filter (like `?invited=` and `?statusId=`, ignored for a viewer) and is held to the units the caller manages. | The desk's count and the list it links to are the same set of people. |
+| C5 | **Imports is in the navigation for `org.unit.manage` or `staff.profile.manage`.** A navigation item may now need any of several permissions. | A Registry officer who manages staff but not the structure still imports staff. |
+| C6 | **The bridge's parts are shared** (`bridge-parts.tsx`: the column chips and the lines), and the check screen serves both importers, with the staff's own cells. | One bridge, one check: the staff import looks and behaves as the units' does. |
+| C7 | **Name splits are confirmed all at once** ("All N splits are right"). A wrong split is fixed in the file (the surname first, then a comma) and uploaded again. The API's per-row confirmation stays for later. | A list of rows each with its own control is a slow way to check names; fixing the file keeps the institution's own record right too. |
+| C8 | **One lime per screen:** approving an email change is quiet (a decision between two, not the screen's action); the roll's pager is quiet; choosing rows makes "Invite" the lime and "Import staff" steps back; "All splits are right" is quiet while values wait. | DESIGN.md's single lime action. |
+| C9 | **The lanes show 120 days back and 240 ahead**, with the next 60 days shaded. | Enough past to see who held it last, enough future for a term ending within the year; the shade is the desk's 60 days. |
+| C10 | **A unit's value map uses its code when it has one**, else its name. | Unit names repeat across faculties; codes don't. |
+| C11 | **The unit panel's Leadership and Staff are today's only:** hidden in "as at" mode and on the institution itself. | The lists are of today; the institution's own offices are on Offices. |
+| C12 | **The E2E's people stay in `demo-uni`** (staff are never deleted), named with the run's tag, in a department of the run's own that is archived at the end. Their terms are ended through the screens, and the account the run activated is disabled. | The record keeps every person (Q4); the run leaves no one in office and no account that can sign in. |
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q28, and T46.~~ Approved 2026-12-04 (revision 3).
 - ~~Approve PR A's decisions A1 to A19.~~ Approved 2026-12-05.
-- **Approve or change PR B's decisions B1 to B16.**
+- ~~Approve or change PR B's decisions B1 to B16.~~ Approved 2026-12-05.
+- ~~Approve or change PR C's decisions C1 to C12.~~ Approved 2026-12-05.
 - **Check the seeded defaults against how the pilot institution works:**
   - the office → role defaults (Q15);
   - each role's grantable scopes (Q14);

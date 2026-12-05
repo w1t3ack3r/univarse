@@ -48,6 +48,7 @@ export default async function StructurePage({
         types={types.status === 200 && types.data ? types.data.data : []}
         canManageTypes={types.status === 200 && types.data ? types.data.canManage : false}
         canManage={me.permissions.includes('org.unit.manage')}
+        canSeeStaff={me.permissions.includes('staff.profile.view') || (me.unitPermissions ?? []).includes('staff.profile.view')}
         asAt={units.status === 200 && units.data ? units.data.asAt : null}
         showArchived={archived}
       />

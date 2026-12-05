@@ -48,6 +48,18 @@ export const OUTCOME_WORDS: Record<Outcome, string> = { CREATE: 'New', EXISTS: '
 
 /** Counted nouns: "1 unit", "24 units". */
 export const units = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'unit' : 'units'}`;
+/** Spec 0044: "1 staff member", "177 staff". */
+export const staff = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'staff member' : 'staff'}`;
+
+/** The staff importer's key (the API's `StaffImporter.key`). */
+export const STAFF_IMPORTER = 'staff.profiles';
+
+/** What an importer brings in, in words: its title, its counted noun, where its records live afterwards. */
+export function recordsOf(importer: string) {
+  return importer === STAFF_IMPORTER
+    ? { title: 'Import staff', count: staff, all: 'the staff', where: 'See them in Staff', href: '/workspace/staff', adding: 'Adding the staff…', checking: 'Checking every row against your units, ranks and offices…', since: 'They’re on the staff from' }
+    : { title: 'Import units', count: units, all: 'the units', where: 'See them in the Structure', href: '/workspace/structure', adding: 'Adding the units…', checking: 'Checking every row against the structure…', since: 'They’re part of the structure from' };
+}
 export const rows = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'row' : 'rows'}`;
 
 /** A 0-based column's letters, as the spreadsheet shows them: 0 → A, 26 → AA. */

@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'r
 import { useStepUp } from '@/components/StepUp';
 import { ApiError, client, unwrap } from '@/lib/client-api';
 import { allowedChildTypes, ancestorsOf, moveTargets, subtreeIds, type Tree } from './tree';
+import { UnitPeople } from './UnitPeople';
 import {
   CHANGE_WORD,
   longDay,
@@ -53,6 +54,8 @@ interface Props {
   onChanged: (createdId?: string, message?: string) => void;
   /** A message carried over from the panel that made this unit. */
   flash?: string | null | undefined;
+  /** Spec 0044 Q20: the person may see staff somewhere, so the panel asks for the unit's Leadership and Staff. */
+  canSeeStaff?: boolean;
 }
 
 const ifMatch = (v: UnitView) => ({ 'If-Match': `"v${String(v.version)}"` });
@@ -79,6 +82,7 @@ export function UnitPanel({
   onClose,
   onChanged,
   flash,
+  canSeeStaff = false,
 }: Props) {
   const [view, setView] = useState<UnitView | null>(null);
   const [history, setHistory] = useState<Change[] | null>(null);
@@ -311,6 +315,7 @@ export function UnitPanel({
               ) : null}
             </div>
           ) : null}
+          {canSeeStaff && !readOnly && !isRoot ? <UnitPeople unitId={view.id} /> : null}
           <HistoryList history={history} tree={tree} />
         </>
       )}

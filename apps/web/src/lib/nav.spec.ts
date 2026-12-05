@@ -28,7 +28,20 @@ describe('[W6] navigation from permissions and active products', () => {
     expect(hrefs(buildNav(scoped, [], ['core'], ['org.unit.view', 'identity.user.view']))).toEqual(['/workspace', '/workspace/structure']);
     expect(hrefs(buildNav(scoped, ['org.unit.view'], ['core']))).toContain('/workspace/structure');
     expect(hrefs(buildNav(scoped, [], ['core']))).toEqual(['/workspace']);
-    expect(NAV.filter((i) => i.unitScoped).map((i) => i.href)).toEqual(['/workspace/documents', '/workspace/structure', '/workspace/imports']);
+    expect(NAV.filter((i) => i.unitScoped).map((i) => i.href)).toEqual(['/workspace/documents', '/workspace/staff', '/workspace/structure', '/workspace/imports']);
+  });
+
+  it('[spec 0044 PR C] an item needing any of several permissions shows for each of them, on a unit too', () => {
+    const imports = NAV.filter((i) => i.href === '/workspace/imports');
+    expect(hrefs(buildNav(imports, ['org.unit.manage'], ['core']))).toEqual(['/workspace/imports']);
+    expect(hrefs(buildNav(imports, [], ['core'], ['staff.profile.manage']))).toEqual(['/workspace/imports']);
+    expect(hrefs(buildNav(imports, ['staff.profile.view'], ['core'], ['staff.profile.view']))).toEqual([]);
+  });
+
+  it('[spec 0044 PR C] Staff shows to a viewer on a unit (an HOD), never to someone without the permission', () => {
+    const staff = NAV.filter((i) => i.href === '/workspace/staff');
+    expect(hrefs(buildNav(staff, [], ['core'], ['staff.profile.view']))).toEqual(['/workspace/staff']);
+    expect(hrefs(buildNav(staff, ['files.file.upload', 'org.unit.view'], ['core'], ['org.unit.view']))).toEqual([]);
   });
 
   it('needs both: active product AND permission', () => {

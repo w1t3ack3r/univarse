@@ -73,6 +73,21 @@ export class StaffController {
     return withEtag(reply, view);
   }
 
+  @Contract(StaffOps.getStaffDesk)
+  @Get('staff/desk')
+  @RequireScopedPermission('staff.profile.view')
+  desk(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
+    return this.staff.desk(tenant, actor);
+  }
+
+  @Contract(StaffOps.listStaffRoleOptions)
+  @Get('staff/roles')
+  // A read of the role catalogue: not behind identity.role.assign, whose step-up would block a page's load.
+  @RequireScopedPermission('staff.profile.view')
+  roleOptions(@CurrentTenant() tenant: TenantContext) {
+    return this.grants.roleOptions(tenant);
+  }
+
   @Contract(StaffOps.listStaffEmailChanges)
   @Get('staff/email-changes')
   @RequireScopedPermission('staff.profile.manage')
@@ -247,6 +262,13 @@ export class StaffController {
   }
 
   // ─── Offices
+
+  @Contract(StaffOps.listVacancies)
+  @Get('offices/vacancies')
+  @RequireScopedPermission('staff.profile.view')
+  vacancies(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
+    return this.appointments.vacancies(tenant, actor);
+  }
 
   @Contract(StaffOps.listOffices)
   @Get('offices')

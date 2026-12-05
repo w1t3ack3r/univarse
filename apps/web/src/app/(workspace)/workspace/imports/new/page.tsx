@@ -4,9 +4,14 @@ import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { NewImport } from '../NewImport';
+import { recordsOf } from '../words';
 import '../imports.css';
 
-export const metadata: Metadata = { title: 'Import units' };
+/** The tab says what's imported: units unless the link asks for staff. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const sp = await searchParams;
+  return { title: recordsOf(typeof sp.importer === 'string' ? sp.importer : 'org.units').title };
+}
 
 /** Spec 0043: a new import of the importer chosen (Structure's "Import units", or the Imports page). */
 export default async function NewImportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

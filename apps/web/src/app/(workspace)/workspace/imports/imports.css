@@ -716,3 +716,119 @@
     grid-column: 1;
   }
 }
+
+/* ---------- Spec 0044 PR C: the staff import ---------- */
+.imp__starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-3);
+}
+.imp-busy__bar {
+  width: min(100%, 360px);
+}
+.bridge__group {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.bridge__group + .bridge__group {
+  margin-top: var(--uv-space-4);
+}
+.bridge__group-title {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+}
+/* What holds a staff import's add: values to match, names to confirm. */
+.held {
+  display: grid;
+  gap: var(--uv-space-4);
+}
+.held__title {
+  margin: 0;
+  font-size: var(--uv-text-lg);
+  font-weight: 600;
+}
+.held__lede {
+  margin: -8px 0 0;
+  max-width: 66ch;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.held__group {
+  display: grid;
+  gap: var(--uv-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.held__field {
+  padding: 0;
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.held__rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.held__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 320px);
+  align-items: center;
+  gap: var(--uv-space-2) var(--uv-space-4);
+  padding: var(--uv-space-2) 0;
+  border-top: 1px solid var(--uv-border);
+}
+.held__value {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.held__word {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.held__count {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.held__select {
+  min-height: 48px;
+}
+.held__names {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--uv-text-sm);
+}
+.held__names th {
+  padding: 0 var(--uv-space-3) var(--uv-space-2);
+  text-align: left;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+}
+.held__names td {
+  padding: var(--uv-space-2) var(--uv-space-3);
+  border-top: 1px solid var(--uv-border);
+}
+.held__more {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.held__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-3);
+}
+@media (max-width: 599px) {
+  .held__row {
+    grid-template-columns: 1fr;
+  }
+}
+.imp-busy {
+  flex-wrap: wrap;
+}
