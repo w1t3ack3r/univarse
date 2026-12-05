@@ -34,6 +34,13 @@ export const PERMISSIONS = {
   'files.file.upload': { description: 'Upload your own documents' },
   'files.file.read': { description: 'See and download your own documents', sensitiveData: true },
   'files.file.delete': { description: 'Delete your own documents' },
+  // Spec 0044 Q18: staff, one permission per boundary. Step-up on the manage permission is per action (invites, status
+  // changes into or out of SUSPENDED or SEPARATED, staff-number corrections), so it isn't a flag here.
+  'staff.profile.view': { description: 'See staff in scope: names, units, rank, offices, and whether in service' },
+  'staff.profile.manage': { description: 'Create and edit staff, their units, contact details and statuses, and invite them', privileged: true },
+  'staff.appointment.manage': { description: 'Appoint staff to offices, and end, extend or cancel appointments', privileged: true, stepUp: true },
+  'staff.catalogue.manage': { description: 'Edit the staff catalogues and offices', privileged: true, stepUp: true },
+  'governance.body.manage': { description: 'Edit governance bodies and their members', privileged: true, stepUp: true },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -79,6 +86,11 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'org.unit.manage',
     'org.unit.restructure',
     'org.unit_type.manage',
+    'staff.profile.view',
+    'staff.profile.manage',
+    'staff.appointment.manage',
+    'staff.catalogue.manage',
+    'governance.body.manage',
     'settings.tenant.view',
     'settings.tenant.manage',
     'settings.product.manage',
@@ -88,19 +100,71 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
   // Oversight of registration settings is by view + audit + role assignment, not by holding the manage
   // permission (spec 0007 ST5). The Registrar owns them.
   // Spec 0042 Q12: the Registrar manages the structure (the owner's guidance, §1.5).
+  // Spec 0044 Q19: and the staff establishment and appointments; offices' roles and direct grants stay with the
+  // institution's administrator (no identity.role.assign).
   REGISTRAR: [
     'identity.user.view',
     'org.unit.view',
     'org.unit.manage',
     'org.unit.restructure',
     'org.unit_type.manage',
+    'staff.profile.view',
+    'staff.profile.manage',
+    'staff.appointment.manage',
+    'staff.catalogue.manage',
+    'governance.body.manage',
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',
   ],
-  DEAN: ['org.unit.view'],
-  HOD: ['org.unit.view'],
+  // Spec 0044 Q19: a Dean's or HOD's scoped management stays deferred, by name, to S5 and S7.
+  DEAN: ['org.unit.view', 'staff.profile.view'],
+  HOD: ['org.unit.view', 'staff.profile.view'],
   LECTURER: ['org.unit.view'],
-  // Spec 0042 Q12: read-only, with the structure's history.
-  MANAGEMENT_VIEWER: ['org.unit.view'],
+  // Spec 0042 Q12: read-only, with the structure's history. Spec 0044 Q19: and the staff, at the institution.
+  MANAGEMENT_VIEWER: ['org.unit.view', 'staff.profile.view'],
+};
+
+/** Spec 0044 Q14: the scopes a role may be granted at (the `ScopeType` values). */
+export type GrantScope = 'INSTITUTION' | 'ORG_UNIT' | 'PROGRAMME' | 'COHORT' | 'COURSE_OFFERING' | 'HOSTEL';
+/** A unit type's kind (spec 0042 Q1). */
+export type UnitKindKey = 'ACADEMIC' | 'ADMINISTRATIVE' | 'RESEARCH';
+
+export interface RoleGrantRules {
+  readonly grantableAt: readonly GrantScope[];
+  /** Q16: false when the role comes only through an appointment. */
+  readonly directGrant: boolean;
+  /** Q16: the unit kinds a unit-scoped grant may be on; empty means any. */
+  readonly grantableUnitKinds: readonly UnitKindKey[];
+}
+
+const INSTITUTION_ONLY: RoleGrantRules = { grantableAt: ['INSTITUTION'], directGrant: true, grantableUnitKinds: [] };
+const EITHER: RoleGrantRules = { grantableAt: ['INSTITUTION', 'ORG_UNIT'], directGrant: true, grantableUnitKinds: [] };
+const WHERE_TAUGHT: RoleGrantRules = { grantableAt: ['ORG_UNIT'], directGrant: true, grantableUnitKinds: ['ACADEMIC', 'RESEARCH'] };
+const OFFICE_ONLY: RoleGrantRules = { grantableAt: ['ORG_UNIT'], directGrant: false, grantableUnitKinds: [] };
+
+/**
+ * Spec 0044 Q14, Q16: where each seeded system role may be granted, and whether directly. STUDENT and APPLICANT keep
+ * the institution, which their own phases use; the staff routes never grant them. S4 adds PROGRAMME to a role's list
+ * as data. The tenant migration 20261204120000_staff says the same for institutions already live.
+ */
+export const SYSTEM_ROLE_GRANT_RULES: Readonly<Record<string, RoleGrantRules>> = {
+  INSTITUTION_ADMIN: INSTITUTION_ONLY,
+  REGISTRAR: INSTITUTION_ONLY,
+  EXAMS_RECORDS_OFFICER: INSTITUTION_ONLY,
+  ADMISSIONS_OFFICER: INSTITUTION_ONLY,
+  BURSAR: INSTITUTION_ONLY,
+  BURSARY_OFFICER: INSTITUTION_ONLY,
+  DEAN: OFFICE_ONLY,
+  HOD: OFFICE_ONLY,
+  LEVEL_ADVISER: WHERE_TAUGHT,
+  LECTURER: WHERE_TAUGHT,
+  STUDENT_AFFAIRS_OFFICER: EITHER,
+  HOSTEL_OFFICER: EITHER,
+  LIBRARIAN: INSTITUTION_ONLY,
+  CLEARANCE_OFFICER: EITHER,
+  MANAGEMENT_VIEWER: INSTITUTION_ONLY,
+  HELPDESK_AGENT: INSTITUTION_ONLY,
+  STUDENT: INSTITUTION_ONLY,
+  APPLICANT: INSTITUTION_ONLY,
 };

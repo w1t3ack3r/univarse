@@ -116,20 +116,166 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
   },
   {
     table: 'role',
-    columns: ['id', 'tenant_id', 'key', 'name', 'description', 'is_system', 'permissions', 'created_at', 'updated_at', 'version'],
+    columns: ['id', 'tenant_id', 'key', 'name', 'description', 'is_system', 'permissions', 'grantable_at', 'direct_grant', 'grantable_unit_kinds', 'created_at', 'updated_at', 'version'],
     excluded: {},
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
-      SELECT id::text, tenant_id::text, key, name, description, is_system, permissions, created_at, updated_at, version
+      SELECT id::text, tenant_id::text, key, name, description, is_system, permissions, grantable_at::text[] AS grantable_at, direct_grant,
+        grantable_unit_kinds::text[] AS grantable_unit_kinds, created_at, updated_at, version
       FROM role WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
     table: 'role_assignment',
-    columns: ['id', 'tenant_id', 'user_id', 'role_id', 'scope_type', 'scope_id', 'valid_from', 'valid_to', 'granted_by_id', 'reason', 'revoked_at', 'created_at'],
+    columns: ['id', 'tenant_id', 'user_id', 'role_id', 'scope_type', 'scope_id', 'valid_from', 'valid_to', 'granted_by_id', 'reason', 'revoked_at', 'revoked_effective_at', 'revoked_by_id', 'revoke_reason', 'appointment_id', 'created_at'],
     excluded: {},
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
       SELECT id::text, tenant_id::text, user_id::text, role_id::text, scope_type::text, scope_id::text, valid_from, valid_to, granted_by_id::text,
-        reason, revoked_at, created_at
+        reason, revoked_at, revoked_effective_at, revoked_by_id::text, revoke_reason, appointment_id::text, created_at
       FROM role_assignment WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  // Spec 0044: the staff records. Each request key a create was retried with is meaningless outside the API.
+  {
+    table: 'staff_category',
+    columns: ['id', 'tenant_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM staff_category WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_cadre',
+    columns: ['id', 'tenant_id', 'category_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, category_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM staff_cadre WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_rank',
+    columns: ['id', 'tenant_id', 'cadre_id', 'key', 'name', 'other_titles', 'position', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, cadre_id::text, key, name, other_titles, position, status::text, created_at, updated_at, version
+      FROM staff_rank WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_grade',
+    columns: ['id', 'tenant_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM staff_grade WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'employment_type',
+    columns: ['id', 'tenant_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM employment_type WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'employment_status',
+    columns: ['id', 'tenant_id', 'key', 'name', 'status_class', 'is_final', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, status_class::text, is_final, sort_order, status::text, created_at, updated_at, version
+      FROM employment_status WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_profile',
+    columns: ['id', 'tenant_id', 'user_id', 'staff_number', 'title', 'surname', 'first_name', 'other_names', 'category_id', 'cadre_id', 'rank_id', 'grade_id', 'employment_type_id', 'status_id', 'primary_unit_id', 'last_invited_at', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, user_id::text, staff_number, title, surname, first_name, other_names, category_id::text, cadre_id::text, rank_id::text, grade_id::text, employment_type_id::text, status_id::text, primary_unit_id::text, last_invited_at, created_at, updated_at, version
+      FROM staff_profile WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_number',
+    columns: ['id', 'tenant_id', 'number', 'staff_id', 'created_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, number, staff_id::text, created_at
+      FROM staff_number WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_unit',
+    columns: ['id', 'tenant_id', 'staff_id', 'unit_id', 'is_primary', 'starts_on', 'recorded_at', 'added_by_id', 'reason', 'ends_on', 'ended_recorded_at', 'ended_by_id', 'end_reason'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, staff_id::text, unit_id::text, is_primary, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, recorded_at, added_by_id::text, reason, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, ended_recorded_at, ended_by_id::text, end_reason
+      FROM staff_unit WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_change',
+    columns: ['id', 'tenant_id', 'seq', 'staff_id', 'field', 'before', 'after', 'effective_on', 'recorded_at', 'actor_id', 'reason'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, seq, staff_id::text, field, before, after, to_char(effective_on, 'YYYY-MM-DD') AS effective_on, recorded_at, actor_id::text, reason
+      FROM staff_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'account_hold',
+    columns: ['id', 'tenant_id', 'user_id', 'reason', 'effective_on', 'placed_at', 'placed_by_id', 'restore_to', 'lifted_at', 'lifted_by_id', 'lift_reason'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, user_id::text, reason::text, to_char(effective_on, 'YYYY-MM-DD') AS effective_on, placed_at, placed_by_id::text, restore_to::text, lifted_at, lifted_by_id::text, lift_reason
+      FROM account_hold WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'staff_email_change',
+    columns: ['id', 'tenant_id', 'staff_id', 'new_email', 'state', 'requested_by_id', 'requested_at', 'decided_by_id', 'decided_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, staff_id::text, new_email, state::text, requested_by_id::text, requested_at, decided_by_id::text, decided_at, version
+      FROM staff_email_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'office',
+    columns: ['id', 'tenant_id', 'key', 'name', 'scope', 'single_holder', 'role_id', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, scope::text, single_holder, role_id::text, sort_order, status::text, created_at, updated_at, version
+      FROM office WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'office_unit_type',
+    columns: ['id', 'tenant_id', 'office_id', 'unit_type_id'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, office_id::text, unit_type_id::text
+      FROM office_unit_type WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'appointment',
+    columns: ['id', 'tenant_id', 'office_id', 'staff_id', 'unit_id', 'starts_on', 'ends_on', 'ended_at', 'acting', 'covers_appointment_id', 'cancelled_at', 'reason', 'appointed_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, office_id::text, staff_id::text, unit_id::text, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, ended_at, acting, covers_appointment_id::text, cancelled_at, reason, appointed_by_id::text, created_at, updated_at, version
+      FROM appointment WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'appointment_change',
+    columns: ['id', 'tenant_id', 'seq', 'appointment_id', 'kind', 'ends_on', 'ended_at', 'recorded_at', 'actor_id', 'reason'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, seq, appointment_id::text, kind::text, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, ended_at, recorded_at, actor_id::text, reason
+      FROM appointment_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'governance_body',
+    columns: ['id', 'tenant_id', 'key', 'name', 'kind', 'function', 'scope', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, kind::text, function, scope::text, sort_order, status::text, created_at, updated_at, version
+      FROM governance_body WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'governance_membership',
+    columns: ['id', 'tenant_id', 'body_id', 'staff_id', 'unit_id', 'position', 'ex_officio', 'starts_on', 'ends_on', 'reason', 'added_by_id', 'recorded_at', 'ended_by_id', 'ended_at', 'end_reason'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, body_id::text, staff_id::text, unit_id::text, position::text, ex_officio, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, reason, added_by_id::text, recorded_at, ended_by_id::text, ended_at, end_reason
+      FROM governance_membership WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.

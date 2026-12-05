@@ -29,7 +29,10 @@ export const MeResponse = z
     displayName: z.string(),
     mfa: z.boolean(),
     restricted: z.boolean(),
+    /** Held institution-wide (spec 0018 PS1): what institution-level controls follow. */
     permissions: z.array(z.enum(Object.keys(PERMISSIONS) as [string, ...string[]])),
+    /** Spec 0044 Q14: held on some unit only. For showing a page whose routes are scoped; nothing institution-wide. */
+    unitPermissions: z.array(z.enum(Object.keys(PERMISSIONS) as [string, ...string[]])),
   })
   .strict();
 

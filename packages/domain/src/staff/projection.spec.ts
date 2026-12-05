@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { PROFILES } from '../platform/profiles.js';
+import { staffProjection } from './projection.js';
+
+describe('Q2: the staff projection, with the defaults by key', () => {
+  it('projects no programme office (Q1)', () => {
+    for (const p of Object.values(PROFILES)) {
+      const keys = staffProjection(p).offices.map((o) => o.key);
+      expect(keys).not.toContain('programme_coordinator');
+      expect(keys).not.toContain('level_coordinator');
+      expect(keys).not.toContain('course_adviser');
+      expect(keys).toContain('department_head');
+    }
+  });
+
+  it('a college of education’s Provost heads the institution; a university college’s Provost has a Dean’s role', () => {
+    const coe = staffProjection(PROFILES['college-of-education']).offices;
+    expect(coe.find((o) => o.key === 'institution_head')).toMatchObject({ name: 'Provost', scope: 'INSTITUTION', role: 'MANAGEMENT_VIEWER', singleHolder: true });
+    const uni = staffProjection(PROFILES.university).offices;
+    expect(uni.find((o) => o.key === 'college_provost')).toMatchObject({ name: 'Provost', scope: 'UNIT', role: 'DEAN', unitTypes: ['college'] });
+    for (const k of ['dean', 'deputy_dean']) expect(uni.find((o) => o.key === k)?.role).toBe('DEAN');
+  });
+
+  it('statuses carry their class and finality; ranks their other titles', () => {
+    const p = staffProjection(PROFILES.university);
+    expect(p.employmentStatuses.find((s) => s.key === 'deceased')).toMatchObject({ statusClass: 'SEPARATED', isFinal: true });
+    expect(p.employmentStatuses.find((s) => s.key === 'on_suspension')).toMatchObject({ statusClass: 'SUSPENDED', isFinal: false });
+    expect(p.cadres.flatMap((c) => c.ranks).some((r) => r.otherTitles.length > 0)).toBe(true);
+    expect(p.governanceBodies.find((b) => b.key === 'unit_board')).toMatchObject({ scope: 'UNIT', kind: 'ACADEMIC' });
+  });
+});

@@ -7,16 +7,24 @@ import { hasFreshStepUp, isPrivileged, requiresStepUp, type Actor, type Grant } 
 
 /**
  * What a permission is checked against. Each resource scope adds its variant, with its containment check, alongside
- * its first consuming module (ADR-028): `ORG_UNIT` with the org tree (spec 0042 Q13), built from the LOADED unit.
+ * its first consuming module (ADR-028): `ORG_UNIT` with the org tree (spec 0042 Q13), built from the LOADED unit, or
+ * from a LOADED staff member's current units (spec 0044 Q22: any one path covering is enough).
  * PROGRAMME, COHORT, COURSE_OFFERING and HOSTEL don't type-check until theirs (D2).
  */
 export type ResourceContext =
   | { readonly scope: 'INSTITUTION' }
-  | { readonly scope: 'ORG_UNIT'; readonly unitId: string; readonly path: string };
+  | { readonly scope: 'ORG_UNIT'; readonly paths: readonly string[] };
 export const INSTITUTION: ResourceContext = Object.freeze({ scope: 'INSTITUTION' });
 
 /** Spec 0042 Q13: the context of a unit, from the row the use case loaded (never from request input). */
-export const orgUnit = (unit: { readonly id: string; readonly path: string }): ResourceContext => Object.freeze({ scope: 'ORG_UNIT', unitId: unit.id, path: unit.path });
+export const orgUnit = (unit: { readonly id?: string; readonly path: string }): ResourceContext => Object.freeze({ scope: 'ORG_UNIT', paths: Object.freeze([unit.path]) });
+
+/**
+ * Spec 0044 Q22: the context of a person who belongs to several units (a joint appointment), from the units the use
+ * case loaded for them. With none, only an institution-wide grant covers them.
+ */
+export const orgUnits = (units: readonly { readonly path: string }[]): ResourceContext =>
+  Object.freeze({ scope: 'ORG_UNIT', paths: Object.freeze(units.map((u) => u.path)) });
 
 export type Refusal = 'forbidden' | 'mfa_required' | 'step_up_required';
 export type Decision =
@@ -41,7 +49,7 @@ const coversUnit = (g: Grant, path: string): boolean =>
 
 /** Whether a grant covers the context: an institution grant covers everything; each resource scope adds its branch. */
 const covers = (g: Grant, resource: ResourceContext): boolean =>
-  coversInstitution(g) || (resource.scope === 'ORG_UNIT' && coversUnit(g, resource.path));
+  coversInstitution(g) || (resource.scope === 'ORG_UNIT' && resource.paths.some((p) => coversUnit(g, p)));
 
 /** Grants the policy understands at some scope (a malformed or unknown one counts for nothing, D4). */
 const knownScope = (g: Grant): boolean => coversInstitution(g) || (g.scopeType === 'ORG_UNIT' && typeof g.scopeId === 'string' && g.scopeId.length > 0);
@@ -102,6 +110,15 @@ export function permissionsHeld(actor: PolicyActor, resource: ResourceContext): 
   ].sort();
 }
 
+/**
+ * Spec 0044 Q14: the permissions held on some unit (an `ORG_UNIT` grant), sorted and distinct, for /auth/me's
+ * `unitPermissions`. Apart from the institution's list, which stays institution grants only (spec 0018 PS1): a page
+ * whose routes are scoped (the structure, imports) is shown for either, and nothing institution-wide follows from it.
+ */
+export function permissionsHeldOnUnits(actor: PolicyActor): Permission[] {
+  return [...new Set(actor.grants.filter((g) => g.scopeType === 'ORG_UNIT' && knownScope(g)).map((g) => g.permission))].sort();
+}
+
 @Injectable()
 export class PolicyService {
   decide(
@@ -129,5 +146,9 @@ export class PolicyService {
 
   held(actor: PolicyActor, resource: ResourceContext): Permission[] {
     return permissionsHeld(actor, resource);
+  }
+
+  heldOnUnits(actor: PolicyActor): Permission[] {
+    return permissionsHeldOnUnits(actor);
   }
 }

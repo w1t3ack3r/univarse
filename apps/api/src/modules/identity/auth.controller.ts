@@ -124,6 +124,7 @@ export class AuthController {
       mfa: actor.mfaAt !== null,
       restricted: actor.restricted,
       permissions: this.policy.held(actor, INSTITUTION),
+      unitPermissions: this.policy.heldOnUnits(actor),
     };
   }
 }

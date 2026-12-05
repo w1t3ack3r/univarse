@@ -261,3 +261,24 @@ From [spec 0042](specs/0042-org-tree.md) (P2-S1), as pure functions in `packages
 - **Effective dates:** every change takes effect on a calendar day in `Africa/Lagos`, today or earlier, never in the future. A unit's changes stay in date order; a new unit or a move takes effect no earlier than its parent's creation (the institution's root bounds nothing: the institution predates its account). "As at a day" is each unit's last change effective on or before it.
 - **Codes:** 2 to 12 letters and digits, starting with a letter, upper-cased; optional until assigned; unique among every code the institution has ever used. Before an identifier uses it, an edit is a correction and frees the old code. **Once locked** (§11), a code is never corrected: a new one is a dated change with a reason, and the old one stays reserved for ever.
 - **Retyping** keeps the unit's kind (academic, administrative, research) and must fit its parent and its children.
+
+## 18. Staff, appointments and grants
+
+From [spec 0044](specs/0044-staff.md) (P2-S3), as pure functions in `packages/domain/src/staff/` (the database holds the record rules again):
+
+- **Status classes and the transition table (Q5).** Every employment status has a class: in service, away, suspended or separated. A change between classes does what the table says, in the change's transaction:
+
+  | From → to | Effect |
+  |---|---|
+  | In service ↔ away | Nothing else. Away → in service ends acting covers of the person's appointments the day before |
+  | → suspended | Step-up; a suspension hold; the account disabled; its sessions ended |
+  | Suspended → in service | Step-up; the suspension hold lifted (`status_changed`); covers of them end the day before |
+  | Suspended → away | Step-up; the suspension hold lifted; **covers of them stay** (they're still away) |
+  | → separated | Step-up; a separation hold (a suspension hold lifted as `superseded_by_separation`); sessions ended; every current and future appointment, direct grant and membership ends on the effective date |
+  | Separated → in service | Step-up; the separation hold lifted (`re_employed`); nothing else restored. Separated → away or suspended is refused |
+
+  A final status (Deceased) changes only as a correction. A status's class never changes once anyone has held it. An administrative hold is never lifted by a status change.
+- **History (Q7):** each field's change has its effective day (today or earlier, Africa/Lagos) and the moment it was recorded; the value as at a day is the latest change effective on or before it. A back-dated change between two others changes only its own days.
+- **An appointment's grant periods (Q13):** its dates (from the start of its first day to the start of the day after its last, in Africa/Lagos; or to the moment it was ended "now"), minus every running acting cover of it. A change never rewrites a grant before its own moment (or before now, if it's still to come); a row no longer counting is revoked with both times.
+- **Acting covers and vacancies (Q12):** a cover needs the covered holder away or suspended on its start; it ends the day before the holder returns to service, or with the covered appointment. A substantive appointment to a single-holder office ends an acting holder of the vacancy the day before it starts. A single-holder office has one substantive holder on any day.
+- **Role scopes (Q14, Q16):** a role is granted only at the scopes it lists, directly or through an office; DEAN and HOD come only through an office; a direct unit grant of a teaching role is on an academic or research unit the person belongs to, never the root, and is revoked when they leave it. Nobody grants, appoints or approves for themselves.

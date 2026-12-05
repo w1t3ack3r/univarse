@@ -19,7 +19,7 @@ export type CookieName = 'session' | 'mfaChallenge';
 export interface ApiOperation {
   readonly operationId: string;
   readonly summary: string;
-  readonly tag: 'auth' | 'mfa' | 'users' | 'products' | 'settings' | 'files' | 'exports' | 'tenant' | 'operations' | 'org' | 'imports';
+  readonly tag: 'auth' | 'mfa' | 'users' | 'products' | 'settings' | 'files' | 'exports' | 'tenant' | 'operations' | 'org' | 'imports' | 'staff';
   readonly params?: Readonly<Record<string, PathParam>>;
   /** The exact schema the handler passes to `parse` (OA3). */
   readonly body?: z.ZodType;
@@ -50,7 +50,7 @@ export interface ApiOperation {
    * authentication, permission, step-up, validation, CSRF, rate limit, path parameters, If-Match and
    * 500) are derived by the generator and must not be repeated here.
    */
-  readonly errors?: Readonly<Partial<Record<400 | 401 | 403 | 404 | 409 | 412 | 422 | 500 | 503, readonly string[]>>>;
+  readonly errors?: Readonly<Partial<Record<400 | 401 | 403 | 404 | 409 | 412 | 422 | 428 | 500 | 503, readonly string[]>>>;
   /** The success response carries an `ETag` (docs/06 §ETag). */
   readonly etag?: true;
   /** The request must send `If-Match` (428 if missing, 412 if stale). */

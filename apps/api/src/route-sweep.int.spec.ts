@@ -12,7 +12,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createPlatformClient, createTenantShardClient, type PlatformClient, type TenantShardClient } from '@univarse/db';
 import { NoticeBoard } from './modules/notices/notice-board.service.js';
 import { forTenant } from '@univarse/db';
-import { lagosToday } from '@univarse/domain';
+import { addDays, lagosToday } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type CreateAppOptions } from './bootstrap.js';
 import { loadConfig, type AppConfig } from './config/config.js';
@@ -321,6 +321,77 @@ async function orgUnit(opts: { parent?: string; type?: string; name?: string; co
   return String(json(res).id);
 }
 const orgCode = () => `SW${randomBytes(4).toString('hex').toUpperCase()}`;
+// Spec 0044: the staff routes' own people (their step-ups don't spend the shared ones'), two departments of the sweep's
+// own (under its archived faculty), a marker staff member in each tenant, and a held email change.
+let staffAdminA: Person;
+let staffRegA: Person;
+let staffSteppedAt = 0;
+let staffRegSteppedAt = 0;
+const stf = { dept: '', joint: '', surname: `Sweep${run}`, marker: '', markerB: `00ZSB${run}`, staffB: '', appointee: '', appointmentB: '', heldChange: '', hodOffice: '', lecturer: '', body: '', bodyB: '' };
+async function staffSession(): Promise<string> {
+  if (Date.now() - staffSteppedAt > 3 * 60_000) {
+    await stepUp(staffAdminA);
+    staffSteppedAt = Date.now();
+  }
+  return staffAdminA.session;
+}
+async function staffRegSession(): Promise<string> {
+  if (Date.now() - staffRegSteppedAt > 3 * 60_000) {
+    await stepUp(staffRegA);
+    staffRegSteppedAt = Date.now();
+  }
+  return staffRegA.session;
+}
+const staffNo = () => `SW${run}${randomBytes(3).toString('hex').toUpperCase()}`;
+/** A staff member of the sweep's own, with an email, in its department. */
+async function sweepStaff(): Promise<{ id: string; userId: string; etag: string }> {
+  const res = await send({
+    method: 'POST',
+    host: A,
+    url: '/api/v1/staff',
+    cookie: await staffSession(),
+    body: { staffNumber: staffNo(), surname: stf.surname, firstName: 'Staff', primaryUnitId: stf.dept, email: `sw-${randomBytes(5).toString('hex')}@sweep.test` },
+    headers: { 'idempotency-key': randomUUID() },
+  });
+  expectStatus(res, 201);
+  const id = String(json(res).id);
+  return { id, userId: (await db('A').staffProfile.findUniqueOrThrow({ where: { id }, select: { userId: true } })).userId, etag: String(res.headers.etag) };
+}
+/** A department head from today, in a fresh department of the sweep's own. */
+async function sweepAppointment(opts: { staffId?: string; endsOn?: string } = {}): Promise<string> {
+  const staffId = opts.staffId ?? (await sweepStaff()).id;
+  const res = await send({
+    method: 'POST',
+    host: A,
+    url: '/api/v1/appointments',
+    cookie: await staffSession(),
+    body: { officeId: stf.hodOffice, staffId, unitId: await orgUnit(), startsOn: lagosToday(new Date()), ...(opts.endsOn ? { endsOn: opts.endsOn } : {}), reason: 'Appointed' },
+    headers: { 'idempotency-key': randomUUID() },
+  });
+  expectStatus(res, 201);
+  return String(json(res).id);
+}
+/** Q10: an email change held for approval (the staff member bears authority, their account isn't activated). */
+async function heldChange(): Promise<string> {
+  const s = await sweepStaff();
+  await sweepAppointment({ staffId: s.id });
+  const res = await send({ method: 'POST', host: A, url: `/api/v1/staff/${s.id}/email`, cookie: await staffSession(), body: { email: `held-${randomBytes(5).toString('hex')}@sweep.test` } });
+  expectStatus(res, 200);
+  return String(json(res).heldChangeId);
+}
+/** A unit board of the sweep's own. */
+async function sweepBody(): Promise<string> {
+  const res = await send({
+    method: 'POST',
+    host: A,
+    url: '/api/v1/governance-bodies',
+    cookie: await staffSession(),
+    body: { name: `Sweep board ${run} ${randomBytes(3).toString('hex')}`, kind: 'ACADEMIC', scope: 'UNIT' },
+    headers: { 'idempotency-key': randomUUID() },
+  });
+  expectStatus(res, 201);
+  return String(json(res).id);
+}
 
 /** Upload through the real flow (slot → presigned POST → complete) and scan it; returns the id. */
 async function uploadFile(p: Person, name: string, opts: { complete?: boolean; scan?: boolean } = {}): Promise<string> {
@@ -1491,6 +1562,514 @@ const DECLS: Record<RouteKey, Decl> = {
     },
   },
 
+  // Spec 0044: staff, appointments, grants, catalogues, offices and governance bodies. Scoped routes; each write on a
+  // record of the sweep's own, made fresh for every call, in a department of the sweep's own.
+  'GET /api/v1/staff': {
+    auth: 'session',
+    classes: ['collection'],
+    strictQuery: true,
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/staff', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: `/api/v1/staff?q=${stf.surname}`, cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(checkCollection('GET /api/v1/staff', json(r), [stf.surname], [...bMarkers(), stf.markerB])).toEqual([]);
+      },
+    }),
+  },
+  'POST /api/v1/staff': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/staff', ...(cookie ? { cookie } : {}), body: { staffNumber: 'SKEL1', surname: 'Skeleton', firstName: 'S', primaryUnitId: stf.dept }, headers: { 'idempotency-key': randomUUID() } }),
+    prepare: async () => {
+      const staffNumber = staffNo();
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/staff', cookie: await staffSession(), body: { staffNumber, surname: stf.surname, firstName: 'Made', primaryUnitId: stf.dept }, headers: { 'idempotency-key': randomUUID() } },
+        verify: async (r) => {
+          expectStatus(r, 201);
+          expect(json(r)).toMatchObject({ staffNumber, serviceState: 'IN_SERVICE', account: { state: 'PENDING_ACTIVATION', activated: false } });
+          expect((await db('A').userAccount.findFirstOrThrow({ where: { username: staffNumber } })).passwordHash).toBeNull();
+        },
+      };
+    },
+  },
+  'GET /api/v1/staff/email-changes': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/staff/email-changes', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/staff/email-changes', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect((json(r).data as { id: string }[]).map((c) => c.id)).toContain(stf.heldChange);
+      },
+    }),
+  },
+  'POST /api/v1/staff/email-changes/:id/approve': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/email-changes/${stf.heldChange}/approve`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await heldChange();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/email-changes/${id}/approve`, cookie: await staffRegSession() },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toEqual({ applied: true, heldChangeId: null });
+          expect((await db('A').staffEmailChange.findUniqueOrThrow({ where: { id } })).state).toBe('APPROVED');
+        },
+      };
+    },
+  },
+  'POST /api/v1/staff/email-changes/:id/reject': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/email-changes/${stf.heldChange}/reject`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await heldChange();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/email-changes/${id}/reject`, cookie: await staffSession() },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toEqual({ applied: false, heldChangeId: id });
+        },
+      };
+    },
+  },
+  'GET /api/v1/staff/catalogues': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/staff/catalogues', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/staff/catalogues', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect((json(r).employmentStatuses as { key: string }[]).map((s) => s.key)).toContain('on_suspension');
+      },
+    }),
+  },
+  'PUT /api/v1/staff/catalogues/:list/:key': {
+    auth: 'session',
+    classes: ['keyed'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PUT', host: A, url: '/api/v1/staff/catalogues/grades/sweep_skeleton', ...(cookie ? { cookie } : {}), body: { name: 'Skeleton', status: 'ARCHIVED' }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      // A new grade of the sweep's own, archived from the start, so A's lists don't offer it.
+      const key = `sweep_${run.toLowerCase()}_${randomBytes(3).toString('hex')}`;
+      return {
+        req: { method: 'PUT', host: A, url: `/api/v1/staff/catalogues/grades/${key}`, cookie: await staffSession(), body: { name: `Sweep ${key}`, status: 'ARCHIVED' }, headers: { 'if-match': '"v0"' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ key, status: 'ARCHIVED', version: 1 });
+        },
+      };
+    },
+  },
+  'POST /api/v1/staff/invite': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/staff/invite', ...(cookie ? { cookie } : {}), body: { staffIds: [randomUUID()] } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/staff/invite', cookie: await staffSession(), body: { staffIds: [s.id] } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ sent: 1, bearingAuthority: 0 });
+        },
+      };
+    },
+  },
+  'GET /api/v1/staff/:id': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/staff/${stf.marker}`, ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: `/api/v1/staff/${stf.marker}`, cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(json(r)).toMatchObject({ id: stf.marker, surname: stf.surname });
+      },
+    }),
+  },
+  'PATCH /api/v1/staff/:id': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PATCH', host: A, url: `/api/v1/staff/${stf.marker}`, ...(cookie ? { cookie } : {}), body: { firstName: 'Skeleton' }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      return {
+        req: { method: 'PATCH', host: A, url: `/api/v1/staff/${s.id}`, cookie: await staffSession(), body: { firstName: 'Renamed' }, headers: { 'if-match': s.etag } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id: s.id, firstName: 'Renamed', version: 1 });
+        },
+      };
+    },
+  },
+  'GET /api/v1/staff/:id/history': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/staff/${stf.marker}/history`, ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: `/api/v1/staff/${stf.marker}/history`, cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect((json(r).changes as { field: string }[]).map((c) => c.field)).toContain('staff_number');
+      },
+    }),
+  },
+  'POST /api/v1/staff/:id/units': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/${stf.marker}/units`, ...(cookie ? { cookie } : {}), body: { unitId: stf.joint } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/${s.id}/units`, cookie: await staffSession(), body: { unitId: stf.joint, reason: 'Joint appointment' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect((json(r).units as { unit: { id: string } }[]).map((u) => u.unit.id)).toEqual([stf.dept, stf.joint]);
+        },
+      };
+    },
+  },
+  'POST /api/v1/staff/:id/units/:unitId/end': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/${stf.marker}/units/${stf.joint}/end`, ...(cookie ? { cookie } : {}), body: { reason: 'Skeleton' } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      const cookie = await staffSession();
+      expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/staff/${s.id}/units`, cookie, body: { unitId: stf.joint } }), 200);
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/${s.id}/units/${stf.joint}/end`, cookie, body: { reason: 'Joint appointment ends' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect((json(r).units as { unit: { id: string } }[]).map((u) => u.unit.id)).toEqual([stf.dept]);
+        },
+      };
+    },
+  },
+  'POST /api/v1/staff/:id/email': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/${stf.marker}/email`, ...(cookie ? { cookie } : {}), body: { email: 'skeleton@sweep.test' } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      const email = `moved-${randomBytes(4).toString('hex')}@sweep.test`;
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/${s.id}/email`, cookie: await staffSession(), body: { email } },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toEqual({ applied: true, heldChangeId: null });
+          expect((await db('A').userAccount.findUniqueOrThrow({ where: { id: s.userId } })).email).toBe(email);
+        },
+      };
+    },
+  },
+  'POST /api/v1/staff/:id/invite': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/${stf.marker}/invite`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/${s.id}/invite`, cookie: await staffSession() },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ sent: 1 });
+          expect((await db('A').staffProfile.findUniqueOrThrow({ where: { id: s.id } })).lastInvitedAt).not.toBeNull();
+        },
+      };
+    },
+  },
+  'GET /api/v1/staff/:id/roles': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/staff/${stf.marker}/roles`, ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: `/api/v1/staff/${stf.marker}/roles`, cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(json(r).data).toEqual([]);
+      },
+    }),
+  },
+  'POST /api/v1/staff/:id/roles': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/${stf.marker}/roles`, ...(cookie ? { cookie } : {}), body: { roleId: stf.lecturer, scope: 'ORG_UNIT', unitId: stf.dept, reason: 'Skeleton' } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/${s.id}/roles`, cookie: await staffSession(), body: { roleId: stf.lecturer, scope: 'ORG_UNIT', unitId: stf.dept, reason: 'Teaches' } },
+        verify: (r) => {
+          expectStatus(r, 201);
+          expect(json(r)).toMatchObject({ role: { key: 'LECTURER' }, scope: 'ORG_UNIT', unit: { id: stf.dept }, source: 'DIRECT', revokedAt: null });
+        },
+      };
+    },
+  },
+  'POST /api/v1/staff/:id/roles/:grantId/revoke': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/staff/${stf.marker}/roles/${randomUUID()}/revoke`, ...(cookie ? { cookie } : {}), body: { reason: 'Skeleton' } }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      const cookie = await staffSession();
+      const g = await send({ method: 'POST', host: A, url: `/api/v1/staff/${s.id}/roles`, cookie, body: { roleId: stf.lecturer, scope: 'ORG_UNIT', unitId: stf.dept, reason: 'Teaches' } });
+      expectStatus(g, 201);
+      const grantId = String(json(g).id);
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/staff/${s.id}/roles/${grantId}/revoke`, cookie, body: { reason: 'Stops teaching' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id: grantId, revokeReason: 'Stops teaching', revokedAt: expect.any(String) });
+        },
+      };
+    },
+  },
+  'GET /api/v1/appointments': {
+    auth: 'session',
+    classes: ['collection'],
+    strictQuery: true,
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/appointments', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: `/api/v1/appointments?staffId=${stf.appointee}`, cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(checkCollection('GET /api/v1/appointments', json(r), [stf.appointee], [...bMarkers(), stf.markerB])).toEqual([]);
+      },
+    }),
+  },
+  'POST /api/v1/appointments': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({
+      method: 'POST',
+      host: A,
+      url: '/api/v1/appointments',
+      ...(cookie ? { cookie } : {}),
+      body: { officeId: stf.hodOffice, staffId: stf.marker, unitId: stf.dept, startsOn: lagosToday(new Date()), reason: 'Skeleton' },
+      headers: { 'idempotency-key': randomUUID() },
+    }),
+    prepare: async () => {
+      const s = await sweepStaff();
+      const unitId = await orgUnit();
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/appointments', cookie: await staffSession(), body: { officeId: stf.hodOffice, staffId: s.id, unitId, startsOn: lagosToday(new Date()), reason: 'Appointed' }, headers: { 'idempotency-key': randomUUID() } },
+        verify: async (r) => {
+          expectStatus(r, 201);
+          expect(json(r)).toMatchObject({ office: { key: 'department_head' }, staff: { id: s.id }, unit: { id: unitId }, acting: false });
+          expect(await db('A').roleAssignment.count({ where: { appointmentId: String(json(r).id), revokedAt: null } })).toBe(1);
+        },
+      };
+    },
+  },
+  'POST /api/v1/appointments/:id/end': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/appointments/${randomUUID()}/end`, ...(cookie ? { cookie } : {}), body: { now: true, reason: 'Skeleton' } }),
+    prepare: async () => {
+      const id = await sweepAppointment();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/appointments/${id}/end`, cookie: await staffSession(), body: { now: true, reason: 'Ended' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, endedAt: expect.any(String) });
+        },
+      };
+    },
+  },
+  'POST /api/v1/appointments/:id/extend': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/appointments/${randomUUID()}/extend`, ...(cookie ? { cookie } : {}), body: { endsOn: null, reason: 'Skeleton' } }),
+    prepare: async () => {
+      const id = await sweepAppointment({ endsOn: addDays(lagosToday(new Date()), 30) });
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/appointments/${id}/extend`, cookie: await staffSession(), body: { endsOn: null, reason: 'Renewed' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, endsOn: null });
+        },
+      };
+    },
+  },
+  'POST /api/v1/appointments/:id/cancel': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/appointments/${randomUUID()}/cancel`, ...(cookie ? { cookie } : {}), body: { reason: 'Skeleton' } }),
+    prepare: async () => {
+      const id = await sweepAppointment();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/appointments/${id}/cancel`, cookie: await staffSession(), body: { reason: 'A mistake' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, cancelled: true });
+        },
+      };
+    },
+  },
+  'GET /api/v1/offices': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/offices', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/offices', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect((json(r).data as { id: string }[]).map((o) => o.id)).toContain(stf.hodOffice);
+      },
+    }),
+  },
+  'PUT /api/v1/offices/:key': {
+    auth: 'session',
+    classes: ['keyed'],
+    strictBody: true,
+    skeleton: (cookie) => ({
+      method: 'PUT',
+      host: A,
+      url: '/api/v1/offices/sweep_skeleton',
+      ...(cookie ? { cookie } : {}),
+      body: { name: 'Skeleton', scope: 'INSTITUTION', singleHolder: false, unitTypes: [], roleKey: null, status: 'ARCHIVED' },
+      headers: { 'if-match': '"v0"' },
+    }),
+    prepare: async () => {
+      // A new office of the sweep's own, archived from the start, granting nothing.
+      const key = `sweep_${run.toLowerCase()}_${randomBytes(3).toString('hex')}`;
+      return {
+        req: {
+          method: 'PUT',
+          host: A,
+          url: `/api/v1/offices/${key}`,
+          cookie: await staffSession(),
+          body: { name: `Sweep ${key}`, scope: 'INSTITUTION', singleHolder: false, unitTypes: [], roleKey: null, status: 'ARCHIVED' },
+          headers: { 'if-match': '"v0"' },
+        },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ key, status: 'ARCHIVED', role: null, holdersAffected: 0 });
+        },
+      };
+    },
+  },
+  'GET /api/v1/governance-bodies': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/governance-bodies', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/governance-bodies', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect((json(r).data as { id: string }[]).map((b) => b.id)).toContain(stf.body);
+      },
+    }),
+  },
+  'POST /api/v1/governance-bodies': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/governance-bodies', ...(cookie ? { cookie } : {}), body: { name: 'Skeleton board', kind: 'ACADEMIC', scope: 'UNIT' }, headers: { 'idempotency-key': randomUUID() } }),
+    prepare: async () => {
+      const name = `Sweep board ${run} ${randomBytes(3).toString('hex')}`;
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/governance-bodies', cookie: await staffSession(), body: { name, kind: 'ACADEMIC', scope: 'UNIT' }, headers: { 'idempotency-key': randomUUID() } },
+        verify: (r) => {
+          expectStatus(r, 201);
+          expect(json(r)).toMatchObject({ name, kind: 'ACADEMIC', scope: 'UNIT', status: 'ACTIVE', members: [] });
+        },
+      };
+    },
+  },
+  'GET /api/v1/governance-bodies/:id': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/governance-bodies/${stf.body}`, ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: `/api/v1/governance-bodies/${stf.body}`, cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        expect(json(r)).toMatchObject({ id: stf.body, key: 'senate' });
+      },
+    }),
+  },
+  'PATCH /api/v1/governance-bodies/:id': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PATCH', host: A, url: `/api/v1/governance-bodies/${stf.body}`, ...(cookie ? { cookie } : {}), body: { name: 'Skeleton' }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const id = await sweepBody();
+      const name = `Renamed board ${run} ${randomBytes(3).toString('hex')}`;
+      return {
+        req: { method: 'PATCH', host: A, url: `/api/v1/governance-bodies/${id}`, cookie: await staffSession(), body: { name, status: 'ARCHIVED' }, headers: { 'if-match': '"v1"' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, name, status: 'ARCHIVED', version: 2 });
+        },
+      };
+    },
+  },
+  'POST /api/v1/governance-bodies/:id/members': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({
+      method: 'POST',
+      host: A,
+      url: `/api/v1/governance-bodies/${stf.body}/members`,
+      ...(cookie ? { cookie } : {}),
+      body: { staffId: stf.marker, position: 'MEMBER', startsOn: lagosToday(new Date()) },
+      headers: { 'idempotency-key': randomUUID() },
+    }),
+    prepare: async () => {
+      const id = await sweepBody();
+      const s = await sweepStaff();
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/governance-bodies/${id}/members`, cookie: await staffSession(), body: { staffId: s.id, unitId: stf.dept, position: 'CHAIR', startsOn: lagosToday(new Date()) }, headers: { 'idempotency-key': randomUUID() } },
+        verify: (r) => {
+          expectStatus(r, 201);
+          expect(json(r)).toMatchObject({ staff: { id: s.id }, unit: { id: stf.dept }, position: 'CHAIR', endsOn: null });
+        },
+      };
+    },
+  },
+  'POST /api/v1/governance-bodies/:id/members/:memberId/end': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/governance-bodies/${stf.body}/members/${randomUUID()}/end`, ...(cookie ? { cookie } : {}), body: { reason: 'Skeleton' } }),
+    prepare: async () => {
+      const id = await sweepBody();
+      const s = await sweepStaff();
+      const cookie = await staffSession();
+      const m = await send({ method: 'POST', host: A, url: `/api/v1/governance-bodies/${id}/members`, cookie, body: { staffId: s.id, unitId: stf.dept, position: 'MEMBER', startsOn: addDays(lagosToday(new Date()), -10) }, headers: { 'idempotency-key': randomUUID() } });
+      expectStatus(m, 201);
+      const memberId = String(json(m).id);
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/governance-bodies/${id}/members/${memberId}/end`, cookie, body: { reason: 'Term ended' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id: memberId, endsOn: lagosToday(new Date()) });
+        },
+      };
+    },
+  },
+
   // Synthetic negative controls (RS8). Registered only in this test app.
   'GET /api/v1/__test/leaky-user/:id': { auth: 'session', classes: ['resource'], control: true },
   'GET /api/v1/__test/leaky-users': { auth: 'session', classes: ['collection'], control: true },
@@ -1551,6 +2130,28 @@ beforeAll(async () => {
   const root = (await db('A').orgUnit.findFirstOrThrow({ where: { parentId: null }, select: { id: true } })).id;
   org.parentA = await orgUnit({ parent: root, type: faculty, name: `Sweep ${run} faculty A` });
   org.parentB = await orgUnit({ parent: root, type: faculty, name: `Sweep ${run} faculty B` });
+
+  // Spec 0044: the staff routes' people and records, and B's marker staff member and appointment (through B's API).
+  staffAdminA = await mfaPerson('A', 'INSTITUTION_ADMIN');
+  staffRegA = await mfaPerson('A', 'REGISTRAR');
+  stf.dept = await orgUnit({ name: `Sweep ${run} staff department` });
+  stf.joint = await orgUnit({ name: `Sweep ${run} joint department` });
+  stf.hodOffice = (await db('A').office.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.A, key: 'department_head' } }, select: { id: true } })).id;
+  stf.lecturer = (await db('A').role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.A, key: 'LECTURER' } }, select: { id: true } })).id;
+  stf.body = (await db('A').governanceBody.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.A, key: 'senate' } }, select: { id: true } })).id;
+  stf.bodyB = (await db('B').governanceBody.findFirstOrThrow({ select: { id: true } })).id;
+  stf.marker = (await sweepStaff()).id;
+  stf.appointee = (await sweepStaff()).id;
+  await sweepAppointment({ staffId: stf.appointee });
+  stf.heldChange = await heldChange();
+  const bCookie = await stepUp(regB);
+  const madeB = await send({ method: 'POST', host: B, url: '/api/v1/staff', cookie: bCookie, body: { staffNumber: `SWB${run}`, surname: stf.markerB, firstName: 'Other', primaryUnitId: org.unitB }, headers: { 'idempotency-key': randomUUID() } });
+  expectStatus(madeB, 201);
+  stf.staffB = String(json(madeB).id);
+  const deputy = (await db('B').office.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.B, key: 'deputy_institution_head' } }, select: { id: true } })).id;
+  const apB = await send({ method: 'POST', host: B, url: '/api/v1/appointments', cookie: bCookie, body: { officeId: deputy, staffId: stf.staffB, startsOn: lagosToday(new Date()), reason: 'Sweep' }, headers: { 'idempotency-key': randomUUID() } });
+  expectStatus(apB, 201);
+  stf.appointmentB = String(json(apB).id);
 
   // Keyed markers: A's setting through the API, B's directly (B has no Academics, so no API for it).
   const cookie = await stepUp(regA);
@@ -1681,6 +2282,28 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'POST /api/v1/org/units/:id/reactivate': { role: 'REGISTRAR', body: {}, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/org/units/:id/code': { role: 'REGISTRAR', stepUp: true, body: { code: 'NEWCODE', reason: 'x' }, headers: { 'if-match': '"v0"' } },
     'PUT /api/v1/org/unit-types/:key': { role: 'REGISTRAR', stepUp: true, body: { name: 'x', kind: 'ACADEMIC', status: 'ARCHIVED', mayContain: [] }, headers: { 'if-match': '"v0"' } },
+    // Spec 0044: staff, appointments, catalogues, offices and bodies (a valid body where one is parsed first).
+    'POST /api/v1/staff/email-changes/:id/approve': { role: 'REGISTRAR', stepUp: true },
+    'POST /api/v1/staff/email-changes/:id/reject': { role: 'REGISTRAR' },
+    'PUT /api/v1/staff/catalogues/:list/:key': { role: 'REGISTRAR', stepUp: true, body: { name: 'x', status: 'ARCHIVED' }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/staff/:id': { role: 'REGISTRAR' },
+    'PATCH /api/v1/staff/:id': { role: 'REGISTRAR', body: { firstName: 'x' }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/staff/:id/history': { role: 'REGISTRAR' },
+    'POST /api/v1/staff/:id/units': { role: 'REGISTRAR', body: { unitId: randomUUID() } },
+    'POST /api/v1/staff/:id/units/:unitId/end': { role: 'REGISTRAR', body: { reason: 'x' } },
+    'POST /api/v1/staff/:id/email': { role: 'REGISTRAR', body: { email: 'x@sweep.test' } },
+    'POST /api/v1/staff/:id/invite': { role: 'REGISTRAR', stepUp: true },
+    'GET /api/v1/staff/:id/roles': { role: 'REGISTRAR' },
+    'POST /api/v1/staff/:id/roles': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { roleId: randomUUID(), scope: 'INSTITUTION', reason: 'x' } },
+    'POST /api/v1/staff/:id/roles/:grantId/revoke': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { reason: 'x' } },
+    'POST /api/v1/appointments/:id/end': { role: 'REGISTRAR', stepUp: true, body: { now: true, reason: 'x' } },
+    'POST /api/v1/appointments/:id/extend': { role: 'REGISTRAR', stepUp: true, body: { endsOn: null, reason: 'x' } },
+    'POST /api/v1/appointments/:id/cancel': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' } },
+    'PUT /api/v1/offices/:key': { role: 'REGISTRAR', stepUp: true, body: { name: 'x', scope: 'INSTITUTION', singleHolder: false, unitTypes: [], roleKey: null, status: 'ARCHIVED' }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/governance-bodies/:id': { role: 'REGISTRAR' },
+    'PATCH /api/v1/governance-bodies/:id': { role: 'REGISTRAR', stepUp: true, body: { name: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/governance-bodies/:id/members': { role: 'REGISTRAR', stepUp: true, body: { staffId: randomUUID(), position: 'MEMBER', startsOn: lagosToday(new Date()) }, headers: { 'idempotency-key': randomUUID() } },
+    'POST /api/v1/governance-bodies/:id/members/:memberId/end': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' } },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 
@@ -1921,6 +2544,70 @@ describe('[RS6][RS8] resources by id, and the negative controls', () => {
     expect(JSON.stringify(await db('B').orgUnit.findUniqueOrThrow({ where: { id: org.unitB } }))).toBe(before);
   });
 
+
+  it('[RS6] the staff routes (spec 0044): B’s staff, appointment and body answer exactly like a nonexistent id, and nothing of B’s changes', async () => {
+    const cookie = await staffSession();
+    const bState = async () =>
+      JSON.stringify([
+        await db('B').staffProfile.findUniqueOrThrow({ where: { id: stf.staffB } }),
+        await db('B').appointment.findUniqueOrThrow({ where: { id: stf.appointmentB } }),
+        await db('B').governanceBody.findUniqueOrThrow({ where: { id: stf.bodyB } }),
+        await db('B').roleAssignment.count(),
+        await db('B').governanceMembership.count(),
+      ]);
+    const before = await bState();
+    const today = lagosToday(new Date());
+    const probes: [Method, (id: string) => string, unknown?][] = [
+      ['GET', (id) => `/api/v1/staff/${id}`],
+      ['PATCH', (id) => `/api/v1/staff/${id}`, { firstName: 'Taken' }],
+      ['GET', (id) => `/api/v1/staff/${id}/history`],
+      ['POST', (id) => `/api/v1/staff/${id}/units`, { unitId: stf.joint }],
+      ['POST', (id) => `/api/v1/staff/${id}/units/${stf.joint}/end`, { reason: 'x' }],
+      ['POST', (id) => `/api/v1/staff/${id}/email`, { email: `x-${randomBytes(4).toString('hex')}@sweep.test` }],
+      ['POST', (id) => `/api/v1/staff/${id}/invite`],
+      ['GET', (id) => `/api/v1/staff/${id}/roles`],
+      ['POST', (id) => `/api/v1/staff/${id}/roles`, { roleId: stf.lecturer, scope: 'ORG_UNIT', unitId: stf.dept, reason: 'x' }],
+    ];
+    for (const [method, url, body] of probes) {
+      const call = (id: string) => send({ method, host: A, url: url(id), cookie, ...(body === undefined ? {} : { body }), headers: { 'if-match': '"v0"' } });
+      const missing = await call(randomUUID());
+      const elsewhere = await call(stf.staffB);
+      expect([elsewhere.statusCode, json(elsewhere).code], `${method} ${url(':id')}`).toEqual([missing.statusCode, json(missing).code]);
+      expect(elsewhere.statusCode).toBe(404);
+    }
+    for (const [suffix, body] of [['end', { now: true, reason: 'x' }], ['extend', { endsOn: null, reason: 'x' }], ['cancel', { reason: 'x' }]] as const) {
+      const call = (id: string) => send({ method: 'POST', host: A, url: `/api/v1/appointments/${id}/${suffix}`, cookie, body });
+      const missing = await call(randomUUID());
+      const elsewhere = await call(stf.appointmentB);
+      expect([elsewhere.statusCode, json(elsewhere).code], suffix).toEqual([missing.statusCode, json(missing).code]);
+      expect(elsewhere.statusCode).toBe(404);
+    }
+    const bodyProbes: [Method, string, unknown?][] = [
+      ['GET', ''],
+      ['PATCH', '', { name: 'Taken' }],
+      ['POST', '/members', { staffId: stf.marker, position: 'MEMBER', startsOn: today }],
+    ];
+    for (const [method, suffix, body] of bodyProbes) {
+      const call = (id: string) =>
+        send({ method, host: A, url: `/api/v1/governance-bodies/${id}${suffix}`, cookie, ...(body === undefined ? {} : { body }), headers: { 'if-match': '"v1"', 'idempotency-key': randomUUID() } });
+      const missing = await call(randomUUID());
+      const elsewhere = await call(stf.bodyB);
+      expect([elsewhere.statusCode, json(elsewhere).code], `${method} ${suffix}`).toEqual([missing.statusCode, json(missing).code]);
+      expect(elsewhere.statusCode).toBe(404);
+    }
+    // As a reference in a body: B's staff member is no one A can appoint or seat.
+    for (const [url, body] of [
+      ['/api/v1/appointments', { officeId: stf.hodOffice, unitId: stf.dept, startsOn: today, reason: 'x' }],
+      [`/api/v1/governance-bodies/${stf.body}/members`, { position: 'MEMBER', startsOn: today }],
+    ] as const) {
+      const call = (staffId: string) => send({ method: 'POST', host: A, url, cookie, body: { ...body, staffId }, headers: { 'idempotency-key': randomUUID() } });
+      const missing = await call(randomUUID());
+      const elsewhere = await call(stf.staffB);
+      expect([elsewhere.statusCode, json(elsewhere).code], url).toEqual([missing.statusCode, json(missing).code]);
+      expect(elsewhere.statusCode).toBe(404);
+    }
+    expect(await bState()).toBe(before);
+  });
 
   it('[RS6] real resource routes exist now (spec 0010 FU2), reported separately from the controls', () => {
     expect(resourceRoutes.sort()).toEqual(['DELETE /api/v1/files/:id', 'GET /api/v1/files/:id', 'GET /api/v1/files/:id/content', 'POST /api/v1/files/:id/complete']);

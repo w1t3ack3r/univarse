@@ -64,8 +64,9 @@ async function userAt(scope: string): Promise<{ session: string; id: string }> {
 beforeAll(async () => {
   h = await createHarness();
   const db = forTenant(h.shard, h.tenants.demo);
+  // Spec 0044 Q14: these test roles may be granted at every scope, so the policy's own rules are what's tested.
   const role = (key: string, permissions: string[]) =>
-    db.role.create({ data: { tenantId: h.tenants.demo, key, name: key, permissions } });
+    db.role.create({ data: { tenantId: h.tenants.demo, key, name: key, permissions, grantableAt: ['INSTITUTION', 'ORG_UNIT', 'PROGRAMME', 'COHORT', 'COURSE_OFFERING', 'HOSTEL'] } });
   roleIds.scoped = (
     await role(`PS18_SCOPED_${run}`, ['identity.user.view', 'settings.tenant.manage'])
   ).id;
@@ -73,9 +74,16 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const db = forTenant(h.shard, h.tenants.demo);
-  await db.roleAssignment.deleteMany({ where: { roleId: { in: Object.values(roleIds) } } });
-  await db.role.deleteMany({ where: { id: { in: Object.values(roleIds) } } });
+  // Spec 0044 Q13: the app's role deletes no grant; the migrator cleans up, as the purge does.
+  const migrator = createTenantShardClient(process.env.TENANT_POOL_01_MIGRATOR_URL!);
+  try {
+    await withTenantTx(migrator, h.tenants.demo, async (tx) => {
+      await tx.roleAssignment.deleteMany({ where: { roleId: { in: Object.values(roleIds) } } });
+      await tx.role.deleteMany({ where: { id: { in: Object.values(roleIds) } } });
+    });
+  } finally {
+    await migrator.$disconnect();
+  }
   await h.close();
 });
 

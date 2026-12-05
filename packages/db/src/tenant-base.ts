@@ -1,7 +1,7 @@
 // The base every institution starts with, on the tenant side: its org root and its system roles with their
 // permissions. Idempotent on natural keys. The seed and provisioning's seed step (spec 0034 Q5) both call it, so a
 // provisioned institution and a seeded one start the same way. It never creates an account.
-import { EVERY_ROLE_PERMISSIONS, SYSTEM_ROLE_PERMISSIONS, SYSTEM_ROLES } from '@univarse/contracts';
+import { EVERY_ROLE_PERMISSIONS, SYSTEM_ROLE_GRANT_RULES, SYSTEM_ROLE_PERMISSIONS, SYSTEM_ROLES } from '@univarse/contracts';
 import { lagosDay } from './org-units.js';
 import type { TenantTx } from './tenant.js';
 
@@ -26,10 +26,13 @@ export async function seedTenantBase(tx: TenantTx, tenantId: string, institution
   const roleIds = new Map<string, string>();
   for (const [key, name] of SYSTEM_ROLES) {
     const permissions = [...new Set([...(SYSTEM_ROLE_PERMISSIONS[key] ?? []), ...EVERY_ROLE_PERMISSIONS])];
+    // Spec 0044 Q14, Q16: where the role may be granted, and whether directly.
+    const r = SYSTEM_ROLE_GRANT_RULES[key];
+    const rules = r ? { grantableAt: [...r.grantableAt], directGrant: r.directGrant, grantableUnitKinds: [...r.grantableUnitKinds] } : {};
     const role = await tx.role.upsert({
       where: { tenantId_key: { tenantId, key } },
-      update: { name, permissions },
-      create: { tenantId, key, name, isSystem: true, permissions },
+      update: { name, permissions, ...rules },
+      create: { tenantId, key, name, isSystem: true, permissions, ...rules },
     });
     roleIds.set(key, role.id);
   }

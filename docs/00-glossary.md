@@ -89,6 +89,14 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **Office / appointment** | A position of authority (HOD, Dean, Director, coordinator) / a person holding it for a period. An appointment grants the office's role, scoped to its unit or programme, for its dates | `Office`, `Appointment` |
 | **Category / cadre / rank** | Separate staff attributes: academic or non-academic / a career stream (lecturer, technologist, accountant) / a step in it (Senior Lecturer, Chief Lecturer, Professor). A rank is not an office | `staffCategory`, `staffCadre`, `staffRank` |
 | **Governance body** | A council, Senate, Academic Board, Faculty Board or committee: a decision-making body, not a level of the org tree | `GovernanceBody` |
+| **Staff profile** | A member of staff's record: names, staff number, category, cadre, rank, grade, employment type and status, their units. Its account's username is the staff number ([spec 0044](specs/0044-staff.md) Q4, Q8) | `StaffProfile` (`staff_profile`) |
+| **Grade** | A salary grade or step (CONUASS, CONTISS…) the institution keeps as a catalogue; separate from rank (spec 0044 Q3) | `StaffGrade` |
+| **Acting cover** | An acting appointment covering a substantive holder who is away or suspended; while it runs only the acting holder's grant counts, and it ends the day before the holder returns (spec 0044 Q12) | `Appointment.coversAppointmentId` |
+| **Membership** | A staff member's seat on a governance body: chair, secretary or member, for dates, ex officio or not (spec 0044 Q17) | `GovernanceMembership` |
+| **Invitation** | The email telling a staff member their account exists and how to activate it: sent by a person, step-up, at most once per account per 24 hours; creating staff sends none (spec 0044 Q9) | `POST /staff/{id}/invite` |
+| **Status class** | What an employment status does: in service, away, suspended or separated. Chosen when the status is made and never changed once used (spec 0044 Q5) | `EmploymentStatus.statusClass` |
+| **Account hold** | A reason an account is disabled (a suspension, a separation, an administrative hold), kept until lifted; the account comes back as it was only when the last is lifted (spec 0044 Q5) | `AccountHold` (`account_hold`) |
+| **Bearing authority** | Holding a current or future appointment, direct grant or membership. An email change on such an unactivated account waits for a second person (spec 0044 Q10) | — |
 | **Curriculum version** | A programme's curriculum for an admission cohort: immutable once published; a change is a new version | `CurriculumVersion` |
 | **Equivalence** | An approved, dated declaration that courses count for one another (one-to-one, one-to-many, many-to-one); never inferred from names | `CourseEquivalence` |
 | **Window override** | A calendar window's dates for one faculty or school, department or programme. The most specific one wins | `CalendarWindowOverride` |

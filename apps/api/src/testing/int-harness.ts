@@ -74,7 +74,14 @@ export interface Harness {
   login(host: string, username: string, password?: string): Promise<InjectResult>;
   makeUser(
     tenant: 'demo' | 'poly',
-    opts: { role: string; username?: string; status?: 'ACTIVE' | 'PENDING_ACTIVATION' | 'DISABLED' | 'LOCKED'; email?: string | null },
+    opts: {
+      role: string;
+      username?: string;
+      status?: 'ACTIVE' | 'PENDING_ACTIVATION' | 'DISABLED' | 'LOCKED';
+      email?: string | null;
+      /** Spec 0044 Q14: where a unit-only role is granted; the demo tree's Computer Science department by default. */
+      unitId?: string;
+    },
   ): Promise<{ id: string; username: string; email: string | null }>;
   close(): Promise<void>;
 }
@@ -171,7 +178,14 @@ export async function createHarness(opts: { mailDelayMs?: number } = {}): Promis
         },
       });
       const role = await db.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId, key: opts.role } } });
-      await db.roleAssignment.create({ data: { tenantId, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION' } });
+      // Spec 0044 Q14: a role is granted only at a scope it allows. A unit-only role (Dean, HOD, Lecturer) goes on a
+      // department, never the root: a root grant covers the whole tree, and only a test about that names it so.
+      if (role.grantableAt.includes('INSTITUTION') && opts.unitId === undefined) {
+        await db.roleAssignment.create({ data: { tenantId, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION' } });
+      } else {
+        const unitId = opts.unitId ?? (await db.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId, code: 'CSC' } }, select: { id: true } })).id;
+        await db.roleAssignment.create({ data: { tenantId, userId: user.id, roleId: role.id, scopeType: 'ORG_UNIT', scopeId: unitId } });
+      }
       created.push({ tenantId, userId: user.id });
       return { id: user.id, username, email };
     },

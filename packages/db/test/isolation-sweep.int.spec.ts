@@ -78,6 +78,53 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
       await tx.institutionProfile.create({ data: { tenantId, template: 'polytechnic', templateVersion: 1, contentHash: '0'.repeat(64), profile: { sweep: tag }, source: 'BACKFILL' } })
     ).id,
   };
+  // Spec 0044: a staff member with every staff record, as the API writes them.
+  const day = new Date('2026-12-01T00:00:00Z');
+  const category = await tx.staffCategory.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } });
+  const cadre = await tx.staffCadre.create({ data: { tenantId, categoryId: category.id, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } });
+  const rank = await tx.staffRank.create({ data: { tenantId, cadreId: cadre.id, key: `sw_${tag}`, name: 'Sweep', position: 0 } });
+  const grade = await tx.staffGrade.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } });
+  const employmentType = await tx.employmentType.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } });
+  const status = await tx.employmentStatus.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', statusClass: 'IN_SERVICE', sortOrder: 0 } });
+  const staff = await tx.staffProfile.create({
+    data: {
+      tenantId,
+      userId,
+      staffNumber: `SW${tag.toUpperCase()}`,
+      surname: 'Sweep',
+      firstName: 'User',
+      categoryId: category.id,
+      cadreId: cadre.id,
+      rankId: rank.id,
+      gradeId: grade.id,
+      employmentTypeId: employmentType.id,
+      statusId: status.id,
+      primaryUnitId: rootId,
+    },
+  });
+  const office = await tx.office.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', scope: 'UNIT', singleHolder: true, sortOrder: 0 } });
+  const appointment = await tx.appointment.create({ data: { tenantId, officeId: office.id, staffId: staff.id, unitId: rootId, startsOn: day, reason: 'Sweep' } });
+  const body = await tx.governanceBody.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', kind: 'ACADEMIC', scope: 'INSTITUTION', sortOrder: 0 } });
+  Object.assign(rows, {
+    staff_category: category.id,
+    staff_cadre: cadre.id,
+    staff_rank: rank.id,
+    staff_grade: grade.id,
+    employment_type: employmentType.id,
+    employment_status: status.id,
+    staff_profile: staff.id,
+    staff_number: (await tx.staffNumber.create({ data: { tenantId, number: staff.staffNumber, staffId: staff.id } })).id,
+    staff_unit: (await tx.staffUnit.create({ data: { tenantId, staffId: staff.id, unitId: rootId, isPrimary: true, startsOn: day } })).id,
+    staff_change: (await tx.staffChange.create({ data: { tenantId, staffId: staff.id, field: 'surname', after: 'Sweep', effectiveOn: day } })).id,
+    account_hold: (await tx.accountHold.create({ data: { tenantId, userId, reason: 'ADMINISTRATIVE', restoreTo: 'ACTIVE' } })).id,
+    staff_email_change: (await tx.staffEmailChange.create({ data: { tenantId, staffId: staff.id, newEmail: `sweep-${tag}@example.test`, requestedById: userId } })).id,
+    office: office.id,
+    office_unit_type: (await tx.officeUnitType.create({ data: { tenantId, officeId: office.id, unitTypeId: unitType.id } })).id,
+    appointment: appointment.id,
+    appointment_change: (await tx.appointmentChange.create({ data: { tenantId, appointmentId: appointment.id, kind: 'MADE', reason: 'Sweep' } })).id,
+    governance_body: body.id,
+    governance_membership: (await tx.governanceMembership.create({ data: { tenantId, bodyId: body.id, staffId: staff.id, position: 'MEMBER', startsOn: day } })).id,
+  });
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.
   const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });
@@ -152,12 +199,23 @@ beforeAll(async () => {
 
 afterAll(async () => {
   // Delete what the app role may delete (children first). Append-only rows of these random,
-  // non-existent tenants remain; RLS hides them from every real tenant.
-  const order = ['role_assignment', 'session', 'mfa_factor', 'mfa_challenge', 'recovery_code', 'one_time_token', 'setting', 'import_row', 'import_mapping', 'file_object', 'sequence', 'user_account', 'role', 'org_unit'];
+  // non-existent tenants remain, with the rows they name (a grant or a staff record holds its account and role: spec
+  // 0044); RLS hides them from every real tenant.
+  const order = ['office_unit_type', 'session', 'mfa_factor', 'mfa_challenge', 'recovery_code', 'one_time_token', 'setting', 'import_row', 'import_mapping', 'file_object', 'sequence', 'user_account', 'role', 'org_unit'];
   for (const tenant of [A, B]) {
     await raw.query('BEGIN');
     await raw.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenant]);
-    for (const t of order) if (await priv(t, 'DELETE')) await raw.query(`DELETE FROM ${q(t)} WHERE id = $1`, [fixtures[tenant]?.[t]]);
+    for (const t of order) {
+      if (!(await priv(t, 'DELETE'))) continue;
+      await raw.query('SAVEPOINT d');
+      try {
+        await raw.query(`DELETE FROM ${q(t)} WHERE id = $1`, [fixtures[tenant]?.[t]]);
+      } catch (err) {
+        // Still named by a row the app can't delete (a foreign-key or RESTRICT violation): it stays.
+        if (!['23503', '23001'].includes((err as { code?: string }).code ?? '')) throw err;
+        await raw.query('ROLLBACK TO SAVEPOINT d');
+      }
+    }
     await raw.query('COMMIT');
   }
   await raw.end();

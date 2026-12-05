@@ -181,14 +181,17 @@ test('[P2-S1] the Registrar builds, moves, reads as at a day and archives part o
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('[P2-S1] a lecturer sees the structure and changes nothing', async ({ browser, viewport }) => {
+// Spec 0044 Q14: a Lecturer is granted on their department (Computer Science), so they see it and nothing above it.
+test('[P2-S1] a lecturer sees their department in the structure and changes nothing', async ({ browser, viewport }) => {
   const { page } = await signedIn(browser, 'LECTURER', viewport, false);
   await navTo(page, 'Structure');
   await expect(page.getByRole('link', { name: 'Unit types' })).toBeVisible();
   const chart = page.getByRole('region', { name: 'Organisation chart' });
-  await chart.getByRole('button', { name: /^Faculty of Science/ }).click();
+  await expect(chart.getByRole('button', { name: /Faculty of Science/ })).toHaveCount(0);
+  // The seed matches the department by its code (CSC) and keeps an existing name, which may be "Department of …".
+  await chart.getByRole('button', { name: /Computer Science/ }).click();
   const panel = page.getByRole('complementary', { name: 'The chosen unit' });
-  await expect(panel.getByRole('heading', { name: 'Faculty of Science', level: 2 })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Computer Science', level: 2 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add a unit', exact: true })).toHaveCount(0);
   for (const action of ['Edit details', 'Add a unit inside', 'Move unit', 'Archive', 'Deactivate']) await expect(panel.getByRole('button', { name: action })).toHaveCount(0);
   expect(await seriousA11y(page)).toEqual([]);

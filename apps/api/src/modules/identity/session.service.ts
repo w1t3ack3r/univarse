@@ -247,7 +247,10 @@ export async function loadGrants(tx: TenantTx, userId: string, now = new Date())
     },
     include: { role: true },
   });
-  const grants = assignments.flatMap((a) =>
+  // Spec 0044 Q14: a grant whose scope isn't one its role may be granted at counts for nothing, however it was written
+  // (the trigger refuses new ones; this holds for a hand-made or legacy row).
+  const counted = assignments.filter((a) => a.role.grantableAt.includes(a.scopeType));
+  const grants = counted.flatMap((a) =>
     a.role.permissions.filter(isPermission).map((permission) => ({
       permission,
       scopeType: a.scopeType,
@@ -255,5 +258,5 @@ export async function loadGrants(tx: TenantTx, userId: string, now = new Date())
       roleKey: a.role.key,
     })),
   );
-  return { grants, roleKeys: assignments.map((a) => a.role.key) };
+  return { grants, roleKeys: counted.map((a) => a.role.key) };
 }

@@ -71,7 +71,13 @@ export async function makeUser(
     },
   });
   const role = await db.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tid, key: opts.role } } });
-  await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION' } });
+  // Spec 0044 Q14: a unit-only role (Dean, HOD, Lecturer) is granted on a department, never the institution.
+  if (role.grantableAt.includes('INSTITUTION')) {
+    await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION' } });
+  } else {
+    const dept = await db.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { id: true } });
+    await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'ORG_UNIT', scopeId: dept.id } });
+  }
   created.push({ tenantId: tid, userId: user.id });
   if (E2E.stack && (opts.mfa || opts.recoveryCode)) {
     const enrolled = await enrolThroughApp(slug, username);

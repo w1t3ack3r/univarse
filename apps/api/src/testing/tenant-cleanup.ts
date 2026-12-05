@@ -19,7 +19,26 @@ const TENANT_TABLES = [
   'one_time_token',
   'recovery_code',
   'session',
+  // Spec 0044: the staff records (children first; an acting cover before the appointment it covers, below).
+  'governance_membership',
+  'staff_email_change',
+  'staff_change',
+  'staff_number',
+  'staff_unit',
+  'account_hold',
+  'appointment_change',
   'role_assignment',
+  'appointment',
+  'office_unit_type',
+  'office',
+  'governance_body',
+  'staff_profile',
+  'staff_rank',
+  'staff_cadre',
+  'staff_category',
+  'staff_grade',
+  'employment_type',
+  'employment_status',
   'file_object',
   'outbox_event',
   'setting',
@@ -41,10 +60,10 @@ export interface CleanupUrls {
 
 /**
  * Removes the test institutions whose slug starts with `prefix`. A prefix is required and must look like a test's
- * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`): nothing else is ever pruned. Returns how many were removed.
+ * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`, `stf-`): nothing else is ever pruned. Returns how many were removed.
  */
 export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promise<number> {
-  if (!/^(e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp)-[a-z0-9-]*$/.test(prefix)) throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
+  if (!/^(e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf)-[a-z0-9-]*$/.test(prefix)) throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
   if (!urls.platformMigratorUrl || !urls.tenantMigratorUrl) return 0;
   const platform = createPlatformClient(urls.platformMigratorUrl);
   const shard = createTenantShardClient(urls.tenantMigratorUrl);
@@ -53,7 +72,10 @@ export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promi
     if (tenants.length === 0) return 0;
     for (const t of tenants) {
       await withTenantTx(shard, t.id, async (tx) => {
-        for (const table of TENANT_TABLES) await tx.$executeRawUnsafe(`DELETE FROM ${table} WHERE tenant_id = $1::uuid`, t.id);
+        for (const table of TENANT_TABLES) {
+          if (table === 'appointment') await tx.$executeRawUnsafe(`DELETE FROM appointment WHERE tenant_id = $1::uuid AND covers_appointment_id IS NOT NULL`, t.id);
+          await tx.$executeRawUnsafe(`DELETE FROM ${table} WHERE tenant_id = $1::uuid`, t.id);
+        }
         // A unit's parent can't go before its children (RESTRICT): leaves first, until none is left.
         for (;;) {
           const n = await tx.$executeRaw`
