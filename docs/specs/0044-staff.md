@@ -1,6 +1,6 @@
 # Spec 0044: Phase 2's P2-S3, staff
 
-**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A built** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B built** (the staff importer; acceptance 12 to 17), its decisions B1 to B16 for the owner's approval. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
+**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A merged** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B built** (the staff importer; acceptance 12 to 17), its decisions B1 to B16 for the owner's approval. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
 **Phase:** 2, slice **P2-S3** of [spec 0040](0040-phase-2-institution-setup.md) ("Staff").
 **Builds on:**
 
