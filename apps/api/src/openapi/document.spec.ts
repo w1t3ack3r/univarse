@@ -256,7 +256,10 @@ describe('[OA5][OA6] authentication, step-up, CSRF and path parameters as enforc
     // Spec 0038: data.export.request is stepUp-flagged, so all three export routes need one (the page confirms it first).
     // Spec 0042 Q12: org.unit.restructure and org.unit_type.manage are stepUp-flagged (a move, an archive, a locked code's
     // change, a unit type). Reactivating from archived needs it too, decided on the loaded unit (documented on the route).
-    expect(ids((o) => o['x-step-up'] === true)).toEqual(['archiveOrgUnit', 'changeOrgUnitCode', 'commitImport', 'correctContact', 'disableTotp', 'downloadExport', 'listExports', 'moveOrgUnit', 'productsOverview', 'regenerateRecoveryCodes', 'requestContactChange', 'requestExport', 'saveUnitType', 'setProductEnabled']);
+    // Spec 0044: appointments, direct grants, offices, catalogues, governance bodies and invitations (the catalog's
+    // stepUp-flagged staff permissions, and explicit step-ups); a change that needs one only sometimes is the use case's
+    // conditional 428 (a staff number, a status), so it isn't listed here.
+    expect(ids((o) => o['x-step-up'] === true)).toEqual(['addGovernanceMember', 'archiveOrgUnit', 'cancelAppointment', 'changeOrgUnitCode', 'commitImport', 'correctContact', 'createGovernanceBody', 'disableTotp', 'downloadExport', 'endAppointment', 'endGovernanceMember', 'extendAppointment', 'grantStaffRole', 'inviteStaff', 'inviteStaffBulk', 'listExports', 'makeAppointment', 'moveOrgUnit', 'productsOverview', 'regenerateRecoveryCodes', 'requestContactChange', 'requestExport', 'revokeStaffRole', 'saveOffice', 'saveStaffCatalogueEntry', 'saveUnitType', 'setProductEnabled', 'updateGovernanceBody']);
   });
 
   it('[OA5] enrolment-only sessions are allowed exactly where @AllowRestricted is (spec 0001 M15′)', () => {
