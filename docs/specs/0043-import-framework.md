@@ -294,6 +294,8 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 | Q-A5 | **The import routes are for a signed-in person, and the use case decides by the importer's permission** (not usable, or not theirs to see: 404). The commit asks for step-up on the route and MFA in the use case. | An import's permission is its importer's (Q13: no new permission), so no route can name one fixed permission. |
 | Q-A6 | **The sweep's file fixtures are written as the database client,** with the file already clean. | The scan is spec 0010's and already tested; the import's tests start from a clean file. |
 
+**Closed in S3** ([spec 0044](0044-staff.md) PR B): Q-A4's batched commit and its 50,000-row test (acceptance 5 and 9: 50,000 staff rows read in 11.8 s and checked in 9.1 s locally). Q-A2's measurement: such a workbook as Excel saves it needs 14.1 MiB a part at most, so the limits stay. Q-A3 is refined for batched imports by spec 0044 Q25: each batch re-checks the committer as they are then.
+
 ## PR B: what was built
 
 - **The UniVarse template (Q-B1, Q-B2):**

@@ -161,6 +161,12 @@ k6 scenarios in `tools/load/`, run against staging with a large-tenant dataset (
   - a marker value is fed through a refused file to prove it reaches no log;
   - the template we write is read back by our own reader, and its recognition is tested on near misses (reordered, renamed, short, lower, hidden);
   - the E2E (`imports.e2e.ts`) uploads through the scanner, so it needs ClamAV, and adds units to `demo-uni` that it archives at the end.
+- **The staff importer** ([spec 0044](specs/0044-staff.md) PR B):
+  - `staff-plan.spec.ts` tests the plan as a pure function;
+  - `staff-import.int.spec.ts` runs a worker writing batches of 3 rows, so a joint appointee crosses a batch boundary; it kills a batch mid-write, makes a group taken meanwhile, and revokes the committer's grant or holds their account between batches;
+  - `staff-import.speed.int.spec.ts` reads and checks 50,000 rows in under 5 minutes, and annotates its run with the workbook's part sizes against the scanner's limits;
+  - `staff-import.leak.int.spec.ts` starts tracing first, captures the API's and the worker's logs at debug, and finds no marker name, email or phone in any line or span;
+  - the owner's pilot staff list is checked against its answer key locally, by a scratch script that prints no value from the files.
 
 - Factories (`packages/db/test/factories`) build valid aggregates with sensible defaults. Tests override only what matters.
 - Each integration test runs in a transaction that's rolled back, or on a per-worker schema clone. Tests don't depend on order.

@@ -173,6 +173,8 @@ The integration suite creates two tenants with identical data shapes and asserts
     - They've been `@ignore` in the schema since 2026-12-01, so no client built since loads them.
     - Step 2 drops them too, under the same condition.
 
+- **Imports ([spec 0043](specs/0043-import-framework.md), [spec 0044](specs/0044-staff.md) Q24):** an import's steps only go forward, and a finished import's counts and `batches_done` never change (a trigger); a batched commit may also go from `COMMITTING` to `CANCELLED`. A staged row's done mark (`done_at`, its `batch` and the ids it created) is written once, with its batch (a trigger), so a resumed commit never writes a person twice.
+
 ### 6.1 Platform invalidation capture ([spec 0016](specs/0016-platform-invalidation-outbox.md), ADR-031)
 
 - **Capture:** an `AFTER INSERT OR UPDATE OR DELETE` row trigger on `tenant` and `tenant_domain` (→ `uv:tenants:invalidate`) and on `tenant_product` (→ `uv:products:invalidate`) writes one row per affected tenant id to `public.cache_invalidation_event`, **in the same transaction**, whoever the writer is: the API, the seed, a migration, `psql`, a stored function or dynamic SQL. An ownership change names the old and the new tenant; a no-op `UPDATE` emits nothing; cascaded deletes and `ON UPDATE CASCADE` moves fire it too. A row holds a channel, a tenant id, a source label (`table:OP`) and bookkeeping, never row values.
