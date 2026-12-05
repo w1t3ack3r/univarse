@@ -91,8 +91,12 @@ async function makeUser(
     },
   });
   const role = await db.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId, key: opts.role } } });
+  // A role granted only on units (spec 0044 Q14: LECTURER, HOD, DEAN) is held on the root unit.
+  const scope = role.grantableAt.includes('INSTITUTION')
+    ? { scopeType: 'INSTITUTION' as const }
+    : { scopeType: 'ORG_UNIT' as const, scopeId: (await db.orgUnit.findFirstOrThrow({ where: { parentId: null }, select: { id: true } })).id };
   await db.roleAssignment.create({
-    data: { tenantId, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION', validTo: opts.validTo ?? null },
+    data: { tenantId, userId: user.id, roleId: role.id, ...scope, validTo: opts.validTo ?? null },
   });
   created.push({ tenantId, userId: user.id });
   return { id: user.id, username };

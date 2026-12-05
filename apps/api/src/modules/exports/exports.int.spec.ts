@@ -119,7 +119,7 @@ async function institution(): Promise<Inst> {
   await provisionTenantKey(migrator, keyProviderFrom(loadConfig({ ...process.env, NODE_ENV: 'test' })), t.id);
   const db = forTenant(shard, t.id);
   const dept = { id: (await testTree(shard, t.id, [{ ref: 'CSC', type: 'department', name: 'Computer Science', code: 'CSC' }], 'Export University')).CSC ?? '' };
-  const role = async (key: string, permissions: string[]) => (await db.role.create({ data: { tenantId: t.id, key, name: key, isSystem: true, permissions }, select: { id: true } })).id;
+  const role = async (key: string, permissions: string[]) => (await db.role.create({ data: { tenantId: t.id, key, name: key, isSystem: true, permissions, grantableAt: ['INSTITUTION', 'ORG_UNIT'] }, select: { id: true } })).id;
   const adminRole = await role('INSTITUTION_ADMIN', ['settings.product.manage', 'data.export.request']);
   const studentRole = await role('STUDENT', ['files.file.upload', 'files.file.read']);
   const person = async (roleId: string, mfa: boolean, scope: { scopeType: 'INSTITUTION' | 'ORG_UNIT'; scopeId?: string } = { scopeType: 'INSTITUTION' }): Promise<Person> => {

@@ -96,7 +96,7 @@ async function institution(): Promise<Inst> {
   const roles = await withTenantTx(shard, t.id, async (tx) => {
     const ids = await seedTenantBase(tx, t.id, 'Stored Root Name');
     await projectUnitTypes(tx, t.id, TEMPLATES.university.profile.unitTypes);
-    const scoped = await tx.role.create({ data: { tenantId: t.id, key: 'UNIT_MANAGER', name: 'Unit manager', permissions: ['org.unit.view', 'org.unit.manage', 'org.unit.restructure'] }, select: { id: true } });
+    const scoped = await tx.role.create({ data: { tenantId: t.id, key: 'UNIT_MANAGER', name: 'Unit manager', permissions: ['org.unit.view', 'org.unit.manage', 'org.unit.restructure'], grantableAt: ['INSTITUTION', 'ORG_UNIT'] }, select: { id: true } });
     ids.set('UNIT_MANAGER', scoped.id);
     return ids;
   });
@@ -120,7 +120,10 @@ async function person(i: Inst, role: string, opts: { mfa?: boolean; unit?: strin
   const u = await db.userAccount.create({ data: { tenantId: i.id, username, displayName: `Person ${username}`, status: 'ACTIVE', email: `${username.toLowerCase()}@test.local`, passwordHash: await hashPassword(PASSWORD) }, select: { id: true } });
   const roleId = i.roles.get(role);
   if (!roleId) throw new Error(`no role ${role}`);
-  await db.roleAssignment.create({ data: { tenantId: i.id, userId: u.id, roleId, ...(opts.unit ? { scopeType: 'ORG_UNIT', scopeId: opts.unit } : { scopeType: 'INSTITUTION' }) } });
+  // A role granted only on units (spec 0044 Q14: LECTURER, HOD, DEAN) is held on the root unit unless a unit is given.
+  const { grantableAt } = await db.role.findUniqueOrThrow({ where: { id: roleId }, select: { grantableAt: true } });
+  const unit = opts.unit ?? (grantableAt.includes('INSTITUTION') ? undefined : i.root);
+  await db.roleAssignment.create({ data: { tenantId: i.id, userId: u.id, roleId, ...(unit ? { scopeType: 'ORG_UNIT', scopeId: unit } : { scopeType: 'INSTITUTION' }) } });
   return { id: u.id, username, secret: opts.mfa === false ? null : await enrolTestTotp(shard, i.id, u.id) };
 }
 
