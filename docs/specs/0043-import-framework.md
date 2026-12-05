@@ -1,6 +1,6 @@
 # Spec 0043: Phase 2's P2-S2, the import framework
 
-**Status:** **Approved by the owner on 2026-11-30, all as written** (Q1 to Q18, ADR-040). **PR 0 merged** (#212; its decisions Q-01 to Q-04 approved by the owner on 2026-12-01). **PR A** (the engine and the org-units importer) is built, for review ("PR A: what was built", below).
+**Status:** **Approved by the owner on 2026-11-30, all as written** (Q1 to Q18, ADR-040). **PR 0 merged** (#212; its decisions Q-01 to Q-04 approved by the owner on 2026-12-01). **PR A merged** (#215; Q-A1 approved 2026-12-01, Q-A2 to Q-A6 on 2026-12-02). **PR B merged** (#216; Q-B1 to Q-B7 approved by the owner on 2026-12-04). **Done (2026-12-04):** released as `95ab35e`, deployed, and criterion 13 checked on the stack by the owner (see "Done", below).
 **Phase:** 2, slice **P2-S2** of [spec 0040](0040-phase-2-institution-setup.md) ("The import framework").
 **Builds on:**
 
@@ -317,7 +317,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - the integration test (download, fill in, upload, straight to the check; the guard still refuses a skipped step; a lecturer gets 404);
   - E2E on desktop and phone with axe (the template filled in and added after a step-up; a sheet of their own matched on the bridge; a lecturer has no Imports). The E2E needs ClamAV: uploads are scanned.
 
-### Decisions made while building PR B, for the owner's approval
+### Decisions made while building PR B (approved by the owner on 2026-12-04)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -334,8 +334,8 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 - ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
 - ~~Approve or change Q-01 to Q-04 (PR 0).~~ Approved 2026-12-01.
 - ~~Approve or change Q-A2 to Q-A6 (PR A).~~ Approved 2026-12-02.
-- Approve or change Q-B1 to Q-B7 (PR B).
-- After the release and deploy: criterion 13 on the stack.
+- ~~Approve or change Q-B1 to Q-B7 (PR B).~~ Approved 2026-12-04.
+- ~~After the release and deploy: criterion 13 on the stack.~~ Passed 2026-12-04.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets. S2 is built and tested on the synthetic set until they arrive.
 
 ## Size
@@ -361,3 +361,13 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 - **Updating existing records by import** (Q9). An importer that updates comes with its own spec and decisions.
 - **The console's import monitor screen** (S8).
 - **Scheduled or recurring imports, and imports by API from other systems.**
+
+## Done: the release, the deploy and criterion 13
+
+- **Released and deployed on 2026-12-04** as `95ab35e` (record `releases/2026-12-04-95ab35e.json`), with the 2026-12-01 base images (#213) and PR 0, PR A and PR B:
+  - five images built, scanned, signed, attested and verified offline;
+  - the five running on the stack are the release's own digests;
+  - every shard has the tenant migrations through `20261202120000_import_template`, and the platform's through `20261201120000_tenant_import`;
+  - the stack's five Vault tokens were renewed, to 2027-01-05.
+- **Criterion 13, the owner's check on the stack, passed (2026-12-04):** a small structure sheet imported into `demo-uni`, checked in the preview, added, and found on the Structure page; the same file again added nothing. The stack's ClamAV was started for the check and stopped after (spec 0019 D10).
+- **Still open with S2:** Step 2 (Q18) drops `org_unit`'s old columns once both rollback releases are PR 0's or later. After this deploy they are `0460be6` and `e94e732`, so it waits for the second release after this one. Q-A4's batched commit and 50,000-row test are S3's ([spec 0044](0044-staff.md) Q19).
