@@ -91,6 +91,26 @@ const state = (name) => {
     return '';
   }
 };
+/**
+ * A container that must refuse to start: run detached and waited for at most 60 s. Attached, a timed-out `docker run`
+ * passes the stop on to the container and keeps waiting, so a container that never exits hung the whole job; `docker
+ * wait` simply ends. Resolves its exit status (null: still running) and its output. One that exited is removed here; one
+ * still running is left for the clean-up below, after its logs are shown.
+ */
+function refusal(name, opts) {
+  const { args, env } = dockerRun({ ...opts, name, detach: true });
+  names.push(name);
+  const r = docker(args, { env });
+  if (r.status !== 0) throw new Error(`docker run ${name} failed: ${(r.stderr ?? '').trim()}`);
+  const w = spawnSync('docker', ['wait', name], { encoding: 'utf8', timeout: DOCKER_MS });
+  const status = w.status === 0 && /^\d+$/.test((w.stdout ?? '').trim()) ? Number(w.stdout.trim()) : null;
+  const out = logs(name);
+  if (status !== null) {
+    spawnSync('docker', ['rm', '-f', '-v', name], { timeout: DOCKER_MS });
+    names.splice(names.indexOf(name), 1);
+  }
+  return { status, out };
+}
 /** GET; resolves the status, or 0 when nothing answered. `full` resolves { status, headers, body } instead. */
 const get = (port, path, host = HOST, full = false) =>
   new Promise((resolve) => {
@@ -171,11 +191,9 @@ try {
   for (const [what, cmd] of [['API', []], ['worker', WORKER_CMD]]) {
     const name = `uv-smoke-plain-${what.toLowerCase()}${runSuffix()}`;
     step(`${what} with a plaintext VAULT_ADDR`);
-    const { args, env } = dockerRun({ name, image: API_IMAGE, extra: { PORT: '8091', HOST: '127.0.0.1', VAULT_ADDR: 'http://127.0.0.1:8200' }, cmd });
-    const r = spawnSync('docker', args, { env, encoding: 'utf8', timeout: 60_000 });
-    spawnSync('docker', ['rm', '-f', '-v', name], { timeout: DOCKER_MS }); // only if it outlived the timeout
-    if (r.status === 0 || r.status === null) problems.push(`${what} with a plaintext VAULT_ADDR did not refuse to start (exit ${String(r.status)})`);
-    else if (!`${r.stdout}${r.stderr}`.includes('VAULT_ADDR must be https://')) problems.push(`${what} with a plaintext VAULT_ADDR exited ${String(r.status)}, but not for the plaintext rule`);
+    const r = refusal(name, { image: API_IMAGE, extra: { PORT: '8091', HOST: '127.0.0.1', VAULT_ADDR: 'http://127.0.0.1:8200' }, cmd });
+    if (r.status === 0 || r.status === null) problems.push(`${what} with a plaintext VAULT_ADDR did not refuse to start (${r.status === null ? 'still running after 60 s' : 'exit 0'})`);
+    else if (!r.out.includes('VAULT_ADDR must be https://')) problems.push(`${what} with a plaintext VAULT_ADDR exited ${String(r.status)}, but not for the plaintext rule`);
   }
 
   // Spec 0027 P-A2: handed a tenant credential (named, never shown), the platform API refuses to start.
@@ -183,11 +201,9 @@ try {
     const name = `uv-smoke-platform-tenant${runSuffix()}`;
     step('the platform API with a tenant credential');
     const extra = { PORT: '8094', HOST: '127.0.0.1', CONSOLE_DATABASE_URL, CONSOLE_ALLOWLIST: '127.0.0.1', ...PLATFORM_SETTINGS, PLATFORM_DATABASE_URL: CONSOLE_DATABASE_URL };
-    const { args, env } = dockerRun({ name, image: API_IMAGE, extra, cmd: PLATFORM_CMD, own: true });
-    const r = spawnSync('docker', args, { env, encoding: 'utf8', timeout: 60_000 });
-    spawnSync('docker', ['rm', '-f', '-v', name], { timeout: DOCKER_MS }); // only if it outlived the timeout
-    const out = `${r.stdout}${r.stderr}`;
-    if (r.status === 0 || r.status === null) problems.push(`the platform API with a tenant credential did not refuse to start (exit ${String(r.status)})`);
+    const r = refusal(name, { image: API_IMAGE, extra, cmd: PLATFORM_CMD, own: true });
+    const out = r.out;
+    if (r.status === 0 || r.status === null) problems.push(`the platform API with a tenant credential did not refuse to start (${r.status === null ? 'still running after 60 s' : 'exit 0'})`);
     else if (!out.includes('PLATFORM_DATABASE_URL: set, but the platform API holds no tenant or app credential')) problems.push(`the platform API with a tenant credential exited ${String(r.status)}, but not for that rule`);
     else if (out.includes(CONSOLE_DATABASE_URL)) problems.push('the platform API printed a database URL while refusing it');
   }
