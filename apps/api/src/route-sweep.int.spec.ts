@@ -1297,6 +1297,40 @@ const DECLS: Record<RouteKey, Decl> = {
       };
     },
   },
+  // Spec 0044 Q23: the values a mapping's catalogue fields hold, and the name splits confirmed. Any importer's import
+  // answers them (an org import has neither: an empty list, nothing to confirm).
+  'GET /api/v1/imports/:id/values': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/imports/${randomUUID()}/values`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'PREVIEW_READY');
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/imports/${id}/values`, cookie: orgA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toEqual({ data: [] });
+        },
+      };
+    },
+  },
+  'POST /api/v1/imports/:id/names': {
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/imports/${randomUUID()}/names`, ...(cookie ? { cookie } : {}), body: { all: true }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const id = await importAt(orgA, 'PREVIEW_READY');
+      return {
+        req: { method: 'POST', host: A, url: `/api/v1/imports/${id}/names`, cookie: orgA.session, body: { all: true }, headers: { 'if-match': '"v0"' } },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, state: 'PREVIEW_READY', held: null });
+          expect(await db('A').auditEvent.count({ where: { action: 'import.names.confirmed', entityId: id } })).toBe(1);
+        },
+      };
+    },
+  },
   'GET /api/v1/imports/:id/report': {
     auth: 'session',
     classes: [],
@@ -2264,6 +2298,8 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'PUT /api/v1/imports/:id/mapping': { role: 'REGISTRAR', body: { sheet: 0, headerRow: 1, layout: { kind: 'list', name: { column: 0 }, defaultTypeId: randomUUID() } }, headers: { 'if-match': '"v0"' } },
     'GET /api/v1/imports/:id/rows': { role: 'REGISTRAR' },
     'GET /api/v1/imports/:id/report': { role: 'REGISTRAR' },
+    'GET /api/v1/imports/:id/values': { role: 'REGISTRAR' },
+    'POST /api/v1/imports/:id/names': { role: 'REGISTRAR', body: { all: true }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/imports/:id/commit': { role: 'REGISTRAR', stepUp: true, body: { takesEffect: lagosToday(new Date()), skipRowsInError: false }, headers: { 'if-match': '"v0"', 'idempotency-key': randomUUID() } },
     'POST /api/v1/imports/:id/cancel': { role: 'REGISTRAR' },
     'DELETE /api/v1/import-mappings/:id': { role: 'REGISTRAR' },
