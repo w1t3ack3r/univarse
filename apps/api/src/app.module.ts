@@ -48,6 +48,7 @@ import { GovernanceService } from './modules/staff/governance.service.js';
 import { StaffGrantsService } from './modules/staff/grants.service.js';
 import { StaffController } from './modules/staff/staff.controller.js';
 import { StaffService } from './modules/staff/staff.service.js';
+import { StaffImporter } from './modules/staff/staff.importer.js';
 import { OrgController } from './modules/org/org.controller.js';
 import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
 import { ImporterRegistry } from './modules/imports/importer.js';
@@ -168,6 +169,8 @@ export class AppModule {
         StaffGrantsService,
         StaffCatalogueService,
         GovernanceService,
+        // Spec 0044 Q23: the staff importer, registered with the import framework.
+        StaffImporter,
         overrides.settingsRegistry
           ? { provide: SETTINGS_REGISTRY, useValue: overrides.settingsRegistry }
           : settingsRegistryProvider,

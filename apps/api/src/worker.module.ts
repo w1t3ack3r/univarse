@@ -41,6 +41,11 @@ import { ImporterRegistry } from './modules/imports/importer.js';
 import { PolicyService } from './modules/identity/policy.js';
 import { OrgUnitService } from './modules/org/org-units.service.js';
 import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
+import { AppointmentsService } from './modules/staff/appointments.service.js';
+import { StaffAuthority } from './modules/staff/authority.js';
+import { StaffDirectory } from './modules/staff/directory.js';
+import { StaffImporter } from './modules/staff/staff.importer.js';
+import { StaffService } from './modules/staff/staff.service.js';
 import { ProvisioningQueue } from './modules/provisioning/provisioning-queue.js';
 import { PROVISIONING_OPEN_KEYS, ProvisioningRunner, TENANT_KEYS } from './modules/provisioning/provisioning-runner.js';
 
@@ -142,6 +147,12 @@ export class WorkerModule {
         OrgUnitService,
         ImporterRegistry,
         OrgUnitsImporter,
+        // Spec 0044 Q24: the staff importer's batched commit runs here, through the staff and appointment use cases.
+        StaffDirectory,
+        StaffAuthority,
+        StaffService,
+        AppointmentsService,
+        StaffImporter,
         ImportMirror,
         ImportRunner,
         // Spec 0039 Q11: every shard's health, once a minute, for the console's Shards page.
