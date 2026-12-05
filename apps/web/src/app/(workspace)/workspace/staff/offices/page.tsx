@@ -9,6 +9,7 @@ import { TermLanes, WINDOW, type Bar, type Lane } from '../TermLanes';
 import { addDays, count, ENDING_DAYS, instant, isUuid, param, place, today, type Appointment } from '../words';
 import { Appoint, AppointHere } from './Appoint';
 import { OfficeFilter } from './OfficeFilter';
+import { underOf } from './under';
 import '../staff.css';
 
 export const metadata: Metadata = { title: 'Offices' };
@@ -21,7 +22,8 @@ type View = 'all' | 'vacant' | 'ending';
 /**
  * Spec 0044 PR C, Offices (Q27): each office's holders by unit, drawn as time (the owner's refinement), the vacancies,
  * the acting covers and the terms ending in the next 60 days. Q21: a viewer sees today's holders; covers, ended terms
- * and reasons are for those who make appointments. Appointing, ending, extending and cancelling are theirs too.
+ * and reasons are for those who make appointments. Appointing, ending, extending and cancelling are theirs too. A unit
+ * filter (the owner's, for long lists on a phone) shows a unit's offices and those of the units under it.
  */
 export default async function OfficesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireSession();
@@ -29,12 +31,13 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
   const appointer = me.permissions.includes('staff.appointment.manage') || (me.unitPermissions ?? []).includes('staff.appointment.manage');
   const view: View = param(sp, 'ending') ? 'ending' : param(sp, 'vacant') ? 'vacant' : 'all';
   const officeId = isUuid(param(sp, 'officeId')) ? param(sp, 'officeId') : undefined;
+  const unitId = isUuid(param(sp, 'unitId')) ? param(sp, 'unitId') : undefined;
 
   const [offices, vacancies, unitTypes, units] = await Promise.all([
     serverGet((api) => api.GET('/api/v1/offices')),
     serverGet((api) => api.GET('/api/v1/offices/vacancies')),
     appointer ? serverGet((api) => api.GET('/api/v1/org/unit-types')) : null,
-    appointer ? serverGet((api) => api.GET('/api/v1/org/units')) : null,
+    serverGet((api) => api.GET('/api/v1/org/units')),
   ]);
   if (offices.status === 403 || offices.status === 404) notFound();
 
@@ -57,10 +60,14 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
   const t = today();
   const from = addDays(t, -WINDOW.back);
   const soon = addDays(t, ENDING_DAYS);
-  const shown = all.filter((a) => !a.cancelled && (a.endsOn === null || a.endsOn >= from) && (!a.endedAt || a.endedAt.slice(0, 10) >= from));
+  const unitList = units.status === 200 && units.data ? units.data.data : [];
+  // The chosen unit and every unit under it (the tree's parent links); no unit chosen: everything.
+  const within = unitId ? underOf(unitId, unitList) : null;
+  const inUnit = (u: { id: string } | null) => within === null || (u !== null && within.has(u.id));
+  const shown = all.filter((a) => !a.cancelled && (a.endsOn === null || a.endsOn >= from) && (!a.endedAt || a.endedAt.slice(0, 10) >= from) && inUnit(a.unit));
   const running = (a: Appointment) => !a.endedAt && a.startsOn <= t && (a.endsOn === null || a.endsOn >= t);
   const endingSoon = (a: Appointment) => running(a) && a.endsOn !== null && a.endsOn <= soon;
-  const vacant = (vacancies.status === 200 && vacancies.data ? vacancies.data.data : []).filter((v) => !officeId || v.office.id === officeId);
+  const vacant = (vacancies.status === 200 && vacancies.data ? vacancies.data.data : []).filter((v) => (!officeId || v.office.id === officeId) && inUnit(v.unit));
   const officeList = offices.status === 200 && offices.data ? offices.data.data : [];
   const order = new Map(officeList.map((o, i) => [o.id, i]));
 
@@ -87,7 +94,7 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
   }
   for (const v of vacant) lane(v.office, v.unit).vacant = true;
   const unitTypeKey = new Map((unitTypes?.status === 200 && unitTypes.data ? unitTypes.data.data : []).map((u) => [u.id, u.key]));
-  const appointable = units?.status === 200 && units.data ? units.data.data.filter((u) => u.parentId !== null && u.state === 'ACTIVE').map((u) => ({ id: u.id, name: u.name, code: u.code, typeKey: u.typeId ? (unitTypeKey.get(u.typeId) ?? null) : null })) : [];
+  const appointable = appointer ? unitList.filter((u) => u.parentId !== null && u.state === 'ACTIVE').map((u) => ({ id: u.id, name: u.name, code: u.code, typeKey: u.typeId ? (unitTypeKey.get(u.typeId) ?? null) : null })) : [];
   const runningOf = (key: string) => shown.filter((a) => `${a.office.id}:${a.unit?.id ?? ''}` === key && running(a));
 
   let list = [...lanes.values()];
@@ -116,7 +123,7 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
       {label}
     </Link>
   );
-  const officeQ = officeId ? `officeId=${officeId}` : '';
+  const officeQ = [officeId ? `officeId=${officeId}` : '', unitId ? `unitId=${unitId}` : ''].filter(Boolean).join('&');
   const withQ = (extra: string) => `/workspace/staff/offices?${[officeQ, extra].filter(Boolean).join('&')}`;
 
   return (
@@ -141,7 +148,14 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
             {tab('vacant', `Vacant (${String(vacantCount)})`, withQ('vacant=1'))}
             {tab('ending', `Ending in ${String(ENDING_DAYS)} days (${String(endingCount)})`, withQ(`ending=${String(ENDING_DAYS)}`))}
           </nav>
-          <OfficeFilter offices={officeList} officeId={officeId ?? null} view={view} ending={ENDING_DAYS} />
+          <OfficeFilter
+            offices={officeList}
+            units={unitList.filter((u) => u.parentId !== null && u.state !== 'ARCHIVED')}
+            officeId={officeId ?? null}
+            unitId={unitId ?? null}
+            view={view}
+            ending={ENDING_DAYS}
+          />
         </div>
 
         {failed ? <Notice requestId={failed}>Some appointments couldn’t be loaded. Reload the page to try again.</Notice> : null}
@@ -151,7 +165,7 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
             <TermLanes lanes={list} today={t} label="Offices and their holders over time" />
           ) : (
             <p className="person__none">
-              {view === 'vacant' ? 'No office is vacant.' : view === 'ending' ? `No term ends in the next ${String(ENDING_DAYS)} days.` : 'No one holds an office yet.'}
+              {view === 'vacant' ? 'No office is vacant.' : view === 'ending' ? `No term ends in the next ${String(ENDING_DAYS)} days.` : unitId ? 'No one holds an office in this unit or under it.' : 'No one holds an office yet.'}
             </p>
           )}
           <p className="lanes__key">

@@ -88,9 +88,23 @@ export function Roll({
     }
   };
 
+  // What the last invite did stays in view, also when it emptied the list (the "not invited yet" worklist does).
+  const notices = (
+    <>
+      {done ? (
+        <Notice tone="success">
+          <span role="status">{done}</span>
+        </Notice>
+      ) : null}
+      {problem ? <Notice requestId={problem.requestId}>{problem.code ? messageFor(problem.code) : problem.message}</Notice> : null}
+    </>
+  );
+
   if (rows.length === 0) {
     return (
-      <Card className="roll__empty">
+      <>
+        {notices}
+        <Card className="roll__empty">
         <span className="uv-icon-tile">
           <Users />
         </span>
@@ -104,18 +118,14 @@ export function Roll({
                 : 'Staff appear here once the Registry adds them.'}
           </p>
         </div>
-      </Card>
+        </Card>
+      </>
     );
   }
 
   return (
     <div className="roll__body" data-choosing={chosen.size > 0 ? '' : undefined}>
-      {done ? (
-        <Notice tone="success">
-          <span role="status">{done}</span>
-        </Notice>
-      ) : null}
-      {problem ? <Notice requestId={problem.requestId}>{problem.code ? messageFor(problem.code) : problem.message}</Notice> : null}
+      {notices}
       {manager && can.length > 0 ? (
         <div className="roll__bar">
           <label className="roll__check">

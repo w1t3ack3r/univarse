@@ -417,7 +417,7 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
   - **bulk invite:** a manager chooses rows (or everyone on the page who can be invited); "Invite N people" turns lime while "Import staff" steps back; a fresh step-up; the result in words ("2 invitations sent. Not sent: 1 has no email");
   - a viewer (an HOD, a Dean) sees the roll of their units with no account column, no selection, no Import and no Staff settings (Q20).
 - **A staff member's page:** an initials tile, the name, the number, the service chip and the exact status, the account and its holds (a manager's); the record's facts (email, phone, grade and employment for a manager only); units; offices as lanes; governance bodies; roles with their source (`identity.role.assign`); the history (a manager's: integrity signals, changes, units, holds). A manager's actions: invite, change the email (held for a second person when it must be), change the record (only what changed, from a day, with a reason), add a unit, end a joint unit. A grantor grants and revokes roles.
-- **Offices** (`/workspace/staff/offices`): a lane per office and unit, 120 days back to 240 ahead, today marked, the next 60 days shaded. A term is deep green, an acting term lime-wash with a deep edge, a cover on a second row of the same lane, an ended term deep-soft; a vacant lane is hatched. Pills: every office, vacant, ending in 60 days; and a filter by office. An appointer appoints (the lime "Appoint someone", or a lane's own "Appoint someone" / "Appoint an acting cover"), and ends, extends or cancels a term in a panel under the lanes. On a phone the lanes read as a list.
+- **Offices** (`/workspace/staff/offices`): a lane per office and unit, 120 days back to 240 ahead, today marked, the next 60 days shaded. A term is deep green, an acting term lime-wash with a deep edge, a cover on a second row of the same lane, an ended term deep-soft; a vacant lane is hatched. Pills: every office, vacant, ending in 60 days; and filters by office and by unit (a unit with the units under it; C13). An appointer appoints (the lime "Appoint someone", or a lane's own "Appoint someone" / "Appoint an acting cover"), and ends, extends or cancels a term in a panel under the lanes. On a phone the lanes read as a list.
 - **Governance bodies**, a body's page (its members, add, end, rename, archive), **email changes to approve**, and **Staff settings** (the catalogues and the offices, each entry editable in place; an office's role from `GET /staff/roles`, never one that grants roles).
 - **The Structure page's unit** gains **Leadership** (who holds each office there, acting ones marked, and its vacancies) and **Staff** (the first 8, then "See them all in Staff"), for `staff.profile.view` over the unit. Hidden in "as at" mode and on the institution itself.
 - **Imports:** "Import staff" on Staff and on Imports. The staff bridge (fields in groups; the names as parts or one column; a field's value maps kept while its column is unchanged); **values to match** (each value UniVarse doesn't have, with its rows; a suggested rank chosen already; "Leave it empty"); **names to confirm** (the proposed splits, "All N splits are right"); the add held while either waits; a batched commit's progress ("2 of 3 batches done"); done: "N staff added", nobody emailed yet, and the link to the not-invited list.
@@ -425,10 +425,11 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
 - **Tests:**
   - `staff.int.spec.ts` [12] (5): the desk's counts and their edges (the 60th day in, the 61st out, an ended term out, one's own held change out), a unit-scoped manager's desk, a viewer's nulls, a Lecturer refused, another institution's own; vacancies (a substantive holder fills one, a future term doesn't, a vacancy's acting holder, a unit viewer's, a Lecturer refused, another institution's); role options; `?invitable=`. Mutation-checked: 7 of 7 caught;
   - the route sweep's three new routes;
-  - `apps/web/e2e/staff.e2e.ts`: acceptance 18 on desktop and phone with axe, and a sweep of the other Staff pages with axe;
+  - `apps/web/e2e/staff.e2e.ts`: acceptance 18 on desktop and phone with axe (it also filters Offices to the run's department, and checks that what an invite did stays in view once the "not invited yet" list is empty), and a sweep of the other Staff pages with axe;
+  - `offices/under.spec.ts` (4): the unit filter's tree walk (any depth, not the units beside or above, a leaf, a loop in the links), mutation-checked 2 of 2;
   - `nav.spec.ts`: Staff for a unit viewer; a link needing any of several permissions.
 
-### Decisions made while building PR C (approved by the owner on 2026-12-05)
+### Decisions made while building PR C (C1 to C12 approved by the owner on 2026-12-05; C13 for approval)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -444,6 +445,7 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
 | C10 | **A unit's value map uses its code when it has one**, else its name. | Unit names repeat across faculties; codes don't. |
 | C11 | **The unit panel's Leadership and Staff are today's only:** hidden in "as at" mode and on the institution itself. | The lists are of today; the institution's own offices are on Offices. |
 | C12 | **The E2E's people stay in `demo-uni`** (staff are never deleted), named with the run's tag, in a department of the run's own that is archived at the end. Their terms are ended through the screens, and the account the run activated is disabled. | The record keeps every person (Q4); the run leaves no one in office and no account that can sign in. |
+| C13 | **Offices filters by unit as well as by office** (asked for by the owner on 2026-12-05): a unit shows its own lanes and those of every unit under it, from the tree's parent links; it combines with the office filter and the pills. Only ids go in the address. The filter is on the page, over the lanes already loaded in the caller's scope; no new API. | With a whole institution's offices, a phone's list of lanes is long; a dean or a registrar looks at one faculty or department at a time. |
 
 ## The owner's steps
 
@@ -451,6 +453,7 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
 - ~~Approve PR A's decisions A1 to A19.~~ Approved 2026-12-05.
 - ~~Approve or change PR B's decisions B1 to B16.~~ Approved 2026-12-05.
 - ~~Approve or change PR C's decisions C1 to C12.~~ Approved 2026-12-05.
+- Approve or change C13 (the unit filter on Offices).
 - **Check the seeded defaults against how the pilot institution works:**
   - the office → role defaults (Q15);
   - each role's grantable scopes (Q14);

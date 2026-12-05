@@ -138,6 +138,9 @@ test('[P2-S3] the Registrar imports and invites staff, appoints an HOD and an ac
   await page.getByLabel('Choose everyone on this page who can be invited (3)').check();
   await page.getByRole('button', { name: 'Invite 3 people' }).click();
   await thenStepUpIfAsked(page, registrar, page.getByText('3 invitations sent.'));
+  // The worklist empties; what the invite did stays above it.
+  await expect(page.getByRole('heading', { name: 'No one matches' })).toBeVisible();
+  await expect(page.getByText('3 invitations sent.')).toBeVisible();
   expect(await seriousA11y(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('staff-invited.png'), fullPage: true });
 
@@ -205,7 +208,14 @@ test('[P2-S3] the Registrar imports and invites staff, appoints an HOD and an ac
 
   await page.goto(`${DEMO}/workspace/staff/offices`);
   await appoint(people.acting, true);
+  // The unit filter: the run's department alone (ids only in the address).
+  await page.getByLabel('Unit, with the units under it').selectOption({ label: `${deptName} (${code})` });
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(page).toHaveURL(/[?&]unitId=[0-9a-f-]{36}/);
+  const offices = page.url();
   const lane = page.locator('li.lane').filter({ hasText: deptName }).filter({ hasText: 'Head of Department' });
+  await expect(lane).toHaveCount(1);
+  await expect(page.locator('li.lane')).toHaveCount(await page.locator('li.lane').filter({ hasText: deptName }).count());
   await expect(lane.locator('.bar--term')).toContainText(short(people.hod));
   await expect(lane.locator('.bar--cover')).toContainText(short(people.acting));
   expect(await seriousA11y(page)).toEqual([]);
@@ -226,7 +236,7 @@ test('[P2-S3] the Registrar imports and invites staff, appoints an HOD and an ac
   await page.screenshot({ path: info.outputPath('staff-unit-leadership.png'), fullPage: true });
 
   // The close: the cover ends, then the term (the run leaves no one in office).
-  await page.goto(`${DEMO}/workspace/staff/offices`);
+  await page.goto(offices);
   const end = async (label: string, who: string) => {
     await lane.getByRole('button', { name: label }).click();
     await page.getByRole('button', { name: 'End it early' }).click();

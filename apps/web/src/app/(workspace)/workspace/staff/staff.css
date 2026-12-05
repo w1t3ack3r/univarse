@@ -841,6 +841,7 @@
 .lane__actions {
   display: flex;
   flex-wrap: wrap;
+  column-gap: var(--uv-space-4);
   margin-top: 2px;
 }
 .lane__actions .uv-btn--plain {
@@ -1060,12 +1061,27 @@ a.bar__who:focus-visible {
 .offices__filter {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--uv-space-3);
+}
+.offices__field {
+  display: grid;
+  gap: var(--uv-space-1);
 }
 .offices__filter .uv-field__input {
   width: auto;
   min-width: 220px;
+  max-width: 100%;
+}
+@media (max-width: 699px) {
+  .offices__filter,
+  .offices__field {
+    width: 100%;
+  }
+  .offices__filter .uv-field__input {
+    width: 100%;
+    min-width: 0;
+  }
 }
 .offices__appoint {
   display: grid;
