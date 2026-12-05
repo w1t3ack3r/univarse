@@ -750,7 +750,7 @@ SELECT l."tenant_id", b->>'key', b->>'name', upper(b->>'kind')::"GovernanceBodyK
        upper(b->>'scope')::"OfficeScope", (o.ord - 1)::int, CURRENT_TIMESTAMP
 FROM "staff_latest_profile" l, jsonb_array_elements(l."profile"->'governanceBodies') WITH ORDINALITY AS o(b, ord);
 
--- Q14, Q16: each system role's scopes and direct-grant rules, by key (packages/domain's ROLE_GRANT_DEFAULTS).
+-- Q14, Q16: each system role's scopes and direct-grant rules, by key (packages/contracts' SYSTEM_ROLE_GRANT_RULES).
 UPDATE "role" r SET "grantable_at" = g.scopes::"ScopeType"[], "direct_grant" = g.direct, "grantable_unit_kinds" = g.kinds::"UnitTypeKind"[],
        "updated_at" = CURRENT_TIMESTAMP
 FROM (VALUES
@@ -876,7 +876,9 @@ CREATE TRIGGER "account_hold_guard" BEFORE UPDATE ON "account_hold" FOR EACH ROW
 CREATE FUNCTION univarse_role_assignment_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    IF NOT EXISTS (SELECT 1 FROM "role" r WHERE r."tenant_id" = NEW."tenant_id" AND r."id" = NEW."role_id" AND NEW."scope_type" = ANY (r."grantable_at")) THEN
+    -- A role the session can't see (another institution's) is left to RLS's WITH CHECK and the foreign key, which run
+    -- after this trigger: refused there, with their own errors.
+    IF EXISTS (SELECT 1 FROM "role" r WHERE r."tenant_id" = NEW."tenant_id" AND r."id" = NEW."role_id" AND NOT (NEW."scope_type" = ANY (r."grantable_at"))) THEN
       RAISE EXCEPTION 'role_assignment: the role isn''t granted at scope %', NEW."scope_type" USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;

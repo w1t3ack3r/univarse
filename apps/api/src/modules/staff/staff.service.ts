@@ -601,7 +601,8 @@ export class StaffService {
       ]);
     }
     for (const l of e.liftHolds) {
-      if (await liftHold(tx, s.userId, l.reason, l.why, c.actorId, c.now)) {
+      // A suspension superseded by a separation isn't news: the separation's own email says the account is held.
+      if ((await liftHold(tx, s.userId, l.reason, l.why, c.actorId, c.now)) && l.why !== 'superseded_by_separation') {
         await notifyHolder(this.outbox, tx, c.tenant, s.userId, 'a hold on your account is lifted', [`A hold on your account has been lifted from ${effectiveOn}.`]);
       }
     }

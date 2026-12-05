@@ -4,7 +4,7 @@
 // governance bodies are the institution's (Q18). Step-up: by the permission's flag (appointments, grants, catalogues,
 // bodies), by the route (invitations), or by what a change does (statuses, numbers, held email changes).
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
-import { StaffOps } from '@univarse/contracts';
+import { CatalogueList, StaffOps } from '@univarse/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Contract } from '../../openapi/contract.js';
@@ -107,7 +107,10 @@ export class StaffController {
   @Put('staff/catalogues/:list/:key')
   @RequirePermission('staff.catalogue.manage')
   async saveEntry(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('list') list: string, @Param('key') key: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
-    const l = parse(z.object({ list: z.enum(['categories', 'cadres', 'ranks', 'grades', 'employment-types', 'employment-statuses']) }), { list }).list;
+    // The contract's 404 for a list that isn't one (a path value is never a 400).
+    const known = CatalogueList.safeParse(list);
+    if (!known.success) throw new ProblemError(404, 'resource.not_found', 'Not found');
+    const l = known.data;
     const parsed = parse(StaffOps.saveStaffCatalogueEntry.body, body);
     return withEtag(reply, await this.catalogue.saveEntry(tenant, actor, l, key, requireIfMatch(req.headers['if-match']), parsed, meta(req)));
   }
