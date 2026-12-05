@@ -264,10 +264,11 @@ const MAX_TITLE = 30;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 
 const key = (v: string) => collapseSpaces(v).toLowerCase();
-const keyAsKey = (v: string) =>
-  key(v)
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+/** A value as a key: runs of other characters become one `_`, so at most one is left at each end, and it's dropped. */
+const keyAsKey = (v: string) => {
+  const k = key(v).replace(/[^a-z0-9]+/g, '_');
+  return k.slice(k.startsWith('_') ? 1 : 0, k.endsWith('_') ? -1 : undefined);
+};
 
 // ─── Cells
 
@@ -734,7 +735,10 @@ export function planStaffImport(
         ? oc.value === null
           ? []
           : [oc.value]
-        : oc.raw.split(/\s*[/;,&+]\s*/).filter(Boolean);
+        : oc.raw
+            .split(/[/;,&+]/)
+            .map((x) => x.trim())
+            .filter(Boolean);
       if (oc.mapped && oc.value === null) values.note('office', oc.raw, 'mapped', null, null);
       for (const part of parts) {
         const pc = oc.mapped

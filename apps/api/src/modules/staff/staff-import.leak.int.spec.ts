@@ -110,7 +110,7 @@ async function call(host: string, method: 'GET' | 'POST' | 'PUT', url: string, o
 const cookieOf = (cookies: string[], name: string) => (cookies.find((c) => c.startsWith(`${name}=`) && c.length > name.length + 10) ?? '').split(';')[0] ?? '';
 
 /** Letters only, so a marker passes a name's checks: 16 random letters. */
-const letters = () => [...randomBytes(16)].map((b) => String.fromCharCode(97 + (b % 26))).join('');
+const letters = () => Array.from({ length: 16 }, () => String.fromCharCode(97 + randomInt(26))).join('');
 
 describe('[17] values never reach logs or traces', () => {
   it('a marker name, email and phone, through the importer, the routes’ errors and the worker, appear in no log line and no span', async () => {
