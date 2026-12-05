@@ -1,6 +1,6 @@
 # Spec 0044: Phase 2's P2-S3, staff
 
-**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). PR A (the model and the API) is next. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
+**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A merged** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B built** (the staff importer; acceptance 12 to 17), its decisions B1 to B16 for the owner's approval. Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
 **Phase:** 2, slice **P2-S3** of [spec 0040](0040-phase-2-institution-setup.md) ("Staff").
 **Builds on:**
 
@@ -322,9 +322,93 @@ Each PR meets its own criteria before it's merged; PR A isn't done because its r
 
 **L, about 4 weeks** (spec 0040 said L; the first draft said 3). Revision 1 adds the transition table, account holds, acting covers, the grant history, role scopes, held email changes and per-batch re-checks. PR A is the largest: about 2 weeks.
 
+## PR A: what was built
+
+PR A ([#218](https://github.com/w1t3ack3r/univarse/pull/218)) built acceptance 1 to 11: the staff rules in `packages/domain/src/staff`, the 18 tenant tables of `20261204120000_staff` with their projection, and the API (profiles, units, held email changes, invitations, the status table and account holds, catalogues, offices, appointments and acting covers, direct grants, governance bodies). The purge, the test cleanup and the export catalogue know the new tables.
+
+### Decisions made while building PR A (approved by the owner on 2026-12-05)
+
+| # | Decision |
+| --- | --- |
+| A1 | The grant rules live in `@univarse/contracts` (`SYSTEM_ROLE_GRANT_RULES`), next to the role permissions; a drift test holds the migration's seeded values to them. |
+| A2 | A conditional step-up (a staff-number, status or rank change) is the use case's 428, decided on the loaded record. |
+| A3 | A grant starts at `min(effective, now)`. A change never rewrites a grant row: it revokes it and adds one from now. An appointment starting today grants from the start of the Lagos day. |
+| A4 | The grant trigger checks `grantable_at` only for a role it can see, so a cross-tenant insert gets RLS's refusal. |
+| A5 | `role_assignment` DELETE is revoked from the app role: grants are revoked, never deleted. |
+| A6 | No "hold lifted" email when a suspension ends in separation: the hold is superseded, not lifted. |
+| A7 | An unknown catalogue list is 404. |
+| A8 | `PROGRAMME` is a data change only: the grant route takes `INSTITUTION` or `ORG_UNIT` in S3. |
+| A9 | Test fixtures grant unit-only roles on a department, never the root. |
+| A10 | A revocation from before the release gets `revoked_effective_at = revoked_at`; an account already disabled gets an `ADMINISTRATIVE` hold restoring to `PENDING_ACTIVATION`. |
+| A11 | The export includes the staff tables: `new_email` is exported, `creation_key` isn't. |
+| A12 | Q28's emails go only to accounts ever activated. |
+| A13 | Changing an office's role re-syncs its current and future appointments from now, and notifies their holders. |
+| A14 | A back-dated hold is an integrity signal, logged for people, never acted on automatically. |
+| A15 | `/auth/me` gains `unitPermissions`; the workspace shows a scoped page (Documents, Structure, Imports) for either list, and institution-level controls still read `permissions`. |
+| A16 | The file routes take their permission held at any scope (`RequireScopedPermission`); a file is decided by its owner. |
+| A17 | `staff.email_taken` is shared with the console; its message is neutral. |
+| A18 | The local `db:seed` creates data keys for the two drill tenants (development database only). |
+| A19 | The image smoke's refusal checks run detached and wait 60 s at most, showing the container's logs. |
+
+## PR B: what was built
+
+- **The engine gains what a staff list needs** (spec 0043's framework, nothing staff-specific in it):
+  - **value maps:** `GET /imports/{id}/values` lists each distinct value of the mapped catalogue fields, its rows, and whether it is an entry as written, mapped, suggested or unknown. The mapping's `values` (spec 0043's `FieldMap`) map a value to an entry, or to nothing;
+  - **name splits to confirm:** a row's `proposal` (the split UniVarse isn't sure of) and its `confirmed` copy; `POST /imports/{id}/names` (`If-Match`) confirms all or the rows given, audited as `import.names.confirmed`;
+  - **what holds a commit** (`held`: values not mapped, names not confirmed, counts only): the commit answers 422 `import.values_unmapped` or `import.names_unconfirmed`, rows in error skipped or not;
+  - **the batched commit** (an importer's `groups`, `narrow` and `tally`): before anything is written, every row not yet written is checked again and the groups packed, whole, into batches of about `IMPORT_BATCH_ROWS` (500) rows. Each batch is one transaction: the committer re-checked, its rows checked again, written through the records' use cases, marked done (`done_at`, write-once by trigger) and audited (`import.batch.committed`). The next pass resumes at the first batch not done. The final audit carries the tally (staff, accounts, appointments);
+  - **two ways a batched commit stops:** a group changed meanwhile sends the import back to its preview (`import.data_changed`, the row marked `import.row.changed_meanwhile`), the batches before it written; the committer's account or authority gone fails it (`import.committer_inactive`, `import.committer_not_permitted`), nothing more written;
+  - **cancel** stops a batched commit before its next batch;
+  - migration `20261206120000_staff_import` (expand only): five nullable `import_job` columns, four `import_row` columns, the guard allowing `COMMITTING` → `CANCELLED` and fixing a finished import's `batches_done`, and the done-mark trigger.
+- **The staff importer** (`staff.profiles`; its plan a pure function, `packages/domain/src/imports/staff-plan.ts`; the importer `apps/api/src/modules/staff/staff.importer.ts`):
+  - Q23's fields, with synonyms; names from their parts or a full name (certain: a comma, or one run of capitals; anything else proposed, the last word as surname); emails lower-cased; phones in E.164;
+  - a rank suggested only when exactly one rank's name or other title is abbreviated by the value, word by word or by initials; nothing else is ever suggested;
+  - Q24's groups by staff number, the first row's unit primary and the others joint; offices split on `/ ; , & +` and placed at the row's unit or the nearest ancestor of a type the office allows;
+  - the template: Staff (headings frozen, drop-downs of the institution's entries), How to fill this in, and Lists;
+  - the commit through `StaffService.createWithin` (which now takes the joint units) and `AppointmentsService.makeWithin`: accounts `PENDING_ACTIVATION`, nothing emailed.
+- **The reader's row limit counts the people:** a sheet may hold 20 rows above them (a title and its header, spec 0043 Q5), so a 50,000-person roll with its header is read.
+- **Tests:**
+  - the plan's unit tests (21);
+  - `staff-import.int.spec.ts` (9): acceptance 13 to 15 with a worker writing batches of 3 rows, the template, scope by unit and office, a Lecturer and another institution (404);
+  - `staff-import.speed.int.spec.ts` (16) and `staff-import.leak.int.spec.ts` (17);
+  - the route sweep's two new routes (326 in all);
+  - mutation-checked: 8 of 8 caught.
+- **Acceptance 16 and Q-A2's measurement** (locally): 50,000 staff rows were read in 11.8 s and checked in 9.1 s. Saved as Excel saves it (shared strings), the workbook's largest part is 14.1 MiB unpacked, 19.8 MiB in all: within the scanner's 25 MB and 100 MB. Written with every string inline (as our own writer does), its sheet part is 31.7 MiB, which the scanner would refuse. **The limits stay as they are** (decision B14).
+- **Acceptance 12, locally, with the owner's synthetic pilot set** (counts only; the set stays off GitHub):
+  - the structure first, by spec 0043's levels layout: 4 faculties, 20 departments (one without a code), a directorate and a centre;
+  - then the staff list. Its columns were matched by the importer's synonyms. The values were mapped as a person would on the bridge: 10 rank suggestions taken, 10 department spellings mapped to their units, 2 office spellings mapped, and the 5 employment terms and 1 office spelling with no matching office left as nothing;
+  - one row named an Examination Officer at a directorate. The university profile allows that office only at departments, so the row was in error ("can't be placed") until the office was also allowed at directorates, a setting (`PUT /offices/{key}`);
+  - the 178 proposed name splits were confirmed, and the commit wrote one batch;
+  - **the result matches the answer key:** 177 staff, every account `PENDING_ACTIVATION` and none emailed; the vacancy, the blank and total rows and the faculty headings not read; the joint appointee one person with two units, the first primary; every count by rank and by unit as the key gives it (a rank's other title counted as that rank);
+  - 46 appointments: 4 Deans at faculties, 20 Heads of Department and 19 Examination Officers at departments, 1 Examination Officer and 1 Director at the directorate, and 1 Director at the centre;
+  - **the same file again adds nothing** (177 people already there).
+
+### Decisions made while building PR B (for the owner's approval)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| B1 | **One column may feed more than one field**, each with its own value map (a roll's "Status" column mixing employment terms and leave). A value meant for the other field maps to nothing in this one. | The pilot's employment column holds a mix of terms (Q23). |
+| B2 | **A value not mapped holds the commit even when rows in error are skipped.** | Q23: every value must be mapped or exact. Skipping would otherwise drop a person silently because of a spelling. |
+| B3 | **A confirmation binds to the proposal it confirmed:** a new mapping that proposes another split asks again. | The person confirmed a particular split, not "whatever UniVarse proposes later". |
+| B4 | **Phones are kept in E.164.** A Nigerian number written with its leading 0 (11 digits) gets +234; `00` becomes +. Anything else, like an email that isn't one, is that row's error. | One form for every phone. A bad contact detail is fixed in the file, not imported half-right. |
+| B5 | **Offices in one cell are split on `/ ; , & +`.** | The pilot's "two offices in one cell" (Q24). |
+| B6 | **A person already there gets no appointment from the import.** Their differences are warnings, and appointments for them are made on the staff page. | Q23: the import never changes an existing person. |
+| B7 | **A person's rows are all or nothing:** one row in error puts the group's other rows in error too (`import.staff.group_in_error`). | Otherwise a joint appointee would be created without one of their units or offices, and the file's second row would then read "already there". |
+| B8 | **An office is appointed only where the committer may appoint**, at the office's unit and over the row's unit (`import.staff.office_not_permitted`). | Q14's scope against the loaded resource, for both units involved. |
+| B9 | **A group changed meanwhile returns the import to its preview; lost authority fails it.** A group whose units the committer's grants no longer cover is lost authority. | Q24 lets the person skip a changed group and continue. Q25 stops the import for good when its person may no longer run it. |
+| B10 | **A batched commit may be cancelled** while it runs: it stops before the next batch, and the batches written stay. The audit records how many. | The person keeps control of a long import. Each batch is whole, so stopping between batches leaves nothing half-written. |
+| B11 | **`import_job.tally`** keeps what the batches have created so far, for the final audit (Q26). | Each batch is its own transaction; the final audit can't count them in one. |
+| B12 | **`IMPORT_BATCH_ROWS`** (default 500, 1 to 5,000) sets the batch size `[CONFIG]`. A batch of whole groups may run past it. | Q24's "about 500 rows". The tests use 3, to put groups across batch boundaries. |
+| B13 | **The template has no Full name column**, only the name's parts, so its names need no confirmation. The bridge still offers Full name for a sheet of the institution's own. | A file made from UniVarse's template should go straight through. |
+| B14 | **The scanner's limits stay** at 25 MB a part and 100 MB in all. | A 50,000-row workbook as Excel saves it needs 14.1 MiB at most. One written with inline strings (31.7 MiB) is refused at upload. Saved again from Excel, or sent as CSV, it fits. |
+| B15 | **The reader allows 20 rows above an importer's limit** (a title and the header). | Otherwise a 50,000-person roll, with its header row, would be refused. |
+| B16 | **The test institutions' prefix `sim-`** joins the prune allowlist. | The staff import tests' own institutions, removed at the end. |
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q28, and T46.~~ Approved 2026-12-04 (revision 3).
+- ~~Approve PR A's decisions A1 to A19.~~ Approved 2026-12-05.
+- **Approve or change PR B's decisions B1 to B16.**
 - **Check the seeded defaults against how the pilot institution works:**
   - the office → role defaults (Q15);
   - each role's grantable scopes (Q14);

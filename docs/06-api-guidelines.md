@@ -122,10 +122,12 @@ GET  /api/v1/imports/{id}/sheets/{sheet}   → the first 50 rows, the suggested 
 PUT  /api/v1/imports/{id}/mapping          → 202 { state: "VALIDATING" }   (If-Match)
 GET  /api/v1/imports/{id}/rows?outcome=    → each row's outcome (paged)
 GET  /api/v1/imports/{id}/report           → the rows in error, as a CSV (formulas neutralised)
+GET  /api/v1/imports/{id}/values           → each distinct value of the mapped catalogue fields, and what it resolves to
+POST /api/v1/imports/{id}/names            → 200 ImportView: the proposed name splits confirmed (If-Match)
 POST /api/v1/imports/{id}/commit           → 202 { state: "COMMITTING" } (Idempotency-Key, If-Match, step-up)
 ```
 
-A file that is the importer's template filled in goes from `READING` straight to `VALIDATING`, with `mapping.fromTemplate` set (spec 0043 Q-B2). An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5).
+A file that is the importer's template filled in goes from `READING` straight to `VALIDATING`, with `mapping.fromTemplate` set (spec 0043 Q-B2). An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5). A commit is held (422) while a value isn't mapped (`import.values_unmapped`) or a proposed name split isn't confirmed (`import.names_unconfirmed`); a batched commit may be cancelled between batches, and stops back at the preview (`commitProblem`) or failed (`failure`) as [spec 0044](specs/0044-staff.md) Q24 and Q25 say.
 
 ## 9. Files
 

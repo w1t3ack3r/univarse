@@ -105,6 +105,45 @@ export class ImportsController {
     return this.imports.rows(tenant, actor, id, parse(ImportOps.listImportRows.query, query));
   }
 
+  /** Spec 0044 Q23: each distinct value of the mapped catalogue fields, for the bridge's value maps. */
+  @Contract(ImportOps.listImportValues)
+  @Get('imports/:id/values')
+  @Authenticated()
+  values(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+  ) {
+    return this.imports.values(tenant, actor, id);
+  }
+
+  /** Spec 0044 Q23: the proposed name splits, confirmed. */
+  @Contract(ImportOps.confirmImportNames)
+  @Post('imports/:id/names')
+  @Authenticated()
+  @HttpCode(200)
+  async confirmNames(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const expected = requireIfMatch(req.headers['if-match']);
+    return withEtag(
+      reply,
+      await this.imports.confirmNames(
+        tenant,
+        actor,
+        id,
+        expected,
+        parse(ImportOps.confirmImportNames.body, body),
+        meta(req),
+      ),
+    );
+  }
+
   /** Q15: the rows in error as a CSV; no-store, nosniff and the sandboxing CSP come from the global hook. */
   @Contract(ImportOps.getImportReport)
   @Get('imports/:id/report')

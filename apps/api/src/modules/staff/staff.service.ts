@@ -125,6 +125,8 @@ export interface CreateStaffInput extends CatalogueIds {
   email?: string | null | undefined;
   phone?: string | null | undefined;
   primaryUnitId: string;
+  /** Spec 0044 Q24: units of a joint appointment, started with the primary one (the staff import's groups). */
+  jointUnitIds?: readonly string[] | undefined;
   effectiveOn?: string | undefined;
 }
 
@@ -367,8 +369,33 @@ export class StaffService {
     const unit = await tx.orgUnit.findUnique({ where: { id: body.primaryUnitId }, select: UNIT_BRIEF });
     if (!unit) throw notFound('staff.unit_not_found');
     enforceOn(actor, 'staff.profile.manage', orgUnit(unit), 'staff.unit_not_found');
-    if (unit.parentId === null) throw problem(422, 'staff.unit_root', 'A staff member belongs to a unit within the institution.');
-    if (unit.state !== 'ACTIVE') throw problem(422, 'staff.unit_inactive', 'That unit isn’t active.');
+    if (unit.parentId === null)
+      throw problem(
+        422,
+        'staff.unit_root',
+        'A staff member belongs to a unit within the institution.',
+      );
+    if (unit.state !== 'ACTIVE')
+      throw problem(422, 'staff.unit_inactive', 'That unit isn’t active.');
+    // Joint units, each held to the primary one's rules (Q6).
+    const joint: string[] = [];
+    for (const jid of body.jointUnitIds ?? []) {
+      if (!UUID.test(jid)) throw notFound('staff.unit_not_found');
+      const j = await tx.orgUnit.findUnique({ where: { id: jid }, select: UNIT_BRIEF });
+      if (!j) throw notFound('staff.unit_not_found');
+      enforceOn(actor, 'staff.profile.manage', orgUnit(j), 'staff.unit_not_found');
+      if (j.parentId === null)
+        throw problem(
+          422,
+          'staff.unit_root',
+          'A staff member belongs to a unit within the institution.',
+        );
+      if (j.state !== 'ACTIVE')
+        throw problem(422, 'staff.unit_inactive', 'That unit isn’t active.');
+      if (j.id === unit.id || joint.includes(j.id))
+        throw problem(422, 'staff.unit_already', 'They’re already in that unit.');
+      joint.push(j.id);
+    }
     const ids = await this.catalogue(tx, body, null);
     const statusId = ids.statusId ?? (await tx.employmentStatus.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.tenantId, key: 'active' } }, select: { id: true } })).id;
     if (await tx.staffNumber.findUnique({ where: { tenantId_number: { tenantId: tenant.tenantId, number: staffNumber } }, select: { id: true } })) {
@@ -398,8 +425,33 @@ export class StaffService {
       },
       select: { id: true },
     });
-    await tx.staffNumber.create({ data: { tenantId: tenant.tenantId, number: staffNumber, staffId: profile.id } });
-    await tx.staffUnit.create({ data: { tenantId: tenant.tenantId, staffId: profile.id, unitId: unit.id, isPrimary: true, startsOn: calendarDay(effectiveOn), recordedAt: now, addedById: actor.userId } });
+    await tx.staffNumber.create({
+      data: { tenantId: tenant.tenantId, number: staffNumber, staffId: profile.id },
+    });
+    await tx.staffUnit.create({
+      data: {
+        tenantId: tenant.tenantId,
+        staffId: profile.id,
+        unitId: unit.id,
+        isPrimary: true,
+        startsOn: calendarDay(effectiveOn),
+        recordedAt: now,
+        addedById: actor.userId,
+      },
+    });
+    for (const jid of joint) {
+      await tx.staffUnit.create({
+        data: {
+          tenantId: tenant.tenantId,
+          staffId: profile.id,
+          unitId: jid,
+          isPrimary: false,
+          startsOn: calendarDay(effectiveOn),
+          recordedAt: now,
+          addedById: actor.userId,
+        },
+      });
+    }
     const initial: [StaffField, string | null | undefined][] = [
       ['staff_number', staffNumber],
       ['title', body.title],
@@ -426,7 +478,16 @@ export class StaffService {
       action: 'staff.created',
       entityType: 'staff_profile',
       entityId: profile.id,
-      after: { userId: user.id, unitId: unit.id, statusId, rankId: ids.rankId ?? null, effectiveOn, hasEmail: (body.email ?? null) !== null, ...(opts.importId ? { importId: opts.importId } : {}) },
+      after: {
+        userId: user.id,
+        unitId: unit.id,
+        ...(joint.length ? { jointUnitIds: joint } : {}),
+        statusId,
+        rankId: ids.rankId ?? null,
+        effectiveOn,
+        hasEmail: (body.email ?? null) !== null,
+        ...(opts.importId ? { importId: opts.importId } : {}),
+      },
       ...SessionService.auditMeta(opts.meta),
     });
     return profile.id;

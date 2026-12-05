@@ -343,13 +343,14 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
   {
     // Spec 0043: the institution's imports, as records: who, when, which file, the mapping, the counts.
     table: 'import_job',
-    columns: ['id', 'tenant_id', 'importer', 'file_id', 'file_sha256', 'state', 'created_by', 'created_at', 'sheets', 'mapping', 'rows', 'to_create', 'existing', 'skipped', 'errors', 'takes_effect', 'skip_errors', 'committed_by', 'committed_at', 'created_count', 'failure', 'commit_problem', 'attempts', 'lease_until', 'expires_at', 'ended_at', 'purge_after', 'rows_purged_at', 'updated_at', 'version'],
-    // A worker's claim on a step, and the commit request's key: meaningless outside the API.
-    excluded: { lease_token: 'plumbing', commit_key: 'plumbing' },
+    columns: ['id', 'tenant_id', 'importer', 'file_id', 'file_sha256', 'state', 'created_by', 'created_at', 'sheets', 'mapping', 'rows', 'to_create', 'existing', 'skipped', 'errors', 'takes_effect', 'skip_errors', 'committed_by', 'committed_at', 'created_count', 'failure', 'commit_problem', 'attempts', 'lease_until', 'expires_at', 'ended_at', 'purge_after', 'rows_purged_at', 'updated_at', 'version', 'batches', 'batches_done', 'held', 'tally'],
+    // A worker's claim on a step, and the commit request's key: meaningless outside the API. Spec 0044: the values the
+    // rows hold, summarised for the bridge, are the rows' (not exported either).
+    excluded: { lease_token: 'plumbing', commit_key: 'plumbing', value_summary: 'plumbing' },
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
       SELECT id::text, tenant_id::text, importer, file_id::text, file_sha256, state::text, created_by::text, created_at, sheets, mapping, rows, to_create, existing,
         skipped, errors, takes_effect, skip_errors, committed_by::text, committed_at, created_count, failure, commit_problem, attempts, lease_until, expires_at,
-        ended_at, purge_after, rows_purged_at, updated_at, version
+        ended_at, purge_after, rows_purged_at, updated_at, version, batches, batches_done, held, tally
       FROM import_job WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {

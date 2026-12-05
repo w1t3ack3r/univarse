@@ -23,32 +23,76 @@ export const FieldMap = z
   .object({ column: Column, cleanups: z.array(Cleanup).max(3).optional(), values: z.array(ValueMapEntry).max(200).optional() })
   .strict();
 
-export const OrgImportLayout = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('list'),
-      name: FieldMap,
-      code: FieldMap.optional(),
-      parent: FieldMap.optional(),
-      type: FieldMap.optional(),
-      description: FieldMap.optional(),
-      /** The type a unit takes when neither its type column nor its name gives one; without it, such a row is in error. */
-      defaultTypeId: Uuid.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('levels'),
-      levels: z
-        .array(z.object({ name: FieldMap, code: FieldMap.optional(), codeInName: z.boolean().optional(), typeId: Uuid }).strict())
-        .min(1)
-        .max(8),
-      type: FieldMap.optional(),
-      description: FieldMap.optional(),
-      fillDown: z.boolean().optional(),
-    })
-    .strict(),
+const OrgListLayout = z
+  .object({
+    kind: z.literal('list'),
+    name: FieldMap,
+    code: FieldMap.optional(),
+    parent: FieldMap.optional(),
+    type: FieldMap.optional(),
+    description: FieldMap.optional(),
+    /** The type a unit takes when neither its type column nor its name gives one; without it, such a row is in error. */
+    defaultTypeId: Uuid.optional(),
+  })
+  .strict();
+const OrgLevelsLayout = z
+  .object({
+    kind: z.literal('levels'),
+    levels: z
+      .array(
+        z
+          .object({
+            name: FieldMap,
+            code: FieldMap.optional(),
+            codeInName: z.boolean().optional(),
+            typeId: Uuid,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(8),
+    type: FieldMap.optional(),
+    description: FieldMap.optional(),
+    fillDown: z.boolean().optional(),
+  })
+  .strict();
+export const OrgImportLayout = z.discriminatedUnion('kind', [OrgListLayout, OrgLevelsLayout]);
+
+/**
+ * Spec 0044 Q23: the staff importer's columns. The staff number and the unit are needed; the name comes from its parts
+ * (surname and first name) or from one full-name column, split as Q23 says. One column may feed more than one field, each
+ * with its own value map (a roll's "Status" column mixing employment terms and leave).
+ */
+export const StaffImportLayout = z
+  .object({
+    kind: z.literal('staff'),
+    staffNumber: FieldMap,
+    title: FieldMap.optional(),
+    surname: FieldMap.optional(),
+    firstName: FieldMap.optional(),
+    otherNames: FieldMap.optional(),
+    fullName: FieldMap.optional(),
+    email: FieldMap.optional(),
+    phone: FieldMap.optional(),
+    unit: FieldMap,
+    category: FieldMap.optional(),
+    cadre: FieldMap.optional(),
+    rank: FieldMap.optional(),
+    grade: FieldMap.optional(),
+    employmentType: FieldMap.optional(),
+    status: FieldMap.optional(),
+    office: FieldMap.optional(),
+    appointedFrom: FieldMap.optional(),
+  })
+  .strict();
+
+/** Every importer's layout; each importer parses only its own kinds. */
+export const ImportLayout = z.discriminatedUnion('kind', [
+  OrgListLayout,
+  OrgLevelsLayout,
+  StaffImportLayout,
 ]);
+export const IMPORT_LAYOUT_KINDS = ['list', 'levels', 'staff'] as const;
 
 export const ImportMappingBody = z
   .object({
@@ -56,7 +100,7 @@ export const ImportMappingBody = z
     sheet: z.number().int().min(0).max(255),
     /** The header row's own number; data starts below it. */
     headerRow: z.number().int().min(1).max(1_000_000),
-    layout: OrgImportLayout,
+    layout: ImportLayout,
     /** Q6: keep this mapping for the next file with the same headers, under this name. */
     saveAs: z.string().trim().min(1).max(80).optional(),
   })
@@ -85,6 +129,12 @@ export const ImportRowsQuery = z
   .object({ outcome: ImportRowOutcome.optional(), cursor: PageQuery.shape.cursor, limit: PageQuery.shape.limit })
   .strict();
 
+/** Spec 0044 Q23: confirm the proposed name splits, every one or the rows given. */
+export const ConfirmImportNamesBody = z.union([
+  z.object({ all: z.literal(true) }).strict(),
+  z.object({ rows: z.array(z.number().int().min(1).max(1_000_000)).min(1).max(1000) }).strict(),
+]);
+
 // ─── Responses (as serialized)
 
 const Counts = z
@@ -100,7 +150,13 @@ export const ImporterField = z
   .strict();
 
 export const ImporterView = z
-  .object({ key: ImporterKey, title: z.string(), maxRows: z.number().int(), fields: z.array(ImporterField), layouts: z.array(z.enum(['list', 'levels'])) })
+  .object({
+    key: ImporterKey,
+    title: z.string(),
+    maxRows: z.number().int(),
+    fields: z.array(ImporterField),
+    layouts: z.array(z.enum(IMPORT_LAYOUT_KINDS)),
+  })
   .strict();
 export const ImporterList = z.object({ data: z.array(ImporterView) }).strict();
 
@@ -125,6 +181,10 @@ export const ImportView = z
     failure: z.string().nullable(),
     expiresAt: Instant,
     version: z.number().int(),
+    /** Spec 0044 Q23: what holds the commit back: values not yet mapped, and name splits not yet confirmed. Null when nothing does. */
+    held: z.object({ values: z.number().int(), names: z.number().int() }).strict().nullable(),
+    /** Spec 0044 Q24: a batched commit's progress. Null until one is planned. */
+    batches: z.object({ total: z.number().int(), done: z.number().int() }).strict().nullable(),
   })
   .strict();
 export const ImportList = paged(ImportView.omit({ sheets: true, mapping: true }));
@@ -142,6 +202,37 @@ export const ImportSheetView = z
   .strict();
 
 export const ImportNote = z.object({ code: z.string(), detail: z.string().optional() }).strict();
+
+/** Spec 0044 Q23, Q24: a staff row as it would be written. Contact details stay in the row's cells, never here. */
+export const StaffRowPreview = z
+  .object({
+    staffNumber: z.string(),
+    title: z.string().nullable(),
+    surname: z.string().nullable(),
+    firstName: z.string().nullable(),
+    otherNames: z.string().nullable(),
+    /** Where the name parts came from; `proposed` is a split the person confirms (`confirmed`). */
+    nameFrom: z.enum(['columns', 'comma', 'capitals', 'proposed']).nullable(),
+    confirmed: z.boolean(),
+    unit: z.object({ id: Uuid, name: z.string() }).strict().nullable(),
+    /** The first row of a person's group is their primary unit; a later one is a joint appointment. */
+    primary: z.boolean(),
+    rank: z.string().nullable(),
+    cadre: z.string().nullable(),
+    category: z.string().nullable(),
+    employmentType: z.string().nullable(),
+    status: z.string().nullable(),
+    offices: z.array(
+      z
+        .object({
+          office: z.string(),
+          unit: z.object({ id: Uuid, name: z.string() }).strict().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
 export const ImportRowView = z
   .object({
     n: z.number().int(),
@@ -151,11 +242,42 @@ export const ImportRowView = z
       .object({ name: z.string(), code: z.string().nullable(), typeId: Uuid.nullable(), typeFrom: z.enum(['column', 'name', 'level', 'default']).nullable() })
       .strict()
       .nullable(),
+    /** Spec 0044: a staff row's preview (null for another importer's row). */
+    staff: StaffRowPreview.nullable(),
     errors: z.array(ImportNote),
     warnings: z.array(ImportNote),
   })
   .strict();
 export const ImportRowPage = paged(ImportRowView);
+
+/**
+ * Spec 0044 Q23: each distinct value of a mapped catalogue field, as the bridge lists it. `exact`: one of the
+ * institution's entries as written; `mapped`: a value map makes it one (or empties it: `to` null); `suggested`: not an
+ * entry, and UniVarse is certain which one is meant (a rank's other title or abbreviation): the person accepts it;
+ * `unknown`: the person maps it. A `suggested` or `unknown` value holds the commit.
+ */
+export const IMPORT_VALUE_FIELDS = [
+  'unit',
+  'category',
+  'cadre',
+  'rank',
+  'grade',
+  'employmentType',
+  'status',
+  'office',
+] as const;
+export const ImportValueRow = z
+  .object({
+    field: z.enum(IMPORT_VALUE_FIELDS),
+    value: z.string(),
+    rows: z.number().int(),
+    status: z.enum(['exact', 'mapped', 'suggested', 'unknown']),
+    /** What it resolves to (the entry's name, or the unit's), or null. */
+    to: z.string().nullable(),
+    suggestion: z.string().nullable(),
+  })
+  .strict();
+export const ImportValueList = z.object({ data: z.array(ImportValueRow) }).strict();
 
 export const ImportMappingRow = z
   .object({ id: Uuid, importer: ImporterKey, name: z.string(), savedAt: Instant, savedBy: z.object({ id: Uuid, displayName: z.string() }).strict() })
@@ -184,6 +306,59 @@ export const IMPORT_NOTE_MESSAGES = {
   'org.unit.too_deep': 'The tree can’t go that many levels below the institution.',
   'org.unit.too_many': 'The institution would pass its limit of units.',
   'org.unit.code_invalid': 'A code is 2 to 12 letters and digits, starting with a letter.',
+  'import.row.changed_meanwhile':
+    'Changed since the check: someone else added this record, or a rule now refuses the row.',
+  // Spec 0044 (P2-S3): the staff importer's notes.
+  'import.staff.no_number':
+    'No staff number: a heading, a vacancy, a note or a total row, not a person.',
+  'import.staff.number_invalid':
+    'A staff number has 2 to 30 letters, digits, slashes, dots or hyphens.',
+  'import.staff.number_used':
+    'That staff number was someone else’s; a staff number is never reused.',
+  'import.staff.exists':
+    'Already in UniVarse; the import leaves them as they are. Changes are made on their staff page.',
+  'import.staff.exists_differs':
+    'Already in UniVarse with different details; the import doesn’t change them.',
+  'import.staff.group_disagrees':
+    'Listed more than once with different details: only the unit and the office may differ.',
+  'import.staff.group_in_error':
+    'Another row for the same person can’t be imported, so neither can this one.',
+  'import.staff.listed_twice': 'Listed twice in the same unit; it’s read once.',
+  'import.staff.name_missing': 'No name.',
+  'import.staff.name_one_word': 'A name needs a surname and a first name.',
+  'import.staff.name_to_confirm':
+    'UniVarse isn’t sure which part is the surname: confirm the proposed split.',
+  'import.staff.name_long': 'A name part is longer than 80 characters.',
+  'import.staff.title_long': 'A title is at most 30 characters.',
+  'import.staff.unit_missing': 'No unit.',
+  'import.staff.unit_unknown': 'Not a unit in UniVarse, by code or by name.',
+  'import.staff.unit_ambiguous': 'More than one unit has that name; give its code instead.',
+  'import.staff.unit_root':
+    'A staff member belongs to a unit within the institution, not the institution itself.',
+  'import.staff.unit_inactive': 'That unit isn’t active.',
+  'import.staff.value_unmapped':
+    'A value that isn’t one of the institution’s entries: map it, or map it to nothing.',
+  'import.staff.catalogue_archived': 'That entry is archived.',
+  'import.staff.rank_cadre': 'That rank isn’t in that cadre.',
+  'import.staff.cadre_category': 'That cadre isn’t in that category.',
+  'import.staff.email_invalid': 'Not an email address.',
+  'import.staff.email_twice': 'Another person in the file has this email address.',
+  'import.staff.email_taken': 'Someone in UniVarse already uses this email address.',
+  'import.staff.phone_invalid':
+    'Not a phone number: give it with its country code, or as a Nigerian number starting with 0.',
+  'import.staff.date_invalid': 'Not a date: give it as YYYY-MM-DD.',
+  'import.staff.office_unplaced':
+    'This office can’t be held at that unit, or at any unit above it.',
+  'import.staff.out_of_scope': 'Not in your part of the structure.',
+  'import.staff.office_not_permitted': 'You can’t make appointments there.',
+  'staff.appointment.office_held': 'Someone else holds this office there on those dates.',
+  'staff.appointment.office_archived': 'That office is archived.',
+  'staff.appointment.too_far': 'An appointment starts within a year.',
+  'staff.appointment.self':
+    'Nobody appoints themselves: ask another person who can make appointments.',
+  'staff.appointment.separated': 'Someone separated from the institution can’t be appointed.',
+  'staff.appointment.unit_type': 'This office isn’t held in that kind of unit.',
+  'staff.appointment.unit_inactive': 'That unit isn’t active.',
 } as const;
 export type ImportNoteCode = keyof typeof IMPORT_NOTE_MESSAGES;
 export const importNoteMessage = (code: string): string =>
@@ -276,6 +451,29 @@ export const ImportOps = defineOperations({
     binary: ['text/csv'],
     errors: { 409: ['import.wrong_state'] },
   },
+  listImportValues: {
+    operationId: 'listImportValues',
+    summary:
+      'Each distinct value of the mapped catalogue fields, and what it resolves to (spec 0044 Q23)',
+    tag: 'imports',
+    params: { id: importId },
+    success: 200,
+    response: ImportValueList,
+    errors: { 409: ['import.wrong_state'] },
+  },
+  confirmImportNames: {
+    operationId: 'confirmImportNames',
+    summary:
+      'Confirm the proposed name splits, every one or the rows given (If-Match required; spec 0044 Q23)',
+    tag: 'imports',
+    params: { id: importId },
+    body: ConfirmImportNamesBody,
+    success: 200,
+    response: ImportView,
+    etag: true,
+    ifMatch: true,
+    errors: { 409: ['import.wrong_state'] },
+  },
   commitImport: {
     operationId: 'commitImport',
     summary: 'Write the preview (Idempotency-Key and If-Match required; step-up)',
@@ -289,12 +487,20 @@ export const ImportOps = defineOperations({
     rateLimit: 'export/import',
     errors: {
       409: ['import.wrong_state', 'import.commit_busy', 'import.key_reused'],
-      422: ['import.has_errors', 'import.nothing_to_commit', 'org.unit.effective_date_invalid', 'org.unit.effective_date_future'],
+      422: [
+        'import.has_errors',
+        'import.nothing_to_commit',
+        'import.values_unmapped',
+        'import.names_unconfirmed',
+        'org.unit.effective_date_invalid',
+        'org.unit.effective_date_future',
+      ],
     },
   },
   cancelImport: {
     operationId: 'cancelImport',
-    summary: 'Cancel an import before it’s committed',
+    summary:
+      'Cancel an import before it’s committed, or a batched commit between two batches (the batches written stay)',
     tag: 'imports',
     params: { id: importId },
     success: 200,
