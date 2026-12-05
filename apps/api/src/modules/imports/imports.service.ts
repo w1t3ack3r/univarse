@@ -2,7 +2,15 @@
 // file, read by the worker, mapped by the person, checked by the worker, previewed, and committed by the worker; every
 // step is audited, and nothing about a row ever reaches a log (Q15). Heavy work never runs here (Q17).
 import { Injectable } from '@nestjs/common';
-import { importNoteMessage, type CommitImportBody, type CreateImportBody, type ImportMappingBody, type ImportRowsQuery, type ImportsQuery } from '@univarse/contracts';
+import {
+  importNoteMessage,
+  type CommitImportBody,
+  type ConfirmImportNamesBody,
+  type CreateImportBody,
+  type ImportMappingBody,
+  type ImportRowsQuery,
+  type ImportsQuery,
+} from '@univarse/contracts';
 import { TenantModels, type TenantTx } from '@univarse/db';
 import { headerSignature, isCalendarDate, lagosToday, suggestHeaderRow } from '@univarse/domain';
 import type { z } from 'zod';
@@ -75,8 +83,8 @@ export class ImportsService {
     // A path parameter: an unknown key, or one the person may not use, is the route's plain 404.
     const i = this.registry.get(key);
     if (!i || !holdsSomewhere(actor, i.permission)) throw notFound();
-    const headings = i.fields.map((f) => f.label);
-    if (format === 'csv' || !i.template) return toCsv([headings]);
+    const headings = i.template?.headings ?? i.fields.map((f) => f.label);
+    if (format === 'csv' || !i.template) return toCsv([[...headings]]);
     const { template } = i;
     const sheets = await this.shards.tx(tenant.shardId, tenant.tenantId, (tx) => template.workbook({ tx, tenantId: tenant.tenantId, actor }));
     return writeXlsx(sheets);
@@ -187,15 +195,43 @@ export class ImportsService {
       if (job.state !== 'MAPPING' && job.state !== 'PREVIEW_READY') throw wrongState();
       const importer = this.registry.get(job.importer);
       const sheet = this.sheets(job).find((s) => s.index === body.sheet);
-      if (!importer || !sheet) throw new ProblemError(422, 'import.mapping_invalid', 'Mapping invalid');
-      const header = await tx.importRow.findFirst({ where: { importId: job.id, sheet: body.sheet, n: body.headerRow }, select: { cells: true } });
+      // A layout of another importer's kind doesn't fit this one.
+      if (!importer || !sheet || !importer.layout.safeParse(body.layout).success)
+        throw new ProblemError(422, 'import.mapping_invalid', 'Mapping invalid');
+      const header = await tx.importRow.findFirst({
+        where: { importId: job.id, sheet: body.sheet, n: body.headerRow },
+        select: { cells: true },
+      });
       if (!header) throw new ProblemError(422, 'import.mapping_invalid', 'Mapping invalid');
       const { saveAs, ...mapping } = body;
       await tx.importJob.update({
         where: { id: job.id },
-        data: { mapping, state: 'VALIDATING', rows: null, toCreate: null, existing: null, skipped: null, errors: null, commitProblem: null, updatedAt: now, version: { increment: 1 } },
+        data: {
+          mapping,
+          state: 'VALIDATING',
+          rows: null,
+          toCreate: null,
+          existing: null,
+          skipped: null,
+          errors: null,
+          commitProblem: null,
+          held: TenantModels.Prisma.DbNull,
+          valueSummary: TenantModels.Prisma.DbNull,
+          batches: null,
+          updatedAt: now,
+          version: { increment: 1 },
+        },
       });
-      await tx.importRow.updateMany({ where: { importId: job.id }, data: { outcome: null, notes: TenantModels.Prisma.DbNull, preview: TenantModels.Prisma.DbNull } });
+      // Rows a stopped batched commit wrote keep their outcome (spec 0044 Q24); a confirmation stays, bound to its proposal.
+      await tx.importRow.updateMany({
+        where: { importId: job.id, doneAt: null },
+        data: {
+          outcome: null,
+          notes: TenantModels.Prisma.DbNull,
+          preview: TenantModels.Prisma.DbNull,
+          proposal: TenantModels.Prisma.DbNull,
+        },
+      });
       if (saveAs) {
         const signature = headerSignature(cellsOf(header.cells));
         await tx.importMapping.upsert({
@@ -226,14 +262,96 @@ export class ImportsService {
       });
       const page = rows.slice(0, limit);
       const last = page.at(-1);
+      const staff = this.registry.get(job.importer)?.preview === 'staff';
       return {
         data: page.map((r) => {
-          const notes = (r.notes ?? { errors: [], warnings: [] }) as { errors: { code: string; detail?: string }[]; warnings: { code: string; detail?: string }[] };
-          return { n: r.n, outcome: r.outcome ?? 'SKIPPED', cells: cellsOf(r.cells), unit: (r.preview ?? null) as never, errors: notes.errors, warnings: notes.warnings };
+          const notes = (r.notes ?? { errors: [], warnings: [] }) as {
+            errors: { code: string; detail?: string }[];
+            warnings: { code: string; detail?: string }[];
+          };
+          const preview = (r.preview ?? null) as never;
+          return {
+            n: r.n,
+            outcome: r.outcome ?? 'SKIPPED',
+            cells: cellsOf(r.cells),
+            unit: staff ? null : preview,
+            staff: staff ? preview : null,
+            errors: notes.errors,
+            warnings: notes.warnings,
+          };
         }),
         page: { nextCursor: rows.length > limit && last ? encodeCursor(last.id) : null, limit, hasMore: rows.length > limit },
       };
     });
+  }
+
+  /** Spec 0044 Q23: each distinct value of the mapped catalogue fields, and what it resolves to (the bridge's list). */
+  async values(tenant: TenantContext, actor: Actor, id: string) {
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
+      const job = await this.visible(db, actor, id);
+      if (!['PREVIEW_READY', 'COMMITTING', 'DONE'].includes(job.state) || job.rowsPurgedAt)
+        throw wrongState();
+      return { data: (Array.isArray(job.valueSummary) ? job.valueSummary : []) as never[] };
+    });
+  }
+
+  /**
+   * Spec 0044 Q23: the person confirms the proposed name splits, every one or the rows given. A row is confirmed as its
+   * proposal stands now, so a later mapping that proposes another split asks again. No check runs again: the counts that
+   * hold the commit are read from the rows.
+   */
+  async confirmNames(
+    tenant: TenantContext,
+    actor: Actor,
+    id: string,
+    expected: number,
+    body: z.infer<typeof ConfirmImportNamesBody>,
+    meta: SessionMeta,
+    now = new Date(),
+  ) {
+    await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const job = await this.lockVisible(tx, actor, id);
+      if (job.version !== expected) throw stale();
+      if (job.state !== 'PREVIEW_READY') throw wrongState();
+      const importer = this.registry.get(job.importer);
+      const m = job.mapping as Mapping | null;
+      if (!importer || !m) throw wrongState();
+      const note = importer.confirmNote ?? '';
+      const rows = 'all' in body ? null : [...new Set(body.rows)];
+      const confirmed =
+        rows === null
+          ? await tx.$executeRaw`
+            UPDATE import_row SET confirmed = proposal,
+              preview = CASE WHEN preview IS NULL THEN NULL ELSE jsonb_set(preview, '{confirmed}', 'true'::jsonb) END,
+              notes = CASE WHEN notes IS NULL THEN NULL ELSE jsonb_set(notes, '{warnings}', COALESCE((SELECT jsonb_agg(w) FROM jsonb_array_elements(notes->'warnings') w WHERE w->>'code' <> ${note}), '[]'::jsonb)) END
+            WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND proposal IS NOT NULL AND done_at IS NULL`
+          : await tx.$executeRaw`
+            UPDATE import_row SET confirmed = proposal,
+              preview = CASE WHEN preview IS NULL THEN NULL ELSE jsonb_set(preview, '{confirmed}', 'true'::jsonb) END,
+              notes = CASE WHEN notes IS NULL THEN NULL ELSE jsonb_set(notes, '{warnings}', COALESCE((SELECT jsonb_agg(w) FROM jsonb_array_elements(notes->'warnings') w WHERE w->>'code' <> ${note}), '[]'::jsonb)) END
+            WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND proposal IS NOT NULL AND done_at IS NULL AND n = ANY(${rows}::int[])`;
+      const [left] = await tx.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM import_row
+        WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND outcome = 'CREATE' AND done_at IS NULL AND proposal IS NOT NULL AND confirmed IS DISTINCT FROM proposal`;
+      const held = {
+        values: (job.held as { values?: number } | null)?.values ?? 0,
+        names: left?.n ?? 0,
+      };
+      await tx.importJob.update({
+        where: { id: job.id },
+        data: {
+          held: held.values || held.names ? held : TenantModels.Prisma.DbNull,
+          updatedAt: now,
+          version: { increment: 1 },
+        },
+      });
+      await this.auditWrite(tx, tenant, actor, meta, 'import.names.confirmed', job, {
+        rows: confirmed,
+        all: rows === null,
+        stillToConfirm: held.names,
+      });
+    });
+    return this.view(tenant, actor, id);
   }
 
   /** Q15: the rows in error, with their values and messages, as a CSV the person downloads. Audited. */
@@ -275,14 +393,41 @@ export class ImportsService {
         if (importer && isPrivileged(importer.permission) && actor.mfaAt === null) throw REFUSALS.mfa_required();
         if (job.version !== expected) throw stale();
         if (job.state !== 'PREVIEW_READY') throw wrongState();
-        if ((job.errors ?? 0) > 0 && !body.skipRowsInError) throw new ProblemError(422, 'import.has_errors', 'Rows in error');
-        if ((job.toCreate ?? 0) === 0) throw new ProblemError(422, 'import.nothing_to_commit', 'Nothing to commit');
+        // Spec 0044 Q23: a value not mapped, or a name split not confirmed, holds the commit, skipped rows or not.
+        const held = job.held as { values?: number; names?: number } | null;
+        if ((held?.values ?? 0) > 0)
+          throw new ProblemError(422, 'import.values_unmapped', 'Values not mapped');
+        if ((held?.names ?? 0) > 0)
+          throw new ProblemError(422, 'import.names_unconfirmed', 'Names not confirmed');
+        if ((job.errors ?? 0) > 0 && !body.skipRowsInError)
+          throw new ProblemError(422, 'import.has_errors', 'Rows in error');
+        if ((job.toCreate ?? 0) === 0)
+          throw new ProblemError(422, 'import.nothing_to_commit', 'Nothing to commit');
         // Q-A3: the worker acts as the person committing, with the MFA and step-up this request carried, at this moment.
         await tx.importJob.update({
           where: { id: job.id },
-          data: { state: 'COMMITTING', commitKey: key, committedBy: actor.userId, committedAt: now, takesEffect: new Date(`${body.takesEffect}T00:00:00Z`), skipErrors: body.skipRowsInError, commitProblem: null, attempts: 0, leaseUntil: null, leaseToken: null, updatedAt: now, version: { increment: 1 } },
+          data: {
+            state: 'COMMITTING',
+            commitKey: key,
+            committedBy: actor.userId,
+            committedAt: now,
+            takesEffect: new Date(`${body.takesEffect}T00:00:00Z`),
+            skipErrors: body.skipRowsInError,
+            commitProblem: null,
+            batches: null,
+            attempts: 0,
+            leaseUntil: null,
+            leaseToken: null,
+            updatedAt: now,
+            version: { increment: 1 },
+          },
         });
-        await this.auditWrite(tx, tenant, actor, meta, 'import.commit.requested', job, { takesEffect: body.takesEffect, skipRowsInError: body.skipRowsInError, toCreate: job.toCreate, errors: job.errors });
+        await this.auditWrite(tx, tenant, actor, meta, 'import.commit.requested', job, {
+          takesEffect: body.takesEffect,
+          skipRowsInError: body.skipRowsInError,
+          toCreate: job.toCreate,
+          errors: job.errors,
+        });
       });
     } catch (err) {
       // Q11: one commit per importer per institution at a time (a unique index); the same key raced in: its replay.
@@ -299,12 +444,31 @@ export class ImportsService {
   async cancel(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta, now = new Date()) {
     await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const job = await this.lockVisible(tx, actor, id);
-      if (!['READING', 'MAPPING', 'VALIDATING', 'PREVIEW_READY'].includes(job.state)) throw wrongState();
+      // Spec 0044 Q25: a batched commit may be cancelled while it runs: it stops before its next batch (this lock waits for
+      // a batch being written), and the batches written stay.
+      const batched = this.registry.get(job.importer)?.mode === 'batched';
+      if (
+        !['READING', 'MAPPING', 'VALIDATING', 'PREVIEW_READY'].includes(job.state) &&
+        !(batched && job.state === 'COMMITTING')
+      )
+        throw wrongState();
+      if (job.state === 'COMMITTING')
+        await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${job.id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
       await tx.importJob.update({
         where: { id: job.id },
         data: { state: 'CANCELLED', endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS), leaseUntil: null, leaseToken: null, updatedAt: now, version: { increment: 1 } },
       });
-      await this.auditWrite(tx, tenant, actor, meta, 'import.cancelled', job, {});
+      await this.auditWrite(
+        tx,
+        tenant,
+        actor,
+        meta,
+        'import.cancelled',
+        job,
+        job.state === 'COMMITTING'
+          ? { batchesWritten: job.batchesDone, created: job.createdCount ?? 0 }
+          : {},
+      );
     });
     return this.view(tenant, actor, id);
   }
@@ -392,6 +556,14 @@ export class ImportsService {
       failure: job.failure ?? job.commitProblem,
       expiresAt: job.expiresAt.toISOString(),
       version: job.version,
+      held:
+        job.held && typeof job.held === 'object'
+          ? {
+              values: (job.held as { values?: number }).values ?? 0,
+              names: (job.held as { names?: number }).names ?? 0,
+            }
+          : null,
+      batches: job.batches === null ? null : { total: job.batches, done: job.batchesDone },
     };
   }
 

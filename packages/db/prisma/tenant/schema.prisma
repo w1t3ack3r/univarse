@@ -1273,6 +1273,15 @@ model ImportJob {
   rowsPurgedAt  DateTime?   @map("rows_purged_at") @db.Timestamptz(3)
   updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
   version       Int         @default(0)
+  /// Spec 0044 Q24: a batched commit's plan: how many batches, and how many are written.
+  batches       Int?
+  batchesDone   Int         @default(0) @map("batches_done")
+  /// Spec 0044 Q23: what holds the commit back (values not mapped, names not confirmed), as counts.
+  held          Json?
+  /// Spec 0044 Q23: each distinct value of a mapped catalogue field, its rows, and what it resolves to.
+  valueSummary  Json?       @map("value_summary")
+  /// Spec 0044 Q26: what a batched commit has created so far, by kind.
+  tally         Json?
 
   file     FileObject  @relation(fields: [tenantId, fileId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict, map: "import_job_file_fkey")
   rowsRead ImportRow[]
@@ -1298,12 +1307,19 @@ model ImportRow {
   notes      Json?
   preview    Json?
   createdIds String[]          @map("created_ids") @db.Uuid
+  /// Spec 0044 Q24: the batch the row's group is written in, and when it was (its done mark).
+  batch      Int?
+  doneAt     DateTime?         @map("done_at") @db.Timestamptz(3)
+  /// Spec 0044 Q23: what the person must confirm for this row (a name split), and what they confirmed.
+  proposal   Json?
+  confirmed  Json?
 
   job ImportJob @relation(fields: [tenantId, importId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict, map: "import_row_import_fkey")
 
   @@unique([tenantId, id])
   @@unique([tenantId, importId, sheet, n])
   @@index([tenantId, importId, outcome])
+  @@index([tenantId, importId, batch], map: "import_row_tenant_id_import_id_batch_idx")
   @@map("import_row")
 }
 

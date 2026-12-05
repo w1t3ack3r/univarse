@@ -700,7 +700,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel an import before it’s committed */
+        /** Cancel an import before it’s committed, or a batched commit between two batches (the batches written stay) */
         post: operations["cancelImport"];
         delete?: never;
         options?: never;
@@ -736,6 +736,23 @@ export interface paths {
         /** Set the mapping and check every row (If-Match required) */
         put: operations["mapImport"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the proposed name splits, every one or the rows given (If-Match required; spec 0044 Q23) */
+        post: operations["confirmImportNames"];
         delete?: never;
         options?: never;
         head?: never;
@@ -785,6 +802,23 @@ export interface paths {
         };
         /** A sheet’s first 50 rows, the suggested header row and any saved mapping for its headers */
         get: operations["getImportSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each distinct value of the mapped catalogue fields, and what it resolves to (spec 0044 Q23) */
+        get: operations["listImportValues"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8372,7 +8406,7 @@ export interface operations {
                                 required: boolean;
                                 synonyms: string[];
                             }[];
-                            layouts: ("list" | "levels")[];
+                            layouts: ("list" | "levels" | "staff")[];
                         }[];
                     };
                 };
@@ -8684,6 +8718,14 @@ export interface operations {
                             /** Format: date-time */
                             expiresAt: string;
                             version: number;
+                            held: {
+                                values: number;
+                                names: number;
+                            } | null;
+                            batches: {
+                                total: number;
+                                done: number;
+                            } | null;
                         }[];
                         page: {
                             nextCursor: string | null;
@@ -8944,6 +8986,145 @@ export interface operations {
                                     }[];
                                 };
                                 fillDown?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "staff";
+                                staffNumber: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                surname?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                otherNames?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fullName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                email?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                phone?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                category?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                cadre?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                rank?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                grade?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                employmentType?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                office?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                appointedFrom?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -8967,6 +9148,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         version: number;
+                        held: {
+                            values: number;
+                            names: number;
+                        } | null;
+                        batches: {
+                            total: number;
+                            done: number;
+                        } | null;
                     };
                 };
             };
@@ -9260,6 +9449,145 @@ export interface operations {
                                     }[];
                                 };
                                 fillDown?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "staff";
+                                staffNumber: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                surname?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                otherNames?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fullName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                email?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                phone?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                category?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                cadre?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                rank?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                grade?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                employmentType?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                office?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                appointedFrom?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -9283,6 +9611,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         version: number;
+                        held: {
+                            values: number;
+                            names: number;
+                        } | null;
+                        batches: {
+                            total: number;
+                            done: number;
+                        } | null;
                     };
                 };
             };
@@ -9518,6 +9854,145 @@ export interface operations {
                                     }[];
                                 };
                                 fillDown?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "staff";
+                                staffNumber: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                surname?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                otherNames?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fullName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                email?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                phone?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                category?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                cadre?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                rank?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                grade?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                employmentType?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                office?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                appointedFrom?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -9541,6 +10016,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         version: number;
+                        held: {
+                            values: number;
+                            names: number;
+                        } | null;
+                        batches: {
+                            total: number;
+                            done: number;
+                        } | null;
                     };
                 };
             };
@@ -9801,6 +10284,145 @@ export interface operations {
                                     }[];
                                 };
                                 fillDown?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "staff";
+                                staffNumber: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                surname?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                otherNames?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fullName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                email?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                phone?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                category?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                cadre?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                rank?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                grade?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                employmentType?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                office?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                appointedFrom?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -9824,6 +10446,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         version: number;
+                        held: {
+                            values: number;
+                            names: number;
+                        } | null;
+                        batches: {
+                            total: number;
+                            done: number;
+                        } | null;
                     };
                 };
             };
@@ -9925,7 +10555,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description import.has_errors, import.nothing_to_commit, org.unit.effective_date_future, org.unit.effective_date_invalid */
+            /** @description import.has_errors, import.names_unconfirmed, import.nothing_to_commit, import.values_unmapped, org.unit.effective_date_future, org.unit.effective_date_invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9935,7 +10565,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "import.has_errors" | "import.nothing_to_commit" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
+                        code?: "import.has_errors" | "import.names_unconfirmed" | "import.nothing_to_commit" | "import.values_unmapped" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -10119,6 +10749,145 @@ export interface operations {
                             }[];
                         };
                         fillDown?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "staff";
+                        staffNumber: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        title?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        surname?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        firstName?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        otherNames?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        fullName?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        email?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        phone?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        unit: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        category?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        cadre?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        rank?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        grade?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        employmentType?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        status?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        office?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        appointedFrom?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
                     };
                     saveAs?: string;
                 };
@@ -10243,6 +11012,145 @@ export interface operations {
                                     }[];
                                 };
                                 fillDown?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "staff";
+                                staffNumber: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                surname?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                otherNames?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fullName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                email?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                phone?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                category?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                cadre?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                rank?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                grade?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                employmentType?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                office?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                appointedFrom?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -10266,6 +11174,14 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string;
                         version: number;
+                        held: {
+                            values: number;
+                            names: number;
+                        } | null;
+                        batches: {
+                            total: number;
+                            done: number;
+                        } | null;
                     };
                 };
             };
@@ -10378,6 +11294,479 @@ export interface operations {
                         status?: 422;
                         /** @enum {unknown} */
                         code?: "import.mapping_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmImportNames: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    all: true;
+                } | {
+                    rows: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        importer: string;
+                        /** @enum {string} */
+                        state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        fileName: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        sheets: {
+                            index: number;
+                            name: string;
+                            hidden: boolean;
+                            rows: number;
+                            formulasWithoutValue: number;
+                        }[] | null;
+                        mapping: {
+                            sheet: number;
+                            headerRow: number;
+                            layout: {
+                                /** @constant */
+                                kind: "list";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                parent?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** Format: uuid */
+                                defaultTypeId?: string;
+                            } | {
+                                /** @constant */
+                                kind: "levels";
+                                levels: {
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    codeInName?: boolean;
+                                    /** Format: uuid */
+                                    typeId: string;
+                                }[];
+                                type?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fillDown?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "staff";
+                                staffNumber: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                surname?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                otherNames?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                fullName?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                email?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                phone?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                category?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                cadre?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                rank?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                grade?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                employmentType?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                office?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                appointedFrom?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            };
+                            fromTemplate?: boolean;
+                        } | null;
+                        counts: {
+                            rows: number;
+                            toCreate: number;
+                            existing: number;
+                            skipped: number;
+                            errors: number;
+                        } | null;
+                        sameFileBefore: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                        takesEffect: string | null;
+                        committedAt: string | null;
+                        createdCount: number | null;
+                        failure: string | null;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        version: number;
+                        held: {
+                            values: number;
+                            names: number;
+                        } | null;
+                        batches: {
+                            total: number;
+                            done: number;
+                        } | null;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -10621,6 +12010,34 @@ export interface operations {
                                 code: string | null;
                                 typeId: string | null;
                                 typeFrom: ("column" | "name" | "level" | "default") | null;
+                            } | null;
+                            staff: {
+                                staffNumber: string;
+                                title: string | null;
+                                surname: string | null;
+                                firstName: string | null;
+                                otherNames: string | null;
+                                nameFrom: ("columns" | "comma" | "capitals" | "proposed") | null;
+                                confirmed: boolean;
+                                unit: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                primary: boolean;
+                                rank: string | null;
+                                cadre: string | null;
+                                category: string | null;
+                                employmentType: string | null;
+                                status: string | null;
+                                offices: {
+                                    office: string;
+                                    unit: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    } | null;
+                                }[];
                             } | null;
                             errors: {
                                 code: string;
@@ -10895,9 +12312,296 @@ export interface operations {
                                         }[];
                                     };
                                     fillDown?: boolean;
+                                } | {
+                                    /** @constant */
+                                    kind: "staff";
+                                    staffNumber: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    surname?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    firstName?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    otherNames?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    fullName?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    email?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    phone?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    unit: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    category?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    cadre?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    rank?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    grade?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    employmentType?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    office?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    appointedFrom?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
                                 };
                             };
                         } | null;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description import.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "import.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listImportValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The import’s id. A malformed id, an unknown one, or another person’s import you can’t see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @enum {string} */
+                            field: "unit" | "category" | "cadre" | "rank" | "grade" | "employmentType" | "status" | "office";
+                            value: string;
+                            rows: number;
+                            /** @enum {string} */
+                            status: "exact" | "mapped" | "suggested" | "unknown";
+                            to: string | null;
+                            suggestion: string | null;
+                        }[];
                     };
                 };
             };

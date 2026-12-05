@@ -153,6 +153,15 @@ export const ERROR_MESSAGES = {
   'import.file.not_workbook': 'The file isn’t an XLSX workbook. Save it as XLSX or as CSV UTF-8.',
   'import.file.malformed': 'The workbook is damaged. Open it in Excel and save it again.',
   'import.failed': 'The import stopped unexpectedly. Start it again.',
+  // Spec 0044 Q23, Q25: the staff importer's holds, and why a batched commit stopped.
+  'import.values_unmapped':
+    'Some values aren’t the institution’s entries yet. Map each one (or to nothing), then commit.',
+  'import.names_unconfirmed':
+    'Some names were split by UniVarse’s guess. Confirm the splits, or map separate name columns, then commit.',
+  'import.committer_inactive':
+    'The import stopped: the account of the person who committed it can’t be used now. The batches already written stay.',
+  'import.committer_not_permitted':
+    'The import stopped: the person who committed it may no longer import staff. The batches already written stay.',
   'precondition.required': 'Reload the page and try again.',
   'precondition.failed': 'Someone else changed this while you were editing. Here are the latest values.',
   'request.invalid': 'Some details are missing or not valid.',

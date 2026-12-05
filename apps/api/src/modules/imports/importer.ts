@@ -24,6 +24,14 @@ export interface CheckedRow {
   readonly errors: readonly ImportNote[];
   readonly warnings: readonly ImportNote[];
   readonly preview: unknown;
+  /** Spec 0044 Q23: what the person must confirm for this row (a name split), or null. */
+  readonly proposal?: unknown;
+}
+
+/** Spec 0044 Q23: what holds a commit back until the person acts, as counts. */
+export interface Held {
+  readonly values: number;
+  readonly names: number;
 }
 
 export interface Checked<P> {
@@ -31,6 +39,10 @@ export interface Checked<P> {
   readonly counts: { readonly rows: number; readonly toCreate: number; readonly existing: number; readonly skipped: number; readonly errors: number };
   /** What the commit writes, decided by the check (Q10: the engine writes nothing the check didn't decide). */
   readonly plan: P;
+  /** Spec 0044 Q23: values not mapped and names not confirmed. Absent: nothing holds the commit. */
+  readonly held?: Held;
+  /** Spec 0044 Q23: each distinct value of the mapped catalogue fields, for the bridge. */
+  readonly values?: readonly unknown[];
 }
 
 export interface ImportContext {
@@ -38,6 +50,12 @@ export interface ImportContext {
   readonly tenantId: string;
   readonly actor: Actor;
   readonly now: Date;
+  /** The institution's short name (for a notice a use case sends; an import's new accounts receive none). */
+  readonly shortName?: string;
+  /** The day the commit takes effect; a preview uses today. */
+  readonly takesEffect?: string;
+  /** Spec 0044 Q23: what the person confirmed, by row. */
+  readonly confirmed?: ReadonlyMap<number, unknown>;
 }
 
 export interface CommitOptions {
@@ -68,6 +86,8 @@ export interface ImporterField {
  */
 export interface ImporterTemplate<L> {
   readonly layout: L;
+  /** The data sheet's headings, in order, when they aren't every field's label (a template leaves a field out). */
+  readonly headings?: readonly string[];
   workbook(ctx: Omit<ImportContext, 'now'>): Promise<XlsxSheet[]>;
 }
 
@@ -80,15 +100,33 @@ export interface Importer<L = unknown, P = unknown> {
   readonly maxRows: number;
   /** Q11: all at once (one transaction) or in resumable batches. */
   readonly mode: 'atomic' | 'batched';
-  readonly layouts: readonly ('list' | 'levels')[];
+  readonly layouts: readonly ('list' | 'levels' | 'staff')[];
   readonly fields: readonly ImporterField[];
   /** The layout's shape (the contract's). */
   readonly layout: z.ZodType<L>;
   readonly template?: ImporterTemplate<L>;
+  /** What a row's preview is, for the preview's rows: a unit (the org tree) or a staff member (spec 0044). */
+  readonly preview?: 'unit' | 'staff';
   /** Q7–Q9, Q13: each row's outcome against the data as it is in `ctx.tx`, and the plan to write. */
   check(ctx: ImportContext, rows: readonly SourceRow[], layout: L): Promise<Checked<P>>;
   /** Q10: writes the plan through the records' own use case, in `ctx.tx`. Returns what each row created. */
-  commit(ctx: ImportContext, plan: P, opts: CommitOptions): Promise<ReadonlyMap<number, readonly string[]>>;
+  commit(
+    ctx: ImportContext,
+    plan: P,
+    opts: CommitOptions,
+  ): Promise<ReadonlyMap<number, readonly string[]>>;
+  /**
+   * Spec 0044 Q24 (a batched importer): the plan's groups, in order, each written whole in one batch (a person's rows),
+   * and the plan narrowed to some of them.
+   */
+  groups?(plan: P): readonly { readonly key: string; readonly rows: readonly number[] }[];
+  narrow?(plan: P, keys: ReadonlySet<string>): P;
+  /** Spec 0044 Q26: what a plan creates, by kind (staff, accounts, appointments), for the import's audit. */
+  tally?(plan: P): Readonly<Record<string, number>>;
+  /** Spec 0044 Q25: the row notes that mean the committer's grants no longer cover the row (they stop the import). */
+  readonly authorityNotes?: ReadonlySet<string>;
+  /** Spec 0044 Q23: the warning a confirmed row no longer shows. */
+  readonly confirmNote?: string;
 }
 
 @Injectable()

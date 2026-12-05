@@ -62,7 +62,9 @@ function guess(headings: readonly string[]): Record<ListField, Col> {
   return out;
 }
 
-function fromLayout(l: Layout): Draft {
+/** A saved layout as this screen edits it; a staff layout (spec 0044) has its own screen, so none here. */
+function fromLayout(l: Layout): Draft | null {
+  if (l.kind === 'staff') return null;
   const base: Draft = { kind: l.kind, list: emptyList(), defaultTypeId: '', levels: [], typeCol: null, descriptionCol: null, fillDown: true };
   if (l.kind === 'list') {
     return {
