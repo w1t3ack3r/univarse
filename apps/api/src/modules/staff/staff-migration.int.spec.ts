@@ -112,8 +112,25 @@ beforeAll(async () => {
   deploy();
 }, 300_000);
 
+/**
+ * Drops the scratch database. Not `WITH (FORCE)`: that ends every other session in it, and the migrator (no superuser)
+ * may not end one it doesn't own, such as an autovacuum worker started by the migration's writes (42501 in CI). A plain
+ * DROP has autovacuum stop by itself, and refuses (55006) only while another session is still connected: retried.
+ */
+async function dropScratch(): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await sql(POOL_MIGRATOR, `DROP DATABASE IF EXISTS ${database}`);
+      return;
+    } catch (e) {
+      if ((e as { code?: string }).code !== '55006' || attempt === 10) throw e;
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
+  }
+}
+
 afterAll(async () => {
-  if (created) await sql(POOL_MIGRATOR, `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+  if (created) await dropScratch();
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
