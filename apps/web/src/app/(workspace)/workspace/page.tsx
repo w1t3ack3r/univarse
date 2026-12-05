@@ -21,7 +21,7 @@ const DESTINATION: Record<string, { icon: typeof Users; meta: string }> = {
 export default async function WorkspaceHome() {
   const me = await requireSession();
   const products = await serverGet((api) => api.GET('/api/v1/products'));
-  const destinations = buildNav(NAV, me.permissions, products.data?.data ?? ['core']).filter((i) => i.href !== '/workspace');
+  const destinations = buildNav(NAV, me.permissions, products.data?.data ?? ['core'], me.unitPermissions ?? []).filter((i) => i.href !== '/workspace');
   const firstName = me.displayName.split(/\s+/)[0] ?? me.displayName;
 
   return (

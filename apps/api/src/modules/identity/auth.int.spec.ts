@@ -91,10 +91,11 @@ async function makeUser(
     },
   });
   const role = await db.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId, key: opts.role } } });
-  // A role granted only on units (spec 0044 Q14: LECTURER, HOD, DEAN) is held on the root unit.
+  // Spec 0044 Q14: a unit-only role (Dean, HOD, Lecturer) is granted on the demo tree's Computer Science department, as
+  // the integration harness does, never the root.
   const scope = role.grantableAt.includes('INSTITUTION')
     ? { scopeType: 'INSTITUTION' as const }
-    : { scopeType: 'ORG_UNIT' as const, scopeId: (await db.orgUnit.findFirstOrThrow({ where: { parentId: null }, select: { id: true } })).id };
+    : { scopeType: 'ORG_UNIT' as const, scopeId: (await db.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId, code: 'CSC' } }, select: { id: true } })).id };
   await db.roleAssignment.create({
     data: { tenantId, userId: user.id, roleId: role.id, ...scope, validTo: opts.validTo ?? null },
   });
@@ -324,6 +325,11 @@ describe('authorization', () => {
     const res = await call('GET', DEMO, '/api/v1/users', { cookie });
     expect(res.statusCode).toBe(403);
     expect(res.json().code).toBe('auth.forbidden');
+    // Their grant is on a department (spec 0044 Q14): nothing institution-wide, and the unit's permission reported apart.
+    const me = (await call('GET', DEMO, '/api/v1/auth/me', { cookie })).json();
+    expect([me.permissions, me.unitPermissions]).toEqual([[], ['files.file.delete', 'files.file.read', 'files.file.upload', 'org.unit.view']]);
+    // Their own documents (spec 0010 D2, every role's) still work with a grant on a unit.
+    expect((await call('GET', DEMO, '/api/v1/files', { cookie })).statusCode).toBe(200);
   });
 
   it('an institution admin sees only their own institution’s users, without secrets', async () => {

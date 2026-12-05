@@ -23,6 +23,14 @@ describe('[W6] navigation from permissions and active products', () => {
     expect(hrefs(buildNav(items, ['identity.user.manage'], ['core', 'admissions']))).toContain('/workspace/admissions/review');
   });
 
+  it('[spec 0044 Q14] a permission held on a unit shows only a page whose routes are scoped', () => {
+    const scoped: NavItem[] = [...items, { href: '/workspace/structure', label: 'Structure', product: 'core', requires: 'org.unit.view', unitScoped: true }];
+    expect(hrefs(buildNav(scoped, [], ['core'], ['org.unit.view', 'identity.user.view']))).toEqual(['/workspace', '/workspace/structure']);
+    expect(hrefs(buildNav(scoped, ['org.unit.view'], ['core']))).toContain('/workspace/structure');
+    expect(hrefs(buildNav(scoped, [], ['core']))).toEqual(['/workspace']);
+    expect(NAV.filter((i) => i.unitScoped).map((i) => i.href)).toEqual(['/workspace/documents', '/workspace/structure', '/workspace/imports']);
+  });
+
   it('needs both: active product AND permission', () => {
     expect(hrefs(buildNav(items, [], ['core', 'bursary', 'admissions']))).toEqual(['/workspace', '/workspace/bursary']);
   });

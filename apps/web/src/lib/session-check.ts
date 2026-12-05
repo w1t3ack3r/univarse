@@ -8,6 +8,8 @@ export interface Me {
   readonly mfa: boolean;
   readonly restricted: boolean;
   readonly permissions: readonly string[];
+  /** Spec 0044 Q14: held on some unit only (absent from an API before it). */
+  readonly unitPermissions?: readonly string[];
 }
 
 /** The parts of a server-side API answer the check needs; `unreachable` when no answer came at all. */

@@ -110,6 +110,15 @@ export function permissionsHeld(actor: PolicyActor, resource: ResourceContext): 
   ].sort();
 }
 
+/**
+ * Spec 0044 Q14: the permissions held on some unit (an `ORG_UNIT` grant), sorted and distinct, for /auth/me's
+ * `unitPermissions`. Apart from the institution's list, which stays institution grants only (spec 0018 PS1): a page
+ * whose routes are scoped (the structure, imports) is shown for either, and nothing institution-wide follows from it.
+ */
+export function permissionsHeldOnUnits(actor: PolicyActor): Permission[] {
+  return [...new Set(actor.grants.filter((g) => g.scopeType === 'ORG_UNIT' && knownScope(g)).map((g) => g.permission))].sort();
+}
+
 @Injectable()
 export class PolicyService {
   decide(
@@ -137,5 +146,9 @@ export class PolicyService {
 
   held(actor: PolicyActor, resource: ResourceContext): Permission[] {
     return permissionsHeld(actor, resource);
+  }
+
+  heldOnUnits(actor: PolicyActor): Permission[] {
+    return permissionsHeldOnUnits(actor);
   }
 }

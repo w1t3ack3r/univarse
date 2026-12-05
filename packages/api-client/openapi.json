@@ -5881,6 +5881,36 @@
                           "governance.body.manage"
                         ]
                       }
+                    },
+                    "unitPermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "identity.user.view",
+                          "identity.user.manage",
+                          "identity.user.contact.manage",
+                          "identity.role.assign",
+                          "org.unit.view",
+                          "org.unit.manage",
+                          "org.unit.restructure",
+                          "org.unit_type.manage",
+                          "settings.tenant.view",
+                          "settings.tenant.manage",
+                          "settings.registration.manage",
+                          "settings.product.manage",
+                          "audit.event.view",
+                          "data.export.request",
+                          "files.file.upload",
+                          "files.file.read",
+                          "files.file.delete",
+                          "staff.profile.view",
+                          "staff.profile.manage",
+                          "staff.appointment.manage",
+                          "staff.catalogue.manage",
+                          "governance.body.manage"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -5889,7 +5919,8 @@
                     "displayName",
                     "mfa",
                     "restricted",
-                    "permissions"
+                    "permissions",
+                    "unitPermissions"
                   ],
                   "additionalProperties": false
                 }
@@ -10060,6 +10091,7 @@
         ],
         "x-product": "core",
         "x-permission": "files.file.read",
+        "x-scope": "resource",
         "x-step-up": false
       }
     },
@@ -10366,6 +10398,7 @@
         ],
         "x-product": "core",
         "x-permission": "files.file.read",
+        "x-scope": "resource",
         "x-step-up": false
       },
       "delete": {
@@ -10591,6 +10624,7 @@
         ],
         "x-product": "core",
         "x-permission": "files.file.delete",
+        "x-scope": "resource",
         "x-step-up": false,
         "x-csrf": "same-origin"
       }
@@ -10924,6 +10958,7 @@
         ],
         "x-product": "core",
         "x-permission": "files.file.upload",
+        "x-scope": "resource",
         "x-step-up": false,
         "x-csrf": "same-origin"
       }
@@ -11236,6 +11271,7 @@
         ],
         "x-product": "core",
         "x-permission": "files.file.read",
+        "x-scope": "resource",
         "x-step-up": false
       }
     },
@@ -11679,6 +11715,7 @@
         ],
         "x-product": "core",
         "x-permission": "files.file.upload",
+        "x-scope": "resource",
         "x-step-up": false,
         "x-csrf": "same-origin"
       }

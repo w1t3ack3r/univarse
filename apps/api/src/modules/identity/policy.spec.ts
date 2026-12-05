@@ -15,6 +15,7 @@ import {
   orgUnit,
   orgUnits,
   permissionsHeld,
+  permissionsHeldOnUnits,
   scopeRoots,
   PolicyService,
   type PolicyActor,
@@ -196,6 +197,10 @@ describe('[Q13] the ORG_UNIT scope (spec 0042), from the loaded unit’s path', 
     expect(scopeRoots(actorWith([]), 'org.unit.view')).toEqual([]);
     // The institution's permission list (/auth/me) counts institution grants only.
     expect(permissionsHeld(a, INSTITUTION)).toEqual([]);
+    // Spec 0044 Q14: the unit list counts ORG_UNIT grants only, each once; another scope or a malformed grant, nothing.
+    expect(permissionsHeldOnUnits(a)).toEqual(['org.unit.manage', 'org.unit.view']);
+    const others = actorWith([grant('org.unit.view', 'INSTITUTION', null), grant('identity.user.view', 'HOSTEL', SCI), grant('org.unit.manage', 'ORG_UNIT', null), grant('org.unit.restructure', 'ORG_UNIT', '')]);
+    expect(permissionsHeldOnUnits(others)).toEqual([]);
   });
 });
 
