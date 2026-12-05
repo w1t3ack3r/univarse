@@ -187,8 +187,9 @@ test('[P2-S1] a lecturer sees their department in the structure and changes noth
   await navTo(page, 'Structure');
   await expect(page.getByRole('link', { name: 'Unit types' })).toBeVisible();
   const chart = page.getByRole('region', { name: 'Organisation chart' });
-  await expect(chart.getByRole('button', { name: /^Faculty of Science/ })).toHaveCount(0);
-  await chart.getByRole('button', { name: /^Computer Science/ }).click();
+  await expect(chart.getByRole('button', { name: /Faculty of Science/ })).toHaveCount(0);
+  // The seed matches the department by its code (CSC) and keeps an existing name, which may be "Department of …".
+  await chart.getByRole('button', { name: /Computer Science/ }).click();
   const panel = page.getByRole('complementary', { name: 'The chosen unit' });
   await expect(panel.getByRole('heading', { name: 'Computer Science', level: 2 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add a unit', exact: true })).toHaveCount(0);
