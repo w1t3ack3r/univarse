@@ -3,13 +3,12 @@
 import { messageFor } from '@univarse/contracts';
 import { Button, Card, Notice, Plus } from '@univarse/ui';
 import { SelectField, TextField } from '@univarse/ui/client';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useMemo, useState, type SubmitEvent } from 'react';
 import { ApiError, client, unwrap } from '@/lib/client-api';
+import { FileColumns, Lines, useColumns, useLines } from './bridge-parts';
 import type { UnitType } from './ImportFlow';
 import { columnName, headingKey, type ImportView, type Layout, type SheetView } from './words';
 
-/** Up to this many of the file's columns show before the rest fold away (the brief's "N more columns"). */
-const SHOWN = 12;
 const NONE = '';
 
 type ListField = 'name' | 'code' | 'parent' | 'type' | 'description';
@@ -117,12 +116,6 @@ function toLayout(d: Draft): Layout | string {
   };
 }
 
-interface Line {
-  key: string;
-  d: string;
-  hot: boolean;
-}
-
 /**
  * The bridge (spec 0043, Q5–Q7; the surface's direction): the file's columns on the left, each with what it holds,
  * joined by the Structure page's own connector lines to UniVarse's fields on the right. The selects on the fields
@@ -176,21 +169,7 @@ export function Bridge({ view, types, onMapped, onCancel, cancelLabel }: { view:
     };
   }, [sheet, view.id, view.mapping]);
 
-  const header = sv?.rows.find((r) => r.n === headerRow);
-  const below = useMemo(() => (sv && headerRow !== null ? sv.rows.filter((r) => r.n > headerRow) : []), [sv, headerRow]);
-  const width = useMemo(() => Math.max(header?.cells.length ?? 0, ...below.map((r) => r.cells.length)), [header, below]);
-  const columns = useMemo(
-    () =>
-      Array.from({ length: width }, (_, i) => ({
-        i,
-        heading: (header?.cells[i] ?? '').trim(),
-        samples: below
-          .map((r) => (r.cells[i] ?? '').trim())
-          .filter(Boolean)
-          .slice(0, 3),
-      })).filter((c) => c.heading || c.samples.length),
-    [width, header, below],
-  );
+  const columns = useColumns(sv, headerRow);
   const label = (i: number) => {
     const c = columns.find((x) => x.i === i);
     return `${columnName(i)} · ${c?.heading || c?.samples[0] || 'no heading'}`;
@@ -212,44 +191,7 @@ export function Bridge({ view, types, onMapped, onCancel, cancelLabel }: { view:
     return out;
   }, [draft]);
   const used = new Set(links.map((l) => l.col));
-  const shown = more ? columns : columns.filter((c, n) => n < SHOWN || used.has(c.i));
-  const folded = columns.length - shown.length;
-
-  // The lines: measured from the rendered chips and fields, redrawn when anything moves.
-  const stage = useRef<HTMLDivElement>(null);
-  const chips = useRef(new Map<number, HTMLElement>());
-  const targets = useRef(new Map<string, HTMLElement>());
-  const [lines, setLines] = useState<Line[]>([]);
-  const measure = useCallback(() => {
-    const box = stage.current?.getBoundingClientRect();
-    if (!box) return;
-    const next: Line[] = [];
-    // Each line turns at its own place in the gap, so no two run down the same path.
-    links.forEach((l, k) => {
-      const a = chips.current.get(l.col)?.getBoundingClientRect();
-      const b = targets.current.get(l.target)?.getBoundingClientRect();
-      if (!a || !b || a.width === 0 || b.width === 0) return;
-      const x1 = a.right - box.left;
-      const y1 = a.top + a.height / 2 - box.top;
-      const x2 = b.left - box.left;
-      const y2 = b.top + Math.min(28, b.height / 2) - box.top;
-      const mid = Math.round(x1 + ((x2 - x1) * (k + 1)) / (links.length + 1));
-      next.push({ key: `${String(l.col)}-${l.target}`, d: `M${String(x1)} ${String(y1)}H${String(mid)}V${String(y2)}H${String(x2)}`, hot: hot === l.target || hot === `col-${String(l.col)}` });
-    });
-    setLines(next);
-  }, [links, hot]);
-  useLayoutEffect(() => {
-    measure();
-    const el = stage.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(el);
-    window.addEventListener('resize', measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [measure, shown.length, sv]);
+  const { stage, lines, chipRef, targetRef: ref } = useLines(links, hot, [more, columns.length, sv]);
 
   const setList = (k: ListField, v: string) => setDraft((d) => (d ? { ...d, list: { ...d.list, [k]: v === NONE ? null : Number(v) } } : d));
   const setLevel = (n: number, patch: Partial<Level>) => setDraft((d) => (d ? { ...d, levels: d.levels.map((v, i) => (i === n ? { ...v, ...patch } : v)) } : d));
@@ -270,10 +212,6 @@ export function Bridge({ view, types, onMapped, onCancel, cancelLabel }: { view:
       ))}
     </SelectField>
   );
-  const ref = (key: string) => (el: HTMLElement | null) => {
-    if (el) targets.current.set(key, el);
-    else targets.current.delete(key);
-  };
 
   const submit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -371,43 +309,8 @@ export function Bridge({ view, types, onMapped, onCancel, cancelLabel }: { view:
         </Card>
       ) : (
         <div className="bridge__stage" ref={stage}>
-          <section className="bridge__file" aria-labelledby="bridge-file-title">
-            <h2 id="bridge-file-title" className="bridge__side-title">
-              Your file’s columns
-            </h2>
-            <ul className="bridge__chips">
-              {shown.map((c) => (
-                <li
-                  key={c.i}
-                  className={`bridge__chip${used.has(c.i) ? ' is-used' : ''}${hot === `col-${String(c.i)}` ? ' is-hot' : ''}`}
-                  ref={(el) => {
-                    if (el) chips.current.set(c.i, el);
-                    else chips.current.delete(c.i);
-                  }}
-                  onMouseEnter={() => setHot(`col-${String(c.i)}`)}
-                  onMouseLeave={() => setHot(null)}
-                >
-                  <span className="bridge__chip-head">
-                    <span className="bridge__letter">{columnName(c.i)}</span>
-                    <span className="bridge__heading">{c.heading || 'No heading'}</span>
-                  </span>
-                  <span className="bridge__samples">{c.samples.length ? c.samples.join(' · ') : 'Empty below the headings'}</span>
-                  {!used.has(c.i) ? <span className="bridge__left-out">Left out</span> : null}
-                </li>
-              ))}
-            </ul>
-            {folded > 0 || more ? (
-              <button type="button" className="bridge__more" onClick={() => setMore((m) => !m)} aria-expanded={more}>
-                {more ? 'Fold the unused columns' : `${String(folded)} more ${folded === 1 ? 'column' : 'columns'}, left out`}
-              </button>
-            ) : null}
-          </section>
-
-          <svg className="bridge__lines" aria-hidden="true" focusable="false">
-            {lines.map((l) => (
-              <path key={l.key} d={l.d} className={l.hot ? 'is-hot' : undefined} />
-            ))}
-          </svg>
+          <FileColumns columns={columns} used={used} hot={hot} setHot={setHot} more={more} setMore={setMore} chipRef={chipRef} />
+          <Lines lines={lines} />
 
           <section className="bridge__fields" aria-labelledby="bridge-fields-title">
             <h2 id="bridge-fields-title" className="bridge__side-title">

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type DragEvent } from 'react';
 import { ApiError, client, importerTemplateUrl, unwrap } from '@/lib/client-api';
 import { postToStorage } from '@/lib/storage-upload';
-import { STEPS, type Importer } from './words';
+import { STAFF_IMPORTER, STEPS, type Importer } from './words';
 
 /** The API's limits for an import's file (spec 0043 Q2), checked here first so a slow line doesn't upload in vain. */
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -31,7 +31,7 @@ export function NewImport({ importer }: { importer: Importer }) {
   const busy = phase.kind !== 'idle';
   const template = importerTemplateUrl(importer.key);
   const headings = importerTemplateUrl(importer.key, 'csv');
-  const title = importer.key === 'org.units' ? 'Import units' : `Import: ${importer.title}`;
+  const title = importer.key === 'org.units' ? 'Import units' : importer.key === STAFF_IMPORTER ? 'Import staff' : `Import: ${importer.title}`;
 
   async function start(file: File) {
     setProblem(null);
@@ -100,8 +100,9 @@ export function NewImport({ importer }: { importer: Importer }) {
         <Card className="imp-start__card">
           <h2 className="imp-start__title">Start from the UniVarse template</h2>
           <p className="imp-start__text">
-            A workbook made for your institution: a Units sheet with one row for each unit, your unit types to choose from, and how to fill it in. Upload it filled in and UniVarse matches the
-            columns for you.
+            {importer.key === STAFF_IMPORTER
+              ? 'A workbook made for your institution: a Staff sheet with one row for each person (a second row for a joint appointment), your units, ranks, statuses and offices to choose from, and how to fill it in. Upload it filled in and UniVarse matches the columns for you.'
+              : 'A workbook made for your institution: a Units sheet with one row for each unit, your unit types to choose from, and how to fill it in. Upload it filled in and UniVarse matches the columns for you.'}
           </p>
           <div className="imp-start__actions">
             <a className="uv-btn uv-btn--quiet" href={template ?? undefined} download>

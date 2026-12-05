@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
-import { at, STATE_WORDS, units, type ImportState } from './words';
+import { at, recordsOf, STAFF_IMPORTER, STATE_WORDS, type ImportState } from './words';
 import './imports.css';
 
 export const metadata: Metadata = { title: 'Imports' };
@@ -41,10 +41,20 @@ export default async function ImportsPage() {
           <h1 className="page__title">Imports</h1>
           <p className="page__lede">Bring the institution’s records in from a spreadsheet. Every row is checked and shown to you before anything is added.</p>
         </div>
-        <Link href="/workspace/imports/new?importer=org.units" className={buttonClass('action')}>
-          <Upload size={20} />
-          Import units
-        </Link>
+        <div className="imp__starts">
+          {usable.some((i) => i.key === STAFF_IMPORTER) ? (
+            <Link href={`/workspace/imports/new?importer=${STAFF_IMPORTER}`} className={buttonClass(usable.some((i) => i.key === 'org.units') ? 'quiet' : 'action')}>
+              <Upload size={20} />
+              Import staff
+            </Link>
+          ) : null}
+          {usable.some((i) => i.key === 'org.units') ? (
+            <Link href="/workspace/imports/new?importer=org.units" className={buttonClass('action')}>
+              <Upload size={20} />
+              Import units
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {list.status !== 200 ? <Notice requestId={list.requestId}>Your imports couldn’t be loaded. Reload the page to try again.</Notice> : null}
@@ -56,9 +66,12 @@ export default async function ImportsPage() {
           </span>
           <div className="imp-empty__text">
             <h2 className="imp-empty__title">No imports yet</h2>
-            <p>Start from the UniVarse template: fill in one row for each unit, then upload it. A spreadsheet of your own works too; you’ll match its columns to UniVarse’s.</p>
+            <p>
+              Start from the UniVarse template: fill in one row for each {usable.some((i) => i.key === 'org.units') ? 'unit' : 'person'}, then upload it. A spreadsheet of your own works too; you’ll
+              match its columns to UniVarse’s.
+            </p>
           </div>
-          <a className={buttonClass('quiet')} href={importerTemplateUrl('org.units') ?? undefined} download>
+          <a className={buttonClass('quiet')} href={importerTemplateUrl(usable.some((i) => i.key === 'org.units') ? 'org.units' : STAFF_IMPORTER) ?? undefined} download>
             <Download size={20} />
             Download the template
           </a>
@@ -84,8 +97,8 @@ export default async function ImportsPage() {
                     </span>
                   </span>
                   <span className="imp-row__end">
-                    {i.state === 'DONE' && i.createdCount !== null ? <span className="imp-row__count">{units(i.createdCount)} added</span> : null}
-                    {i.state === 'PREVIEW_READY' && i.counts && i.counts.toCreate > 0 ? <span className="imp-row__count">{units(i.counts.toCreate)} to add</span> : null}
+                    {i.state === 'DONE' && i.createdCount !== null ? <span className="imp-row__count">{recordsOf(i.importer).count(i.createdCount)} added</span> : null}
+                    {i.state === 'PREVIEW_READY' && i.counts && i.counts.toCreate > 0 ? <span className="imp-row__count">{recordsOf(i.importer).count(i.counts.toCreate)} to add</span> : null}
                     <span className={`status imp-status imp-status--${TONE[i.state]}`}>{i.state === 'PREVIEW_READY' && i.counts?.toCreate === 0 ? 'Nothing new' : STATE_WORDS[i.state]}</span>
                   </span>
                 </li>

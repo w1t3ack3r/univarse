@@ -33,6 +33,9 @@ export const StaffQuery = z
     serviceState: ServiceState.optional().meta({ description: 'In service, away (a suspension shows as away) or separated.' }),
     statusId: Uuid.optional().meta({ description: 'The exact status. Only with staff.profile.manage (Q20).' }),
     invited: Bool.optional().meta({ description: 'Invited or not yet. Only with staff.profile.manage (Q20).' }),
+    invitable: Bool.optional().meta({
+      description: 'Waiting for a first invitation: an account not yet activated, with an email, never invited, not separated (the desk’s count). Only with staff.profile.manage (Q20).',
+    }),
     cursor: Cursor.optional(),
     limit: PageLimit.optional(),
   })
@@ -228,6 +231,31 @@ export const GrantRow = z
   .strict();
 export const GrantList = z.object({ data: z.array(GrantRow) }).strict();
 
+/**
+ * PR C: the roles staff may hold, for the grant form and an office's role. `directGrant` false: only through an office
+ * (Dean, HOD; Q16). `grantsGrants`: it carries identity.role.assign, so no office may give it (Q15).
+ */
+export const StaffRoleOption = z
+  .object({
+    id: Uuid,
+    key: z.string(),
+    name: z.string(),
+    grantableAt: z.array(z.enum(['INSTITUTION', 'ORG_UNIT', 'PROGRAMME', 'COHORT', 'COURSE_OFFERING', 'HOSTEL'])),
+    directGrant: z.boolean(),
+    grantsGrants: z.boolean(),
+  })
+  .strict();
+export const StaffRoleList = z.object({ data: z.array(StaffRoleOption) }).strict();
+
+/**
+ * The Staff page's desk (PR C): what waits on the caller, as counts in their scope. Null where they can't act on it:
+ * held email changes another person asked for and staff waiting for a first invitation need staff.profile.manage;
+ * terms ending in the next 60 days need staff.appointment.manage.
+ */
+export const StaffDesk = z
+  .object({ emailChanges: z.number().int().nullable(), termsEnding: z.number().int().nullable(), notInvited: z.number().int().nullable() })
+  .strict();
+
 // ─── Appointments
 
 export const AppointmentsQuery = z
@@ -277,6 +305,19 @@ export const AppointmentRow = z
   })
   .strict();
 export const AppointmentList = paged(AppointmentRow);
+
+/**
+ * PR C: an office with no substantive holder today, at each active unit in scope of a type it's held at (an institution
+ * office once, for those who see the institution). Single-holder offices only. An acting holder of the vacancy is shown.
+ */
+export const Vacancy = z
+  .object({
+    office: z.object({ id: Uuid, key: z.string(), name: z.string() }).strict(),
+    unit: UnitRef.nullable(),
+    acting: z.object({ appointmentId: Uuid, staff: z.object({ id: Uuid, staffNumber: z.string(), name: z.string() }).strict(), endsOn: Day.nullable() }).strict().nullable(),
+  })
+  .strict();
+export const VacancyList = z.object({ data: z.array(Vacancy) }).strict();
 
 // ─── Catalogues and offices
 
@@ -513,6 +554,7 @@ export const StaffOps = defineOperations({
     response: EmailChangeResult,
     errors: { 409: ['staff.email_taken', 'staff.email_change_held'], 422: ['staff.email_same', 'staff.email_active_account'], 428: ['auth.step_up_required'] },
   },
+  getStaffDesk: { operationId: 'getStaffDesk', summary: 'What waits on you: counts in your scope, null where you can’t act', tag: 'staff', success: 200, response: StaffDesk },
   listStaffEmailChanges: { operationId: 'listStaffEmailChanges', summary: 'Email changes held for a second person (Q10)', tag: 'staff', success: 200, response: EmailChangeList },
   approveStaffEmailChange: {
     operationId: 'approveStaffEmailChange',
@@ -541,6 +583,7 @@ export const StaffOps = defineOperations({
     response: InviteResult,
   },
   inviteStaffBulk: { operationId: 'inviteStaffBulk', summary: 'Invite selected staff, or every pending one with an email in a unit (step-up)', tag: 'staff', body: BulkInviteBody, success: 200, response: InviteResult, errors: { 404: ['staff.unit_not_found'] } },
+  listStaffRoleOptions: { operationId: 'listStaffRoleOptions', summary: 'The roles staff may hold, with where each may be granted', tag: 'staff', success: 200, response: StaffRoleList },
   listStaffRoles: { operationId: 'listStaffRoles', summary: 'A staff member’s grants, each with its source', tag: 'staff', params: { id: id('staff member') }, success: 200, response: GrantList },
   grantStaffRole: {
     operationId: 'grantStaffRole',
@@ -615,6 +658,7 @@ export const StaffOps = defineOperations({
     ifMatch: true,
     errors: { 404: ['staff.catalogue_parent_not_found'], 422: ['staff.catalogue.parent_fixed', 'staff.catalogue.parent_required', 'staff.catalogue.class_used', 'staff.catalogue.class_required', 'staff.catalogue.name_taken'] },
   },
+  listVacancies: { operationId: 'listVacancies', summary: 'Single-holder offices with no substantive holder today, in your scope', tag: 'staff', success: 200, response: VacancyList },
   listOffices: { operationId: 'listOffices', summary: 'The institution’s offices', tag: 'staff', success: 200, response: OfficeList },
   saveOffice: {
     operationId: 'saveOffice',

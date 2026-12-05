@@ -5,6 +5,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { calendarDay, type TenantTx } from '@univarse/db';
 import {
+  addDays,
   displayName,
   isProblem,
   normaliseStaffNumber,
@@ -24,7 +25,7 @@ import { Outbox } from '../../shared/outbox/outbox.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
-import { holds, holdsSomewhere, orgUnit, scopeRoots } from '../identity/policy.js';
+import { holds, holdsSomewhere, INSTITUTION, orgUnit, scopeRoots } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { StaffAuthority, type Ctx } from './authority.js';
 import { StaffDirectory, type LoadedStaff } from './directory.js';
@@ -52,6 +53,12 @@ import {
 
 type ServiceState = 'IN_SERVICE' | 'AWAY' | 'SEPARATED';
 const CLASSES: Record<ServiceState, StatusClass[]> = { IN_SERVICE: ['IN_SERVICE'], AWAY: ['AWAY', 'SUSPENDED'], SEPARATED: ['SEPARATED'] };
+/** PR C: waiting for a first invitation (the desk's count and the roll's `invitable` filter say the same thing). */
+const INVITABLE = { lastInvitedAt: null, user: { status: 'PENDING_ACTIVATION', email: { not: null } }, status: { statusClass: { not: 'SEPARATED' } } } as const;
+/** Staff currently in one of these units or a unit under it. */
+const inUnitsOn = (day: string, ids: readonly string[]) => ({ units: { some: { ...currentUnitWhere(day), unit: { OR: ids.map((id) => ({ path: { contains: `/${id}/` } })) } } } });
+/** PR C: the desk's window for terms ending. */
+export const DESK_ENDING_DAYS = 60;
 
 const PROFILE_SELECT = {
   id: true,
@@ -149,7 +156,18 @@ export class StaffService {
   async list(
     tenant: TenantContext,
     actor: Actor,
-    q: { q?: string | undefined; unitId?: string | undefined; categoryId?: string | undefined; rankId?: string | undefined; serviceState?: ServiceState | undefined; statusId?: string | undefined; invited?: 'true' | 'false' | undefined; cursor?: string | undefined; limit?: number | undefined },
+    q: {
+      q?: string | undefined;
+      unitId?: string | undefined;
+      categoryId?: string | undefined;
+      rankId?: string | undefined;
+      serviceState?: ServiceState | undefined;
+      statusId?: string | undefined;
+      invited?: 'true' | 'false' | undefined;
+      invitable?: 'true' | 'false' | undefined;
+      cursor?: string | undefined;
+      limit?: number | undefined;
+    },
     now = new Date(),
   ) {
     const limit = q.limit ?? 50;
@@ -158,7 +176,7 @@ export class StaffService {
     const manager = holdsSomewhere(actor, 'staff.profile.manage');
     const after = q.cursor === undefined ? null : decodeCursor(q.cursor);
     if (q.cursor !== undefined && after === null) throw problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
-    const inUnits = (ids: readonly string[]) => ({ units: { some: { ...currentUnitWhere(t), unit: { OR: ids.map((id) => ({ path: { contains: `/${id}/` } })) } } } });
+    const inUnits = (ids: readonly string[]) => inUnitsOn(t, ids);
     const and: object[] = [];
     if (roots !== 'all') and.push(inUnits(roots));
     if (q.unitId !== undefined) and.push(UUID.test(q.unitId) ? inUnits([q.unitId]) : { id: { in: [] } });
@@ -178,6 +196,12 @@ export class StaffService {
     // Q20: the exact status and the invitation are a manager's filters.
     if (manager && q.statusId !== undefined) and.push({ statusId: q.statusId });
     if (manager && q.invited !== undefined) and.push(q.invited === 'true' ? { lastInvitedAt: { not: null } } : { lastInvitedAt: null });
+    if (manager && q.invitable !== undefined) {
+      // The desk's count is over the staff the caller manages; the list it links to is the same set.
+      const managed = scopeRoots(actor, 'staff.profile.manage');
+      if (managed !== 'all') and.push(inUnits(managed));
+      and.push(q.invitable === 'true' ? INVITABLE : { NOT: INVITABLE });
+    }
     if (after !== null) and.push({ id: { gt: after } });
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const rows = await tx.staffProfile.findMany({
@@ -209,6 +233,37 @@ export class StaffService {
         }),
         page: { nextCursor: rows.length > limit && page.length > 0 ? encodeCursor(page.at(-1)?.id ?? '') : null, limit, hasMore: rows.length > limit },
       };
+    });
+  }
+
+  /**
+   * PR C, the Staff page's desk: counts of what waits on the caller, in their scope; null where they can't act on it.
+   * An email change waits on a second person, so the caller's own requests aren't counted.
+   */
+  async desk(tenant: TenantContext, actor: Actor, now = new Date()): Promise<{ emailChanges: number | null; termsEnding: number | null; notInvited: number | null }> {
+    const t = today(now);
+    const manager = holdsSomewhere(actor, 'staff.profile.manage');
+    const appointer = holdsSomewhere(actor, 'staff.appointment.manage');
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      let emailChanges: number | null = null;
+      let notInvited: number | null = null;
+      let termsEnding: number | null = null;
+      if (manager) {
+        const held = await tx.staffEmailChange.findMany({ where: { state: 'HELD', requestedById: { not: actor.userId } }, take: 500, select: { staffId: true } });
+        emailChanges = 0;
+        for (const h of held) if (holds(actor, 'staff.profile.manage', (await this.directory.load(tx, h.staffId, now)).context)) emailChanges += 1;
+        const managed = scopeRoots(actor, 'staff.profile.manage');
+        notInvited = await tx.staffProfile.count({ where: { AND: [...(managed === 'all' ? [] : [inUnitsOn(t, managed)]), INVITABLE] } });
+      }
+      if (appointer) {
+        const day = calendarDay(t);
+        const ending = await tx.appointment.findMany({
+          where: { cancelledAt: null, endedAt: null, startsOn: { lte: day }, endsOn: { gte: day, lte: calendarDay(addDays(t, DESK_ENDING_DAYS)) } },
+          select: { unit: { select: { path: true } } },
+        });
+        termsEnding = ending.filter((a) => holds(actor, 'staff.appointment.manage', a.unit ? orgUnit(a.unit) : INSTITUTION)).length;
+      }
+      return { emailChanges, termsEnding, notInvited };
     });
   }
 

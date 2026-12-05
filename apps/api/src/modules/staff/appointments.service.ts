@@ -123,6 +123,54 @@ export class AppointmentsService {
     });
   }
 
+  /**
+   * PR C: single-holder offices with no substantive holder today, at each active unit in the caller's view scope whose
+   * type the office is held at; an institution office once, for those who see the institution. The acting holder of a
+   * vacancy (a cover of nobody) leads the unit, so a viewer sees them (Q21).
+   */
+  async vacancies(tenant: TenantContext, actor: Actor, now = new Date()) {
+    const day = calendarDay(today(now));
+    const roots = scopeRoots(actor, 'staff.profile.view');
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const offices = await tx.office.findMany({
+        where: { status: 'ACTIVE', singleHolder: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        select: { id: true, key: true, name: true, scope: true, unitTypes: { select: { unitTypeId: true } } },
+      });
+      const typeIds = [...new Set(offices.flatMap((o) => o.unitTypes.map((u) => u.unitTypeId)))];
+      const units =
+        typeIds.length === 0
+          ? []
+          : await tx.orgUnit.findMany({
+              where: { state: 'ACTIVE', typeId: { in: typeIds }, ...(roots === 'all' ? {} : { OR: roots.map((id) => ({ path: { contains: `/${id}/` } })) }) },
+              orderBy: { name: 'asc' },
+              select: UNIT_BRIEF,
+            });
+      const running = await tx.appointment.findMany({
+        where: { officeId: { in: offices.map((o) => o.id) }, cancelledAt: null, endedAt: null, startsOn: { lte: day }, OR: [{ endsOn: null }, { endsOn: { gte: day } }] },
+        select: { id: true, officeId: true, unitId: true, acting: true, coversAppointmentId: true, endsOn: true, staff: { select: { id: true, staffNumber: true, title: true, firstName: true, surname: true } } },
+      });
+      const at = (officeId: string, unitId: string | null) => `${officeId}:${unitId ?? ''}`;
+      const held = new Set(running.filter((a) => !a.acting).map((a) => at(a.officeId, a.unitId)));
+      const acting = new Map(running.filter((a) => a.acting && a.coversAppointmentId === null).map((a) => [at(a.officeId, a.unitId), a]));
+      const data = [];
+      for (const o of offices) {
+        const places = o.scope === 'INSTITUTION' ? (roots === 'all' ? [null] : []) : units.filter((u) => o.unitTypes.some((t) => t.unitTypeId === u.typeId));
+        for (const u of places) {
+          const k = at(o.id, u?.id ?? null);
+          if (held.has(k)) continue;
+          const a = acting.get(k);
+          data.push({
+            office: { id: o.id, key: o.key, name: o.name },
+            unit: u ? unitRef(u) : null,
+            acting: a ? { appointmentId: a.id, staff: { id: a.staff.id, staffNumber: a.staff.staffNumber, name: name(a.staff) }, endsOn: a.endsOn === null ? null : dayOf(a.endsOn) } : null,
+          });
+        }
+      }
+      return { data };
+    });
+  }
+
   private async inScope(tx: TenantTx, actor: Actor, r: Loaded, roots: 'all' | readonly string[]): Promise<boolean> {
     if (roots === 'all') return true;
     if (r.unit) return holds(actor, 'staff.profile.view', orgUnit(r.unit));

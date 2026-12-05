@@ -35,6 +35,8 @@ interface Props {
   canManageTypes: boolean;
   /** `org.unit.manage` at the institution: adding under the institution itself. Per-unit rights come with each unit. */
   canManage: boolean;
+  /** Spec 0044 Q20: staff.profile.view held somewhere: the unit panel shows Leadership and Staff (the API scopes them). */
+  canSeeStaff?: boolean;
   asAt: string | null;
   showArchived: boolean;
 }
@@ -50,6 +52,7 @@ export function StructureView({
   types,
   canManageTypes,
   canManage,
+  canSeeStaff = false,
   asAt,
   showArchived,
 }: Props) {
@@ -356,6 +359,7 @@ export function StructureView({
               mode={mode}
               setMode={setMode}
               readOnly={readOnly}
+              canSeeStaff={canSeeStaff}
               onChoose={choose}
               onClose={() => {
                 setSelected(null);

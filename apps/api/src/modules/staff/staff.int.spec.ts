@@ -1031,3 +1031,142 @@ describe('[11] emails about authority (Q28)', () => {
     for (const re of [/appointed/, /extended/, /given the/, /role has ended/, /appointment as .* ends/]) expect(subjects.some((x) => re.test(x)), String(re)).toBe(true);
   });
 });
+
+// ─── 12. The Staff screens' reads (PR C)
+
+describe('[12] the desk, vacancies, role options and the invitable filter (PR C)', () => {
+  const desk = async (i: Inst, sid: string) => call(i.host, 'GET', '/api/v1/staff/desk', { cookie: sid });
+
+  it('the desk counts what waits on the caller, in their scope: invitations, held email changes, terms ending within 60 days', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    expect((await desk(i, sid)).body).toEqual({ emailChanges: 0, termsEnding: 0, notInvited: 0 });
+    const a = await newStaff(i, sid, { unit: i.units.csc });
+    const b = await newStaff(i, sid, { unit: i.units.csc });
+    await newStaff(i, sid, { unit: i.units.csc, email: null }); // no email: can't be invited
+    const reg = await newStaff(i, sid, { unit: i.units.reg });
+    expect((await desk(i, sid)).body).toEqual({ emailChanges: 0, termsEnding: 0, notInvited: 3 });
+    expect((await call(i.host, 'POST', `/api/v1/staff/${b.id}/invite`, { cookie: sid })).status).toBe(200);
+    await activate(i, reg.userId);
+    expect((await desk(i, sid)).body.notInvited).toBe(1);
+
+    // Terms: one ending on the 60th day counts, one on the 61st doesn't, nor one with no end or one ended.
+    expect((await appoint(i, sid, { office: 'department_head', staffId: a.id, unitId: i.units.csc, startsOn: today(), endsOn: daysAhead(60) })).status).toBe(201);
+    expect((await appoint(i, sid, { office: 'department_head', staffId: b.id, unitId: i.units.phy, startsOn: today(), endsOn: daysAhead(61) })).status).toBe(201);
+    expect((await appoint(i, sid, { office: 'examination_officer', staffId: b.id, unitId: i.units.csc, startsOn: today() })).status).toBe(201);
+    const ended = await appoint(i, sid, { office: 'director', staffId: reg.id, unitId: i.units.reg, startsOn: today(), endsOn: daysAhead(10) });
+    expect((await call(i.host, 'POST', `/api/v1/appointments/${ended.body.id as string}/end`, { cookie: sid, body: { now: true, reason: 'Left' } })).status).toBe(200);
+    expect((await desk(i, sid)).body.termsEnding).toBe(1);
+
+    // A held email change counts for another manager, not for the one who asked for it.
+    const heldChange = await call(i.host, 'POST', `/api/v1/staff/${a.id}/email`, { cookie: sid, body: { email: 'new.head@staff.test', reason: 'Asked' } });
+    expect(heldChange.body).toMatchObject({ applied: false });
+    expect((await desk(i, sid)).body.emailChanges).toBe(0);
+    const second = await signIn(i, await person(i, 'INSTITUTION_ADMIN'));
+    expect((await desk(i, second)).body).toEqual({ emailChanges: 1, termsEnding: 1, notInvited: 1 });
+  });
+
+  it('a unit-scoped manager’s desk counts their units only; a viewer’s desk is all nulls; another institution counts its own', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const role = await db(i).role.create({
+      data: { tenantId: i.id, key: 'FACULTY_OFFICER', name: 'Faculty officer', permissions: ['staff.profile.view', 'staff.profile.manage', 'staff.appointment.manage'], grantableAt: ['ORG_UNIT'] },
+    });
+    i.roles.set('FACULTY_OFFICER', role.id);
+    const officer = await signIn(i, await person(i, 'FACULTY_OFFICER', { unit: i.units.sci }));
+    const inside = await newStaff(i, sid, { unit: i.units.csc });
+    const outside = await newStaff(i, sid, { unit: i.units.reg });
+    await appoint(i, sid, { office: 'department_head', staffId: inside.id, unitId: i.units.csc, startsOn: today(), endsOn: daysAhead(5) });
+    await appoint(i, sid, { office: 'director', staffId: outside.id, unitId: i.units.reg, startsOn: today(), endsOn: daysAhead(5) });
+    await appoint(i, sid, { office: 'bursar', staffId: outside.id, startsOn: today(), endsOn: daysAhead(5) });
+    await call(i.host, 'POST', `/api/v1/staff/${outside.id}/email`, { cookie: sid, body: { email: 'moved@staff.test', reason: 'Asked' } });
+    expect((await desk(i, officer)).body).toEqual({ emailChanges: 0, termsEnding: 1, notInvited: 1 });
+    expect((await desk(i, await signIn(i, await person(i, 'INSTITUTION_ADMIN')))).body).toEqual({ emailChanges: 1, termsEnding: 3, notInvited: 2 });
+
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc, mfa: false }), false);
+    const viewed = await desk(i, hod);
+    expect(viewed.status).toBe(200);
+    expect(viewed.body).toEqual({ emailChanges: null, termsEnding: null, notInvited: null });
+    const lecturer = await signIn(i, await person(i, 'LECTURER', { unit: i.units.csc, mfa: false }), false);
+    expect((await desk(i, lecturer)).status).toBe(403);
+
+    const other = await institution();
+    expect((await desk(other, await signIn(other, other.admin))).body).toEqual({ emailChanges: 0, termsEnding: 0, notInvited: 0 });
+  });
+
+  it('vacancies: single-holder offices with no substantive holder, in the caller’s units, with a vacancy’s acting holder', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const vacancies = async (s: string) => {
+      const r = await call(i.host, 'GET', '/api/v1/offices/vacancies', { cookie: s });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.data as { office: { key: string }; unit: { id: string } | null; acting: { staff: { id: string }; endsOn: string | null } | null }[];
+    };
+    const at = (rows: Awaited<ReturnType<typeof vacancies>>, office: string, unit: string | null) => rows.filter((v) => v.office.key === office && (v.unit?.id ?? null) === unit);
+    let all = await vacancies(sid);
+    expect(at(all, 'department_head', i.units.csc)).toHaveLength(1);
+    expect(at(all, 'department_head', i.units.phy)).toHaveLength(1);
+    expect(at(all, 'registrar', null)).toHaveLength(1);
+    expect(all.some((v) => v.office.key === 'examination_officer' || v.office.key === 'deputy_dean')).toBe(false); // not single-holder
+
+    const head = await newStaff(i, sid, { unit: i.units.csc });
+    const actingHead = await newStaff(i, sid, { unit: i.units.phy });
+    expect((await appoint(i, sid, { office: 'department_head', staffId: head.id, unitId: i.units.csc, startsOn: today() })).status).toBe(201);
+    expect((await appoint(i, sid, { office: 'department_head', staffId: actingHead.id, unitId: i.units.phy, startsOn: today(), endsOn: daysAhead(30), acting: true })).status).toBe(201);
+    // A future term doesn't fill today's vacancy.
+    expect((await appoint(i, sid, { office: 'registrar', staffId: head.id, startsOn: daysAhead(3) })).status).toBe(201);
+    all = await vacancies(sid);
+    expect(at(all, 'department_head', i.units.csc)).toHaveLength(0);
+    expect(at(all, 'department_head', i.units.phy)).toEqual([expect.objectContaining({ acting: { appointmentId: expect.any(String), staff: expect.objectContaining({ id: actingHead.id }), endsOn: daysAhead(30) } })]);
+    expect(at(all, 'registrar', null)).toHaveLength(1);
+
+    // The Physics HOD sees Physics only: no institution office, no Computer Science, no faculty above.
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy, mfa: false }), false);
+    const theirs = await vacancies(hod);
+    expect(theirs.map((v) => v.unit?.id ?? null)).toEqual(theirs.map(() => i.units.phy));
+    expect(at(theirs, 'department_head', i.units.phy)).toHaveLength(1);
+    // Without staff.profile.view: refused; another institution's are never listed.
+    const lecturer = await signIn(i, await person(i, 'LECTURER', { unit: i.units.csc, mfa: false }), false);
+    expect((await call(i.host, 'GET', '/api/v1/offices/vacancies', { cookie: lecturer })).status).toBe(403);
+    const other = await institution();
+    const theirOwn = (await call(other.host, 'GET', '/api/v1/offices/vacancies', { cookie: await signIn(other, other.admin) })).body.data as { unit: { id: string } | null }[];
+    expect(theirOwn.some((v) => v.unit !== null && Object.values(i.units).includes(v.unit.id))).toBe(false);
+  });
+
+  it('role options need staff.profile.view (no step-up), leave out the roles no staff member holds, and mark a role that grants roles', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const r = await call(i.host, 'GET', '/api/v1/staff/roles', { cookie: sid });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const rows = r.body.data as { key: string; grantsGrants: boolean; grantableAt: string[]; directGrant: boolean }[];
+    const byKey = new Map(rows.map((x) => [x.key, x]));
+    expect(byKey.get('HOD')).toMatchObject({ grantsGrants: false, grantableAt: ['ORG_UNIT'] });
+    expect(byKey.get('INSTITUTION_ADMIN')?.grantsGrants).toBe(true);
+    expect(byKey.has('STUDENT')).toBe(false);
+    // A Registrar (no identity.role.assign) reads them for an office's role, without a fresh step-up.
+    const registrar = await signIn(i, await person(i, 'REGISTRAR'), false);
+    expect((await call(i.host, 'GET', '/api/v1/staff/roles', { cookie: registrar })).status).toBe(200);
+    const lecturer = await signIn(i, await person(i, 'LECTURER', { unit: i.units.csc, mfa: false }), false);
+    expect((await call(i.host, 'GET', '/api/v1/staff/roles', { cookie: lecturer })).status).toBe(403);
+  });
+
+  it('invitable=true lists only invitable staff in the manager’s units; a viewer’s filter is ignored, as the exact status is', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const a = await newStaff(i, sid, { unit: i.units.csc });
+    const invited = await newStaff(i, sid, { unit: i.units.csc });
+    const noEmail = await newStaff(i, sid, { unit: i.units.csc, email: null });
+    const active = await newStaff(i, sid, { unit: i.units.csc });
+    const separated = await newStaff(i, sid, { unit: i.units.csc });
+    await call(i.host, 'POST', `/api/v1/staff/${invited.id}/invite`, { cookie: sid });
+    await activate(i, active.userId);
+    expect((await setStatus(i, sid, separated, 'resigned')).status).toBe(200);
+    const ids = async (s: string, q = 'invitable=true') => ((await call(i.host, 'GET', `/api/v1/staff?${q}`, { cookie: s })).body.data as { id: string }[]).map((x) => x.id);
+    expect(await ids(sid)).toEqual([a.id]);
+    const not = await ids(sid, 'invitable=false');
+    expect(not).toEqual(expect.arrayContaining([invited.id, noEmail.id, active.id, separated.id]));
+    expect(not).not.toContain(a.id);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc, mfa: false }), false);
+    expect(await ids(hod)).toEqual(expect.arrayContaining([a.id, invited.id, active.id]));
+  });
+});

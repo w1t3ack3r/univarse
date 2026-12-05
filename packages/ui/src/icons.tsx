@@ -273,3 +273,33 @@ export const ChevronRight = (p: IconProps) => (
     <path d="m9.5 6 6 6-6 6" />
   </Icon>
 );
+// Spec 0044 PR C: the Staff pages.
+export const IdCard = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+    <circle cx="9" cy="11" r="2.25" />
+    <path d="M5.75 16.25c.6-1.6 1.85-2.4 3.25-2.4s2.65.8 3.25 2.4M14.5 10h3.5M14.5 13.5h2.5" />
+  </Icon>
+);
+export const Send = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20.5 3.5 10.25 13.75M20.5 3.5l-6.25 17-4-6.75-6.75-4z" />
+  </Icon>
+);
+export const Filter = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 6h16M7 12h10M10 18h4" />
+  </Icon>
+);
+export const Briefcase = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="7" width="17" height="12.5" rx="2.5" />
+    <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" />
+  </Icon>
+);
+export const Calendar = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </Icon>
+);

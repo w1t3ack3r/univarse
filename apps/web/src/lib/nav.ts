@@ -2,14 +2,15 @@
 // the permission it needs. Items the user can't use are not rendered. The API stays the enforcement point.
 import type { Permission, ProductKey } from '@univarse/contracts';
 
-export type NavIcon = 'home' | 'users' | 'structure' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
+export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
 
 export interface NavItem {
   readonly href: string;
   readonly label: string;
   readonly icon?: NavIcon;
   readonly product: ProductKey;
-  readonly requires?: Permission;
+  /** The permission it needs; with a list, any one of them. */
+  readonly requires?: Permission | readonly Permission[];
   /** Spec 0044 Q14: the page's routes are scoped, so a grant on a unit is enough to show it (it sees its own part). */
   readonly unitScoped?: true;
 }
@@ -19,10 +20,12 @@ export const NAV: readonly NavItem[] = [
   { href: '/workspace', label: 'Home', icon: 'home', product: 'core' },
   { href: '/workspace/documents', label: 'Documents', icon: 'documents', product: 'core', requires: 'files.file.upload', unitScoped: true },
   { href: '/workspace/users', label: 'Users', icon: 'users', product: 'core', requires: 'identity.user.view' },
+  // Spec 0044 PR C: the staff desk and roll, for everyone who may see staff (an HOD sees their department's).
+  { href: '/workspace/staff', label: 'Staff', icon: 'staff', product: 'core', requires: 'staff.profile.view', unitScoped: true },
   // Spec 0042: the org tree, for everyone who may see it (a scoped grant sees its own part).
   { href: '/workspace/structure', label: 'Structure', icon: 'structure', product: 'core', requires: 'org.unit.view', unitScoped: true },
-  // Spec 0043: imports, for those who may use an importer (today the structure's, so its permission).
-  { href: '/workspace/imports', label: 'Imports', icon: 'imports', product: 'core', requires: 'org.unit.manage', unitScoped: true },
+  // Spec 0043: imports, for those who may use an importer (the structure's or, spec 0044, the staff's).
+  { href: '/workspace/imports', label: 'Imports', icon: 'imports', product: 'core', requires: ['org.unit.manage', 'staff.profile.manage'], unitScoped: true },
   { href: '/workspace/products', label: 'Products', icon: 'products', product: 'core', requires: 'settings.product.manage' },
   { href: '/workspace/settings', label: 'Settings', icon: 'settings', product: 'core', requires: 'settings.tenant.view' },
   // Spec 0038 Q7: the institution's full export, for its IT Admins.
@@ -42,6 +45,7 @@ export function buildNav(
   const perms = new Set(permissions);
   const onUnits = new Set(unitPermissions);
   const active = new Set(activeProducts);
-  const held = (i: NavItem) => i.requires === undefined || perms.has(i.requires) || (i.unitScoped === true && onUnits.has(i.requires));
+  const one = (i: NavItem, p: Permission) => perms.has(p) || (i.unitScoped === true && onUnits.has(p));
+  const held = (i: NavItem) => i.requires === undefined || (typeof i.requires === 'string' ? one(i, i.requires) : i.requires.some((p) => one(i, p)));
   return items.filter((i) => active.has(i.product) && held(i));
 }

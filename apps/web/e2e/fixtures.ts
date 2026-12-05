@@ -2,7 +2,7 @@
 // Helpers come from the API source so hashing and TOTP match the server exactly.
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { createPlatformClient, createTenantShardClient, forTenant } from '@univarse/db';
+import { createPlatformClient, createTenantShardClient, forTenant, lagosDay, withTenantTx } from '@univarse/db';
 import type { Page } from '@playwright/test';
 // API source (not dist): plain functions, no decorators; keeps hashing and TOTP identical to the server.
 import { hashPassword } from '../../api/src/modules/identity/password.js';
@@ -205,8 +205,46 @@ export async function archiveUnitsNamed(slug: Slug, fragment: string): Promise<n
   return r.count;
 }
 
+/**
+ * Spec 0044: a department of the run's own, beside CSC under its faculty, written as the API writes a unit (the API's
+ * testing/org-units.ts): its path, its code's reservation and its CREATED change. Archived at the end by its name.
+ */
+export async function makeDepartment(slug: Slug, name: string, code: string): Promise<string> {
+  const tid = await tenantId(slug);
+  return withTenantTx(shard, tid, async (tx) => {
+    const csc = await tx.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { parentId: true, typeId: true } });
+    const parent = await tx.orgUnit.findUniqueOrThrow({ where: { id: csc.parentId! }, select: { id: true, path: true } });
+    const row = await tx.orgUnit.create({ data: { tenantId: tid, code, name, typeId: csc.typeId, parentId: parent.id, path: parent.path, state: 'ACTIVE' }, select: { id: true } });
+    await tx.orgUnit.update({ where: { id: row.id }, data: { path: `${parent.path}${row.id}/` } });
+    await tx.orgUnitCode.create({ data: { tenantId: tid, code, unitId: row.id } });
+    await tx.orgUnitChange.create({ data: { tenantId: tid, unitId: row.id, kind: 'CREATED', code, name, typeId: csc.typeId, parentId: parent.id, state: 'ACTIVE', effectiveFrom: lagosDay() } });
+    return row.id;
+  });
+}
+
+const activated: { tenantId: string; userId: string }[] = [];
+
+/**
+ * Spec 0044: signs in as a staff member the run imported (their username is their staff number), standing in for the
+ * invitation's activation: the account is made ACTIVE with the run's password, and TOTP enrolled. Staff are never
+ * deleted (the record keeps them), so `cleanup` disables these accounts instead.
+ */
+export async function activateStaff(slug: Slug, staffNumber: string): Promise<TestUser> {
+  const tid = await tenantId(slug);
+  const db = forTenant(shard, tid);
+  const user = await db.userAccount.update({ where: { tenantId_username: { tenantId: tid, username: staffNumber } }, data: { status: 'ACTIVE', passwordHash: await hashPassword(PASSWORD) } });
+  activated.push({ tenantId: tid, userId: user.id });
+  if (E2E.stack) {
+    const enrolled = await enrolThroughApp(slug, staffNumber);
+    await resetReplayGuard(shard, tid, user.id);
+    return { id: user.id, username: staffNumber, displayName: user.displayName, secret: enrolled.secret };
+  }
+  return { id: user.id, username: staffNumber, displayName: user.displayName, secret: await enrolTestTotp(shard, tid, user.id) };
+}
+
 export async function cleanup(): Promise<void> {
   for (const c of created.splice(0)) await forTenant(shard, c.tenantId).userAccount.deleteMany({ where: { id: c.userId } });
+  for (const a of activated.splice(0)) await forTenant(shard, a.tenantId).userAccount.updateMany({ where: { id: a.userId }, data: { status: 'DISABLED', passwordHash: null } });
   await shard.$disconnect();
   await platform.$disconnect();
 }
