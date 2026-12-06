@@ -1,12 +1,21 @@
 // Spec 0020 D6, B-9: where backups go, and the paths a backup's private key must never be written to (D5, BK9).
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, resolve } from 'node:path';
 import { writeOwnerOnly } from '../../../../packages/db/scripts/pgbouncer-config.js';
 import { REPO, STACK_DIR } from '../config.js';
 
 export const DEFAULT_DESTINATION = join(homedir(), '.univarse', 'backups');
 export const PUBLIC_KEY_FILE = join(REPO, 'infra', 'backup', 'backup.pub');
+
+/**
+ * Spec 0045: the destination's drive is plugged in when its root exists. Only the root: a connected drive without the
+ * folder yet is "no set yet", not a missing drive.
+ */
+export const driveConnected = (destination: string, exists: (path: string) => boolean = existsSync): boolean => exists(parse(destination).root || destination);
+
+/** What every backup command says with the drive out, never "no complete backup set" or a file error (the owner's wording, 2026-12-01). */
+export const driveOut = (destination: string, then: string): string => `backup drive not connected (${destination}): connect it, then ${then}`;
 const settingsFile = (dir = STACK_DIR) => join(dir, 'backup.json');
 
 export interface BackupSettings {

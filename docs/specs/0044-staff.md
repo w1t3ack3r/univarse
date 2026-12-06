@@ -450,7 +450,7 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
 ## After the release
 
 - **Criterion 19, the owner's check on the stack, passed (2026-12-06, release `0722cf7`):** in `demo-uni`, a small staff list imported and its people invited; an HOD appointed, who signed in with a test account and saw only their department's staff, without contact details; the appointment ended "now", and the HOD's access was gone at once.
-- **The stack's ClamAV had to be started for the uploads** (it is a profile, spec 0019 D10, which the deploy doesn't start). Without it the uploads were tried four times and failed closed as `SCAN_FAILED`, never clean; uploaded again with the scanner running, they passed. It was stopped after.
+- **The stack's ClamAV had to be started for the uploads** (it is a profile, spec 0019 D10, which the deploy doesn't start). Without it the uploads were tried four times and failed closed as `SCAN_FAILED`, never clean; uploaded again with the scanner running, they passed. It was stopped after. Since [spec 0045](0045-stack-scan-and-backup-drive.md), `pnpm stack:scan up` starts it (and `down` stops it).
 - **The first release attempt stopped at the browser journeys:** another program on the machine was listening on port 3000 and answered `/login` with a 404, so the release's web container was never reached. With the port freed, the release passed.
 
 ## The owner's steps

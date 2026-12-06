@@ -19,6 +19,7 @@
     "clock": "tsx src/clock.ts",
     "shards": "tsx src/shards.ts",
     "bucket-check": "tsx src/bucket-check.ts",
+    "scan": "tsx src/scan.ts",
     "console": "tsx src/console.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
