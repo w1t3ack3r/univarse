@@ -18,7 +18,8 @@ describe('Q2: the staff projection, with the defaults by key', () => {
     expect(coe.find((o) => o.key === 'institution_head')).toMatchObject({ name: 'Provost', scope: 'INSTITUTION', role: 'MANAGEMENT_VIEWER', singleHolder: true });
     const uni = staffProjection(PROFILES.university).offices;
     expect(uni.find((o) => o.key === 'college_provost')).toMatchObject({ name: 'Provost', scope: 'UNIT', role: 'DEAN', unitTypes: ['college'] });
-    for (const k of ['dean', 'deputy_dean']) expect(uni.find((o) => o.key === k)?.role).toBe('DEAN');
+    expect(uni.find((o) => o.key === 'dean')?.role).toBe('DEAN');
+    for (const k of ['deputy_dean', 'deputy_department_head']) expect(uni.find((o) => o.key === k), k).toMatchObject({ role: null }); // D1
   });
 
   it('statuses carry their class and finality; ranks their other titles', () => {

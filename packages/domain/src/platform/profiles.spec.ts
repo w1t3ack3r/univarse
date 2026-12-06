@@ -24,21 +24,21 @@ describe('the three profiles (spec 0041 Q11)', () => {
     expect(JSON.parse(canonicalJson(p))).toEqual(p);
   });
 
-  it('one template per supported institution type, each at version 2 with its profile (Q1)', () => {
+  it('one template per supported institution type, each at version 3 with its profile (Q1)', () => {
     const types: TenantTypeName[] = ['UNIVERSITY', 'POLYTECHNIC', 'COLLEGE_OF_EDUCATION'];
     expect(types.map(templateForType)).toEqual(['university', 'polytechnic', 'college-of-education']);
     expect(new Set(TEMPLATE_IDS.map((id) => TEMPLATES[id].forType))).toEqual(new Set(types));
     for (const id of TEMPLATE_IDS) {
-      expect(TEMPLATES[id].version).toBe(2);
+      expect(TEMPLATES[id].version).toBe(3);
       expect(TEMPLATES[id].profile).toBe(PROFILES[id]);
     }
   });
 
   it('version integrity: each version’s content is pinned by its hash, so a change needs a new version (Q11)', () => {
     expect(Object.fromEntries(TEMPLATE_IDS.map((id) => [`${id}@${String(TEMPLATES[id].version)}`, sha256(PROFILES[id])]))).toEqual({
-      'university@2': '52a77041d0002aabc96bb88ebcd4f94762abe406a61e4ff387cfd81fa08d2170',
-      'polytechnic@2': 'b561011e91c5ae9f643764027d6c7b99e65d51ce08e1ced1467ec90eb0fe0b29',
-      'college-of-education@2': '6ba7744e0c78722291e99dedc3b104f3e7e6c9da08418ec789753f32b2cbe0f8',
+      'university@3': '575b77ff6c646e789a16f44a378b97b06579c56c738ae663d5ff820fd5f2ffe2',
+      'polytechnic@3': '42e0cb0951b73e2aad89e8c517ef6d0265e8024fe18775d23cd24a248085a8e3',
+      'college-of-education@3': '315ae720c1175285db2e1c91281c122c8696953f2112646f8e7406b802b18be8',
     });
   });
 

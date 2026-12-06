@@ -171,7 +171,9 @@ const EMPLOYMENT_STATUSES = named([
   ['on_suspension', 'On Suspension'],
   ['on_maternity_paternity_leave', 'On Maternity/Paternity Leave'],
   ['on_medical_leave', 'On Medical Leave'],
-  ['on_retirement', 'On Retirement'],
+  // From `@3` (the owner, 2026-12-06): still in service and away before retiring. `@2` said "On Retirement", which also
+  // reads as Retired; institutions on `@2` keep theirs (spec 0041 Q7).
+  ['pre_retirement_leave', 'Pre-retirement Leave'],
   ['retired', 'Retired'],
   ['resigned', 'Resigned'],
   ['terminated', 'Terminated'],

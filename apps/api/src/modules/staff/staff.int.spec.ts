@@ -319,8 +319,8 @@ describe('[1] projection (Q2, Q11, Q15)', () => {
     const roleOf = async (key: string) => (await db(uni).office.findUniqueOrThrow({ where: { tenantId_key: { tenantId: uni.id, key } }, select: { role: { select: { key: true } }, unitTypes: { select: { unitType: { select: { key: true } } } } } }));
     expect(await roleOf('college_provost')).toMatchObject({ role: { key: 'DEAN' }, unitTypes: [{ unitType: { key: 'college' } }] });
     expect((await roleOf('dean')).role?.key).toBe('DEAN');
-    expect((await roleOf('deputy_dean')).role?.key).toBe('DEAN');
     expect((await roleOf('department_head')).role?.key).toBe('HOD');
+    for (const k of ['deputy_dean', 'deputy_department_head']) expect((await roleOf(k)).role, k).toBeNull(); // D1
     // Renaming an office's title changes nothing about its role.
     const sid = await signIn(uni, uni.admin);
     const office = (await call(uni.host, 'GET', '/api/v1/offices', { cookie: sid })).body.data.find((o: { key: string }) => o.key === 'college_provost');
