@@ -2253,7 +2253,7 @@ afterAll(async () => {
   // Spec 0042 Q5: units are never deleted; the sweep's are archived (hidden from A's tree), as the migrator.
   for (const parent of [org.parentA, org.parentB].filter(Boolean)) {
     await forTenant(tenantMigrator, tenant.A).$executeRaw`
-      UPDATE org_unit SET state = 'ARCHIVED', status = 'ARCHIVED' WHERE path LIKE '%/' || ${parent} || '/%'`;
+      UPDATE org_unit SET state = 'ARCHIVED' WHERE path LIKE '%/' || ${parent} || '/%'`;
   }
   // Spec 0038: the sweep's exports and their archives.
   const storage = app.get(FileStorage);
