@@ -2,9 +2,9 @@
 // (`D:\\univarse-backups`, seen on the owner's machine on 2026-10-25) is stored, and read, as the one directory it names.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { join, parse, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_DESTINATION, loadSettings, saveSettings } from './config.js';
+import { DEFAULT_DESTINATION, driveConnected, driveOut, loadSettings, saveSettings } from './config.js';
 
 let dir: string;
 beforeEach(() => {
@@ -29,5 +29,18 @@ describe('[D6] the backup destination', () => {
   it('the default when nothing is saved; a relative path is refused', () => {
     expect(loadSettings(dir).destination).toBe(DEFAULT_DESTINATION);
     expect(() => saveSettings({ destination: 'relative/backups' }, dir)).toThrow(/absolute path/);
+  });
+});
+
+describe('[0045] the backup drive', () => {
+  it('is connected when the root of its path exists: a folder not made yet on a connected drive is not a missing drive', () => {
+    const missingFolder = join(dir, 'never-made', 'backups');
+    expect(driveConnected(missingFolder)).toBe(true);
+    const asked: string[] = [];
+    expect(driveConnected(missingFolder, (p) => (asked.push(p), false))).toBe(false);
+    expect(asked).toEqual([parse(missingFolder).root]);
+  });
+  it('one wording for every command, naming the destination and what to do', () => {
+    expect(driveOut('/backups', 'run it again')).toBe('backup drive not connected (/backups): connect it, then run it again');
   });
 });

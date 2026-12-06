@@ -173,8 +173,11 @@ pnpm stack:backup destination <path>         # where sets go (default ~/.univars
 pnpm stack:backup                            # one sealed set, then pruning (spec 0020 D2–D6)
 pnpm stack:backup wal                        # ship the WAL staged since the last run
 pnpm stack:backup status                     # the newest set, the erasure boundary, WAL, the schedule (no key needed)
+                                             # (spec 0045: with the backup drive out, every backup command says so and does nothing)
 pnpm stack:backup schedule --at 13:30        # prints the two scheduled tasks; again with --apply registers them (Windows)
 pnpm stack:backup schedule --remove          # unregisters them
+pnpm stack:scan up                           # spec 0045: the stack's ClamAV (a profile the deploy never starts), for uploads; then:
+pnpm stack:scan down                         # stop it again (spec 0019 D10); `status` says whether it's running and healthy
 pnpm stack:down                              # stop it; named volumes are kept, the containers' anonymous ones removed
 ```
 

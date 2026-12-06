@@ -7,6 +7,7 @@ import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { unsealStream } from '../backup/seal.js';
+import { driveConnected, driveOut } from '../backup/config.js';
 import { listSets, MANIFEST, SETS, verifySealedFiles, type ArtifactRecord, type SetIndex } from '../backup/set.js';
 import { readTar } from '../backup/tar.js';
 
@@ -69,7 +70,14 @@ export interface OpenedSet {
  * Step 1's set checks, then step 3's manifest: the set is complete, every sealed file matches its index (without the
  * key), the manifest opens with the key and names this set, and its artifacts are exactly the index's.
  */
-export async function openSet(destination: string, setId: string | undefined, key: KeyObject): Promise<{ ok: true; set: OpenedSet } | { ok: false; problems: string[] }> {
+export async function openSet(
+  destination: string,
+  setId: string | undefined,
+  key: KeyObject,
+  exists?: (path: string) => boolean,
+): Promise<{ ok: true; set: OpenedSet } | { ok: false; problems: string[] }> {
+  // Spec 0045: with the drive out, say so (restore, rehearsal and drill all open a set here), not "no complete set".
+  if (!driveConnected(destination, exists)) return { ok: false, problems: [driveOut(destination, 'run the same command again')] };
   const all = listSets(destination);
   const chosen = setId === undefined ? all.filter((s) => s.index).at(-1) : all.find((s) => s.setId === setId);
   if (!chosen) return { ok: false, problems: [setId === undefined ? `no complete backup set in ${destination}` : `no set ${setId} in ${destination}`] };

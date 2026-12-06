@@ -371,5 +371,5 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
   - the five running on the stack are the release's own digests;
   - every shard has the tenant migrations through `20261202120000_import_template`, and the platform's through `20261201120000_tenant_import`;
   - the stack's five Vault tokens were renewed, to 2027-01-05.
-- **Criterion 13, the owner's check on the stack, passed (2026-12-04):** a small structure sheet imported into `demo-uni`, checked in the preview, added, and found on the Structure page; the same file again added nothing. The stack's ClamAV was started for the check and stopped after (spec 0019 D10).
+- **Criterion 13, the owner's check on the stack, passed (2026-12-04):** a small structure sheet imported into `demo-uni`, checked in the preview, added, and found on the Structure page; the same file again added nothing. The stack's ClamAV was started for the check and stopped after (spec 0019 D10); since [spec 0045](0045-stack-scan-and-backup-drive.md), with `pnpm stack:scan up` and `down`.
 - **Still open with S2:** Step 2 (Q18) drops `org_unit`'s old columns once both rollback releases are PR 0's or later. After this deploy they are `0460be6` and `e94e732`, so it waits for the second release after this one. Q-A4's batched commit and 50,000-row test are S3's ([spec 0044](0044-staff.md) Q19).
