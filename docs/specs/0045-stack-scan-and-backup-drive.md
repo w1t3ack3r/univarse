@@ -29,4 +29,4 @@
 
 - [10](../10-infrastructure-and-deployment.md) §4.2: the command.
 - [Spec 0019](0019-local-production-stack.md) D10: how ClamAV is started now.
-- [Spec 0043](0043-import-framework.md) and [spec 0044](0044-staff.md): the owners' checks on the stack start the scanner with it.
+- [Spec 0043](0043-import-framework.md) and [spec 0044](0044-staff.md): the owner's checks on the stack start the scanner with it.
