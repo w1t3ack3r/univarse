@@ -30,6 +30,12 @@ async function aSet(id = '20261026T020000Z-ab12', complete = true) {
 }
 
 describe('[B2-6] opening a set', () => {
+  it('[0045] with the backup drive out, says so (restore, rehearsal and drill), never "no complete backup set"', async () => {
+    await aSet();
+    expect(await openSet(root, undefined, keys.privateKey, () => false)).toEqual({ ok: false, problems: [`backup drive not connected (${root}): connect it, then run the same command again`] });
+    expect((await openSet(root, undefined, keys.privateKey, () => true)).ok).toBe(true);
+  });
+
   it('the newest complete set opens with its key; every artifact streams back exactly; a tar artifact lists its files', async () => {
     await aSet('20261025T020000Z-0000');
     await aSet('20261026T020000Z-ab12');

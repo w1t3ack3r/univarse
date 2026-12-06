@@ -16,7 +16,7 @@ import { printer } from '../print.js';
 import { acquireRegistryLock } from '../release.js';
 import { takeBackup } from './backup.js';
 import { checkoutProblem, checkoutState, recordCheckout } from './checkout.js';
-import { loadSettings, saveSettings } from './config.js';
+import { driveConnected, driveOut, loadSettings, saveSettings } from './config.js';
 import { externalRuleProblem } from './external.js';
 import { keygen } from './keygen.js';
 import { realBackupDeps } from './real.js';
@@ -92,6 +92,7 @@ export async function main(argv: readonly string[], opts: { scheduled?: boolean;
       const key = deps.publicKey();
       if (!key) return { ok: false, lines: ['no backup public key: run `pnpm stack:backup keygen --out <offline path>` first'] };
       const destination = loadSettings().destination;
+      if (!driveConnected(destination)) return { ok: false, lines: [driveOut(destination, 'run `pnpm stack:backup wal` again; the WAL stays staged until then')] };
       deps.prepareDestination(destination);
       return { ok: true, lines: (await shipWal(destination, key, realWalDeps())).lines };
     } finally {

@@ -7,6 +7,7 @@
 // pruned a day later, and both locks are released. Every step is a dependency, so the order is unit-tested.
 import type { KeyObject } from 'node:crypto';
 import type { LedgerSnapshot } from './ledger-snapshot.js';
+import { driveOut } from './config.js';
 import { newSetId, realSetFs, SetWriter, type ArtifactRecord, type SetFs, type SetIndex } from './set.js';
 import { tarStream, type TarEntry } from './tar.js';
 import type { ShipResult } from './wal.js';
@@ -22,6 +23,8 @@ export interface BackupDeps {
   lockLedger(holder: string): Promise<{ release(): void }>;
   publicKey(): KeyObject | null;
   destination(): string;
+  /** Spec 0045: the destination's drive is plugged in (backup/config.ts). */
+  driveConnected(path: string): boolean;
   prepareDestination(path: string): void;
   /** The ledger's configured destinations (read-only), or why they can't be read. */
   ledgerDestinations(): { ok: true; paths: readonly string[] } | { ok: false; problems: readonly string[] };
@@ -62,6 +65,7 @@ export async function takeBackup(deps: BackupDeps): Promise<BackupResult> {
     const key = deps.publicKey();
     if (!key) return { ok: false, lines: ['no backup public key (infra/backup/backup.pub): run `pnpm stack:backup keygen --out <offline path>` and commit the public key'] };
     const destination = deps.destination();
+    if (!deps.driveConnected(destination)) return { ok: false, lines: [driveOut(destination, 'run `pnpm stack:backup` again')] };
     const ledger = deps.ledgerDestinations();
     if (!ledger.ok) return { ok: false, lines: ["the shred ledger's destinations can't be read, so no set is taken (spec 0020 D8):", ...ledger.problems] };
     const rule = deps.externalRule(destination, ledger.paths);

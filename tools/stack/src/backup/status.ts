@@ -2,6 +2,7 @@
 // area's file names, the staging volume's listing, the scheduled tasks and the ledger. The report is a pure function
 // of those inputs, so every boundary is tested; status-deps.ts reads them. Nothing in it is secret.
 import { checkoutProblem, type CheckoutRecord } from './checkout.js';
+import { driveOut } from './config.js';
 import type { SetOnDisk } from './set.js';
 import { tokenReport, type TokenState } from '../vault.js';
 
@@ -76,7 +77,7 @@ export function statusReport(i: StatusInputs): StatusReport {
 
   lines.push(`destination: ${i.destination}`);
   // With the drive out, "no complete backup set" would send the owner to run a backup that can only fail.
-  if (i.driveConnected === false) warn(`backup drive not connected (${i.destination}): connect it, then check again with \`pnpm stack:backup status\``);
+  if (i.driveConnected === false) warn(driveOut(i.destination, 'check again with `pnpm stack:backup status`'));
   else if (failed(i.sets)) {
     ok = false;
     warn(`the backup sets can't be read: ${i.sets.problem}`);

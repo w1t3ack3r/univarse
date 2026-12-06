@@ -56,7 +56,8 @@
     "stack:restore-rehearsal": "pnpm --filter @univarse/stack run restore-rehearsal",
     "stack:drill": "pnpm --filter @univarse/stack run drill",
     "stack:restore": "pnpm --filter @univarse/stack run restore",
-    "stack:console": "pnpm --filter @univarse/stack run console"
+    "stack:console": "pnpm --filter @univarse/stack run console",
+    "stack:scan": "pnpm --filter @univarse/stack run scan"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

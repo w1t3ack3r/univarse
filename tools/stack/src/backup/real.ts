@@ -15,7 +15,7 @@ import { acquireRegistryLock } from '../release.js';
 import { loadSecrets } from '../secrets.js';
 import { cliEnv, loadVaultInit, renewBeforeSnapshot, STACK_VAULT, VAULT_CONTAINER } from '../vault.js';
 import type { BackupDeps } from './backup.js';
-import { DEFAULT_DESTINATION, loadSettings, PUBLIC_KEY_FILE, within } from './config.js';
+import { DEFAULT_DESTINATION, driveConnected, loadSettings, PUBLIC_KEY_FILE, within } from './config.js';
 import { externalRuleProblem } from './external.js';
 import { snapshotLedger } from './ledger-snapshot.js';
 import { BASEBACKUP_ARGS, startOf } from './pgbase.js';
@@ -54,6 +54,7 @@ export function realBackupDeps(): BackupDeps {
     lockLedger: (holder) => acquireLedgerLock(LEDGER_DIR, holder, { waitMs: LEDGER_WAIT_MS }),
     publicKey: () => (existsSync(PUBLIC_KEY_FILE) ? loadPublicKey(readFileSync(PUBLIC_KEY_FILE, 'utf8')) : null),
     destination: () => loadSettings().destination,
+    driveConnected: (path) => driveConnected(path),
     prepareDestination: (path) => {
       mkdirSync(path, { recursive: true, mode: 0o700 });
       // D6: the default is owner-only. A path the owner chose (an external drive) keeps its own permissions: the sets
