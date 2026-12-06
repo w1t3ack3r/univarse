@@ -28,6 +28,7 @@ function fakes(over: Partial<BackupDeps> = {}) {
     lockLedger: () => (events.push('lock ledger'), Promise.resolve({ release: () => events.push('release ledger') })),
     publicKey: () => publicKey,
     destination: () => dest,
+    driveConnected: () => true,
     prepareDestination: () => events.push('prepare'),
     ledgerDestinations: () => ({ ok: true, paths: ['/primary'] }),
     externalRule: () => null,
@@ -69,6 +70,14 @@ function fakes(over: Partial<BackupDeps> = {}) {
 }
 
 describe('takeBackup', () => {
+  it('[0045] with the backup drive out, says so and takes nothing: no lock on the ledger, no WAL, no set', async () => {
+    const f = fakes({ driveConnected: () => false });
+    const r = await takeBackup(f.deps);
+    expect(r).toEqual({ ok: false, lines: [`backup drive not connected (${f.dest}): connect it, then run \`pnpm stack:backup\` again`] });
+    expect(f.events).toEqual(['lock registry', 'release registry']);
+    expect(f.held()).toBe(0);
+  });
+
   it('in order, under the registry lock, with the ledger lock only around the ledger; a complete, sealed set', async () => {
     const f = fakes();
     const r = await takeBackup(f.deps);

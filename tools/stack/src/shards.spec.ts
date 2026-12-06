@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { SetOnDisk } from './backup/set.js';
 import type { JobRun } from './purge.js';
-import { jobArgs, newestComplete, report, shards } from './shards.js';
+import { jobArgs, newestComplete, newestSetAt, report, shards } from './shards.js';
 
 const run = (json: Record<string, unknown> | null, status: number | null = 0, error = ''): JobRun => ({ status, json, error });
 const SET = new Date('2026-11-24T02:00:00Z');
 const set = (iso: string, complete = true): SetOnDisk => ({ setId: 'x', createdAt: new Date(iso), index: complete ? ({} as SetOnDisk['index']) : null });
 
 describe('pnpm stack:shards (spec 0039 PR B)', () => {
+  it('[0045] retire reads the newest set only with the backup drive in; with it out, a refusal, never "no set"', () => {
+    const lists: string[] = [];
+    const list = (d: string) => (lists.push(d), [set('2026-11-20T02:00:00Z'), set('2026-11-24T02:00:00Z'), set('2026-11-25T02:00:00Z', false)]);
+    const drive = '/media/backup-drive/univarse';
+    expect(newestSetAt(drive, () => true, list)).toEqual(SET);
+    expect(() => newestSetAt(drive, () => false, list)).toThrow(
+      'backup drive not connected (/media/backup-drive/univarse): connect it, then run `pnpm stack:shards retire` again. Nothing was changed.',
+    );
+    expect(lists).toEqual([drive]);
+  });
+
   it('passes ready, migrate, drill and list through; retire needs its name twice and gains the newest set’s time', () => {
     const none = () => null;
     expect(jobArgs(['ready', '--count', '2'], none)).toEqual(['ready', '--count', '2']);

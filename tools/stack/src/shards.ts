@@ -9,7 +9,7 @@
 // For `retire`, the host adds the newest complete backup set's time: the job drops nothing a set hasn't covered.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { loadSettings } from './backup/config.js';
+import { driveConnected, driveOut, loadSettings } from './backup/config.js';
 import { listSets, type SetOnDisk } from './backup/set.js';
 import { COMPOSE_FILE, PROJECT, STACK_DIR } from './config.js';
 import { docker } from './docker.js';
@@ -36,6 +36,15 @@ export function newestComplete(sets: readonly SetOnDisk[]): Date | null {
 const SHARD = /^(pool-[0-9]{2}|t-[a-z0-9]{12})$/;
 
 /** The job's arguments for a command, or an error saying why not. `retire` gains the newest set's time. */
+/**
+ * Spec 0045: the newest complete set for `retire`. With the backup drive out, a refusal: the sets can't be seen, and
+ * "none" would let a database that never had an institution be retired as if nothing were missing.
+ */
+export function newestSetAt(destination: string, exists?: (path: string) => boolean, list: (destination: string) => SetOnDisk[] = (d) => listSets(d)): Date | null {
+  if (!driveConnected(destination, exists)) throw new Error(driveOut(destination, 'run `pnpm stack:shards retire` again. Nothing was changed.'));
+  return newestComplete(list(destination));
+}
+
 export function jobArgs(argv: readonly string[], newestSet: () => Date | null): readonly string[] {
   const [cmd, ...rest] = argv;
   if (cmd === 'retire') {
@@ -135,7 +144,7 @@ export function shards(deps: ShardsDeps, argv: readonly string[]): { ok: boolean
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const images = deployedImages();
-    const r = shards({ job: (a) => runJob(images, a), newestSet: () => newestComplete(listSets(loadSettings().destination)) }, process.argv.slice(2));
+    const r = shards({ job: (a) => runJob(images, a), newestSet: () => newestSetAt(loadSettings().destination) }, process.argv.slice(2));
     for (const l of r.lines) (r.ok ? console.log : console.error)(`[stack:shards] ${l}`);
     process.exit(r.ok ? 0 : 1);
   } catch (e) {
