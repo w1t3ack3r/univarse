@@ -430,24 +430,26 @@ describe('[Q6, Q5] the database’s own rules, as the app meets them', () => {
   });
 });
 
-describe('[spec 0043 Q18] the old columns’ first contract step', () => {
-  it('the code writes no old column, yet every unit stays readable by the earlier images; the two code checks are validated', async () => {
+describe('[spec 0043 Q18] the old columns’ contract, both steps', () => {
+  it('Step 2: the old columns and their enums are gone, and units are written and read without them; the two code checks stay validated', async () => {
     const i = await institution();
     const admin = await person(i, 'INSTITUTION_ADMIN');
     const sid = await signIn(i, admin, true);
     const fac = await create(i, sid, { parentId: i.root, typeId: i.types.faculty, name: 'Faculty of Old Columns', code: 'OLC' });
     const dir = await create(i, sid, { parentId: i.root, typeId: i.types.directorate, name: 'Directorate of Defaults' });
     expect([fac.res.status, dir.res.status]).toEqual([201, 201]);
-    // The P2-S1 release reads each whole row: every old column holds a value its client knows.
-    const rows = await withTenantTx(appShard, i.id, (tx) =>
-      tx.$queryRaw<{ kind: string; type: string; status: string }[]>`SELECT kind::text, type::text, status::text FROM org_unit WHERE tenant_id = ${i.id}::uuid`,
-    );
-    expect(rows.length).toBe(3);
-    for (const r of rows) {
-      expect(['ACADEMIC', 'ADMINISTRATIVE']).toContain(r.kind);
-      expect(['INSTITUTION', 'COLLEGE', 'FACULTY', 'SCHOOL', 'DEPARTMENT', 'INSTITUTE', 'CENTRE', 'UNIT']).toContain(r.type);
-      expect(['ACTIVE', 'ARCHIVED']).toContain(r.status);
-    }
+    expect((await listIds(i, sid)).sort()).toEqual([i.root, fac.id, dir.id].sort());
+    // org_unit keeps `type_id` and `state`; `kind`, `type` and `status` are dropped, with the two enums only they used.
+    const columns = await shard.$queryRaw<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.columns WHERE table_name = 'org_unit' AND column_name IN ('kind', 'type', 'status', 'type_id', 'state') ORDER BY column_name`;
+    expect(columns.map((c) => c.column_name)).toEqual(['state', 'type_id']);
+    const types = await shard.$queryRaw<{ typname: string }[]>`SELECT typname FROM pg_type WHERE typname IN ('OrgUnitKind', 'OrgUnitType', 'RecordStatus') ORDER BY typname`;
+    expect(types.map((t) => t.typname)).toEqual(['RecordStatus']);
+    // The two retired platform columns went with them (docs/07 §4).
+    const platform = await migrator.$queryRaw<{ table_name: string; column_name: string }[]>`
+      SELECT table_name, column_name FROM information_schema.columns
+      WHERE (table_name = 'shard' AND column_name = 'is_active') OR (table_name = 'platform_user' AND column_name IN ('totp_secret_enc', 'is_active'))`;
+    expect(platform).toEqual([{ table_name: 'platform_user', column_name: 'is_active' }]);
     // Q-A10: no longer NOT VALID, so they hold for every row, including those from before the org tree.
     const checks = await shard.$queryRaw<{ conname: string; convalidated: boolean }[]>`
       SELECT conname, convalidated FROM pg_constraint
