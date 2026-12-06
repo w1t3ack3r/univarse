@@ -447,6 +447,12 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
 | C12 | **The E2E's people stay in `demo-uni`** (staff are never deleted), named with the run's tag, in a department of the run's own that is archived at the end. Their terms are ended through the screens, and the account the run activated is disabled. | The record keeps every person (Q4); the run leaves no one in office and no account that can sign in. |
 | C13 | **Offices filters by unit as well as by office** (asked for by the owner on 2026-12-05): a unit shows its own lanes and those of every unit under it, from the tree's parent links; it combines with the office filter and the pills. Only ids go in the address. The filter is on the page, over the lanes already loaded in the caller's scope; no new API. | With a whole institution's offices, a phone's list of lanes is long; a dean or a registrar looks at one faculty or department at a time. |
 
+## After the release
+
+- **Criterion 19, the owner's check on the stack, passed (2026-12-06, release `0722cf7`):** in `demo-uni`, a small staff list imported and its people invited; an HOD appointed, who signed in with a test account and saw only their department's staff, without contact details; the appointment ended "now", and the HOD's access was gone at once.
+- **The stack's ClamAV had to be started for the uploads** (it is a profile, spec 0019 D10, which the deploy doesn't start). Without it the uploads were tried four times and failed closed as `SCAN_FAILED`, never clean; uploaded again with the scanner running, they passed. It was stopped after.
+- **The first release attempt stopped at the browser journeys:** another program on the machine was listening on port 3000 and answered `/login` with a 404, so the release's web container was never reached. With the port freed, the release passed.
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q28, and T46.~~ Approved 2026-12-04 (revision 3).
@@ -459,7 +465,7 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
   - each role's grantable scopes (Q14);
   - the statuses' classes (Q5).
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets, a staff roll among them.
-- After the release and deploy: criterion 19 on the stack.
+- ~~After the release and deploy: criterion 19 on the stack.~~ Passed 2026-12-06 (release `0722cf7`).
 
 ## Affected docs
 
