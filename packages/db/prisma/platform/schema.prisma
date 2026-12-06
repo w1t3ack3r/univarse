@@ -78,16 +78,13 @@ model DbServer {
 }
 
 model Shard {
-  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String    @unique
-  kind      ShardKind
+  id              String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name            String      @unique
+  kind            ShardKind
   /// Name of the env var / secret holding the connection string — never the URL itself.
-  secretRef String    @map("secret_ref")
-  region    String
-  /// Spec 0039: unused since `status`. Hidden from the code since 2026-12-01 (`@ignore`); a later release drops it with
-  /// `org_unit`'s old columns, once no rollback image's client knows it (spec 0043 Q18's Step 2).
-  isActive  Boolean   @default(true) @map("is_active") @ignore
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  secretRef       String      @map("secret_ref")
+  region          String
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Spec 0039 Q2–Q3: the server it lives on, its database's name there, how many institutions it takes, its PgBouncer
   /// server connections, and its state.
   serverId        String      @map("server_id") @db.Uuid
@@ -144,29 +141,29 @@ model ShardHealth {
 }
 
 model Tenant {
-  id                   String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                     String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Immutable; becomes the subdomain.
-  slug                 String          @unique
-  legalName            String          @map("legal_name")
-  shortName            String          @map("short_name")
-  type                 TenantType
-  ownership            TenantOwnership
-  status               TenantStatus    @default(REQUESTED)
-  tier                 TenantTier      @default(POOLED)
-  shardId              String          @map("shard_id") @db.Uuid
-  suspendedReason      String?         @map("suspended_reason")
-  offboardingStartedAt DateTime?       @map("offboarding_started_at") @db.Timestamptz(3)
+  slug                   String          @unique
+  legalName              String          @map("legal_name")
+  shortName              String          @map("short_name")
+  type                   TenantType
+  ownership              TenantOwnership
+  status                 TenantStatus    @default(REQUESTED)
+  tier                   TenantTier      @default(POOLED)
+  shardId                String          @map("shard_id") @db.Uuid
+  suspendedReason        String?         @map("suspended_reason")
+  offboardingStartedAt   DateTime?       @map("offboarding_started_at") @db.Timestamptz(3)
   /// Spec 0038 Q12, Q13: the tombstone's facts: when it was purged, and its certificate's SHA-256 (hex).
-  purgedAt             DateTime?       @map("purged_at") @db.Timestamptz(3)
-  purgeCertificateSha256 String?       @map("purge_certificate_sha256")
-  purgeAfter           DateTime?       @map("purge_after") @db.Timestamptz(3)
+  purgedAt               DateTime?       @map("purged_at") @db.Timestamptz(3)
+  purgeCertificateSha256 String?         @map("purge_certificate_sha256")
+  purgeAfter             DateTime?       @map("purge_after") @db.Timestamptz(3)
   /// Spec 0034 Q6: the template it was provisioned from, as `polytechnic@1`. Null for the seed's and the drill's.
-  template             String?
+  template               String?
   /// Spec 0037 Q12: which release ring it's in.
-  releaseRing          ReleaseRing     @default(GENERAL) @map("release_ring")
-  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version              Int             @default(0)
+  releaseRing            ReleaseRing     @default(GENERAL) @map("release_ring")
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version                Int             @default(0)
 
   shard                    Shard                       @relation(fields: [shardId], references: [id], onDelete: Restrict)
   domains                  TenantDomain[]
@@ -361,8 +358,8 @@ model PlatformApproval {
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   version     Int            @default(0)
 
-  requester PlatformUser  @relation("ApprovalRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
-  decider   PlatformUser? @relation("ApprovalDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+  requester PlatformUser         @relation("ApprovalRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  decider   PlatformUser?        @relation("ApprovalDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
   purge     PlatformTenantPurge?
 
   @@index([status, expiresAt])
@@ -463,9 +460,6 @@ model PlatformUser {
   /// Spec 0032 Q6: after an undo the password may be the intruder's: it's refused until a reset replaces it
   passwordResetRequired Boolean      @default(false) @map("password_reset_required")
   role                  PlatformRole
-  /// Never used; superseded by PlatformMfaFactor (spec 0028 Q2). Hidden from the code since 2026-12-01 (`@ignore`); a
-  /// later release drops it with `org_unit`'s old columns (spec 0043 Q18's Step 2).
-  totpSecretEnc         String?      @map("totp_secret_enc") @ignore
   isActive              Boolean      @default(true) @map("is_active")
   lastLoginAt           DateTime?    @map("last_login_at") @db.Timestamptz(3)
   /// Spec 0028 Q9: failed passwords and TOTP codes since the last success; 10 lock the account for 15 minutes.

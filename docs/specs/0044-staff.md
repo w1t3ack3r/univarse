@@ -1,6 +1,6 @@
 # Spec 0044: Phase 2's P2-S3, staff
 
-**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A merged** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B merged** ([#219](https://github.com/w1t3ack3r/univarse/pull/219), the staff importer; acceptance 12 to 17; its decisions B1 to B16 approved by the owner on 2026-12-05). **PR C merged** ([#220](https://github.com/w1t3ack3r/univarse/pull/220), the screens; C1 to C12 approved 2026-12-05). **Released as `0722cf7`, deployed, and criterion 19 passed on 2026-12-06.** The defaults were then checked against the pilot institution (D1 to D5, below). Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
+**Status:** **Approved by the owner on 2026-12-04, as revision 3** (Q1 to Q28, the threat row T46). **PR A merged** ([#218](https://github.com/w1t3ack3r/univarse/pull/218), the model and the API; its 19 decisions approved by the owner on 2026-12-05). **PR B merged** ([#219](https://github.com/w1t3ack3r/univarse/pull/219), the staff importer; acceptance 12 to 17; its decisions B1 to B16 approved by the owner on 2026-12-05). **PR C merged** ([#220](https://github.com/w1t3ack3r/univarse/pull/220), the screens; C1 to C12 approved 2026-12-05, C13 on 2026-12-06). **Released as `0722cf7`, deployed, and criterion 19 passed on 2026-12-06.** The defaults were then checked against the pilot institution (D1 to D5, below). Revision 1 answered the owner's review of the first draft, revision 2 the six targeted findings on revision 1, and revision 3 the four remaining points on revision 2. The last three sections map each finding to its answer and its tests.
 **Phase:** 2, slice **P2-S3** of [spec 0040](0040-phase-2-institution-setup.md) ("Staff").
 **Builds on:**
 
@@ -429,7 +429,7 @@ The screens, through `/impeccable` (`--target apps/web`). The owner chose **the 
   - `offices/under.spec.ts` (4): the unit filter's tree walk (any depth, not the units beside or above, a leaf, a loop in the links), mutation-checked 2 of 2;
   - `nav.spec.ts`: Staff for a unit viewer; a link needing any of several permissions.
 
-### Decisions made while building PR C (C1 to C12 approved by the owner on 2026-12-05; C13 for approval)
+### Decisions made while building PR C (approved by the owner: C1 to C12 on 2026-12-05, C13 on 2026-12-06)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -465,7 +465,7 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 | D4 | **Colleges with Provosts aren't assumed.** The institution's own organogram decides. With colleges, the Provost has a Dean's authority over their college only; without, it is the standard Faculty and Dean. | None: `college_provost` is held only in a unit of type `college`, and its grant is on that unit |
 | D5 | **Examination Officers are per department,** with no permissions until the results workflow opens. | None: the office is held in a `department` or `academic_unit` and grants no role |
 
-### Decisions made while building D1 and D3 (for approval)
+### Decisions made while building D1 and D3 (approved by the owner on 2026-12-06)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -482,11 +482,11 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 - ~~Approve PR A's decisions A1 to A19.~~ Approved 2026-12-05.
 - ~~Approve or change PR B's decisions B1 to B16.~~ Approved 2026-12-05.
 - ~~Approve or change PR C's decisions C1 to C12.~~ Approved 2026-12-05.
-- Approve or change C13 (the unit filter on Offices).
+- ~~Approve or change C13 (the unit filter on Offices).~~ Approved 2026-12-06.
 - ~~Check the seeded defaults against how the pilot institution works (Q5, Q14, Q15).~~ Checked 2026-12-06: D1 to D5, below.
 - **Say what "Sabbatical" means in the pilot institution's roll** (D2). Nothing waits on it.
 - **Find the pilot institution's organogram** (D4: whether it has colleges).
-- Approve or change the decisions made while building D1 and D3 (E1 to E4).
+- ~~Approve or change the decisions made while building D1 and D3 (E1 to E4).~~ Approved 2026-12-06.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets, a staff roll among them.
 - ~~After the release and deploy: criterion 19 on the stack.~~ Passed 2026-12-06 (release `0722cf7`).
 
