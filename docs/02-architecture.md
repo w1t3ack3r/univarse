@@ -273,7 +273,7 @@ Scale-out order: API/worker replicas → Redis sizing → read replica for repor
 
 ## 11. Configuration model
 
-- **Platform config:** env vars validated at boot with zod (the app refuses to start on invalid config). Secrets come from the secret manager.
+- **Platform config:** env vars validated at boot with zod (the app refuses to start on invalid config). A process that can't start logs `startup.failed`, idles for half a second and exits 1, so Docker restarts it ([spec 0046](specs/0046-exit-after-a-failed-start.md): without the pause, a bug in Node can leave it hanging). Secrets come from the secret manager.
 - **Tenant config:** the `settings` module holds typed keys (`grading.scheme`, `registration.unitLimits` (built, [spec 0007](specs/0007-settings.md)), `results.approvalStages`, `matric.template`, …). Each key has a zod schema, a default, a scope (tenant / faculty / programme) and an effective date where relevant. Settings are versioned, and changes are audited.
 - **Feature flags:** platform-managed per tenant (`feature.hostel`, `feature.remita`), cached in Redis.
 
