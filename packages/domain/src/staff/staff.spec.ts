@@ -261,8 +261,19 @@ describe('the defaults, by key', () => {
   it('a college of education’s Provost is the head of the institution; a university college’s Provost a Dean', () => {
     expect(OFFICE_DEFAULTS.institution_head?.role).toBe('MANAGEMENT_VIEWER');
     expect(OFFICE_DEFAULTS.deputy_institution_head?.role).toBe('MANAGEMENT_VIEWER');
-    for (const k of ['college_provost', 'dean', 'deputy_dean']) expect(OFFICE_DEFAULTS[k]?.role).toBe('DEAN');
+    for (const k of ['college_provost', 'dean']) expect(OFFICE_DEFAULTS[k]?.role).toBe('DEAN');
+    // The Provost's authority is their college's: the office is held only in a unit of type `college`.
+    expect(OFFICE_DEFAULTS.college_provost?.unitTypes).toEqual(['college']);
     expect(officeDefaultsFor('unknown_office')).toEqual({ singleHolder: false, unitTypes: [], role: null });
+  });
+
+  it('[D1, D5] deputies and Examination Officers hold their office in a unit and no standing role', () => {
+    for (const k of ['deputy_dean', 'deputy_department_head', 'examination_officer']) {
+      expect(OFFICE_DEFAULTS[k], k).toMatchObject({ role: null, singleHolder: false });
+      expect(OFFICE_DEFAULTS[k]?.unitTypes.length, k).toBeGreaterThan(0);
+    }
+    expect(OFFICE_DEFAULTS.department_head?.role).toBe('HOD');
+    expect(OFFICE_DEFAULTS.examination_officer?.unitTypes).toEqual(['department', 'academic_unit']);
   });
 
   it('every office default’s role fits its scope', () => {
@@ -274,7 +285,10 @@ describe('the defaults, by key', () => {
 
   it('statuses have classes; an unknown one is in service', () => {
     expect(STATUS_CLASS_BY_KEY.on_suspension).toBe('SUSPENDED');
+    // [D3] Pre-retirement leave is still in service; Retired is not. `@2`'s name for it keeps its class.
+    expect(STATUS_CLASS_BY_KEY.pre_retirement_leave).toBe('AWAY');
     expect(STATUS_CLASS_BY_KEY.on_retirement).toBe('AWAY');
+    expect(STATUS_CLASS_BY_KEY.retired).toBe('SEPARATED');
     expect(statusClassFor('something_new')).toBe('IN_SERVICE');
   });
 });

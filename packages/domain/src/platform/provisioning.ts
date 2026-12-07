@@ -91,7 +91,8 @@ export interface InstitutionTemplate {
   readonly settings: Readonly<Record<string, unknown>>;
   /**
    * Spec 0041 Q1: from `@2`, the institution-type profile, the starting data later slices project into the
-   * institution's own tables. A change to it is a new version (its content hash is pinned in the tests, Q11).
+   * institution's own tables. A change to it is a new version (its content hash is pinned in the tests, Q11), for new
+   * institutions only (Q7). `@3`: the status "Pre-retirement Leave" in place of "On Retirement" (spec 0044 D3).
    */
   readonly profile: InstitutionProfile;
 }
@@ -102,11 +103,11 @@ const COMMON_SETTINGS = Object.freeze({
 });
 
 export const TEMPLATES: Readonly<Record<TemplateId, InstitutionTemplate>> = Object.freeze({
-  university: Object.freeze({ id: 'university', version: 2, label: 'University (NUC)', forType: 'UNIVERSITY', settings: COMMON_SETTINGS, profile: PROFILES.university }),
-  polytechnic: Object.freeze({ id: 'polytechnic', version: 2, label: 'Polytechnic (NBTE)', forType: 'POLYTECHNIC', settings: COMMON_SETTINGS, profile: PROFILES.polytechnic }),
+  university: Object.freeze({ id: 'university', version: 3, label: 'University (NUC)', forType: 'UNIVERSITY', settings: COMMON_SETTINGS, profile: PROFILES.university }),
+  polytechnic: Object.freeze({ id: 'polytechnic', version: 3, label: 'Polytechnic (NBTE)', forType: 'POLYTECHNIC', settings: COMMON_SETTINGS, profile: PROFILES.polytechnic }),
   'college-of-education': Object.freeze({
     id: 'college-of-education',
-    version: 2,
+    version: 3,
     label: 'College of education (NCCE)',
     forType: 'COLLEGE_OF_EDUCATION',
     settings: COMMON_SETTINGS,

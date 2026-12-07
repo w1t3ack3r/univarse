@@ -11,6 +11,8 @@
 - **Q11:** the full list of checks.
 - **The principle that institution-type differences stay data-driven.**
 
+**The templates are at `@3` since 2026-12-06,** with one change from `@2`: the employment status "On Retirement" became "Pre-retirement Leave" (`on_retirement` became `pre_retirement_leave`; [spec 0044](0044-staff.md) D3). As Q7 says, `@3` is for new institutions; those on `@2` keep it. Q1 and "The PR: what was built" below describe `@2`, as released then.
+
 **Phase:** 2, slice **P2-S0** of [spec 0040](0040-phase-2-institution-setup.md) ("Phase start").
 **Builds on:**
 
@@ -249,7 +251,7 @@ The entries are drawn from the owner's guidance documents. Words in quotes are e
 
 - **Categories (all three types):** Academic, Research, Library, Administrative, Finance, Technical, Professional, Medical, ICT, Clerical, Secretarial, Operational, Security.
 - **Employment types (all three types):** Permanent/Pensionable, Contract, Temporary, Casual, Part-time, Adjunct, Visiting, Sabbatical, Secondment, Postdoctoral, NYSC, Outsourced. The university baseline also lists Graduate Assistant as an employment type; here it is only a rank, so the same thing isn't recorded twice.
-- **Employment statuses (all three types):** Active, On Probation, Confirmed, On Leave, On Study Leave, On Sabbatical, On Secondment, On Suspension, On Maternity/Paternity Leave, On Medical Leave, On Retirement, Retired, Resigned, Terminated, Deceased.
+- **Employment statuses (all three types):** Active, On Probation, Confirmed, On Leave, On Study Leave, On Sabbatical, On Secondment, On Suspension, On Maternity/Paternity Leave, On Medical Leave, Pre-retirement Leave (`@2`: On Retirement), Retired, Resigned, Terminated, Deceased.
 - **The academic cadre's ranks, in order** `[VERIFY]`:
   - **university:** Graduate Assistant, Assistant Lecturer, Lecturer II, Lecturer I, Senior Lecturer, Associate Professor (also called Reader: one rank with two titles, not two ranks), Professor;
   - **polytechnic:** Assistant Lecturer, Lecturer III, Lecturer II, Lecturer I, Senior Lecturer, Principal Lecturer, Chief Lecturer;

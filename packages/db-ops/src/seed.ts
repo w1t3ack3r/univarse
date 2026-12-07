@@ -4,8 +4,8 @@
  * `pnpm db:seed` (scripts/seed.ts) and by the migrate image (spec 0019), compiled.
  */
 import type { ProductKey } from '@univarse/contracts';
-import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type TenantTx } from '@univarse/db';
-import { canonicalJson, childPath, staffProjection, TEMPLATES, templateForType } from '@univarse/domain';
+import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type PlatformClient, type TenantTx } from '@univarse/db';
+import { canonicalJson, childPath, staffProjection, TEMPLATES, templateForType, type InstitutionTemplate } from '@univarse/domain';
 import { TENANTS } from './seed-tenants.js';
 
 /** The development domain; the stack seeds `stack.univarse.localhost` (spec 0019 D6). */
@@ -122,6 +122,19 @@ export interface SeedOptions {
   readonly log?: (line: string) => void;
 }
 
+/**
+ * Asks for an institution's profile, only if it was never asked for or given one, of any version. The seed runs on every
+ * deploy: asking for each new version would leave a request no pass completes (an institution with a profile is never
+ * given another, spec 0041 Q7), shown as pending in the console for good.
+ */
+export async function requestProfile(platform: PlatformClient, tenantId: string, template: InstitutionTemplate): Promise<void> {
+  if ((await platform.tenantProfileAssignment.count({ where: { tenantId } })) > 0) return;
+  await platform.tenantProfileAssignment.createMany({
+    data: [{ tenantId, template: template.id, templateVersion: template.version, contentHash: profileContentHash(canonicalJson(template.profile)), source: 'SEED' }],
+    skipDuplicates: true,
+  });
+}
+
 /** Deterministic and idempotent: running it twice changes nothing the first run set up (docs/07 §11). */
 export async function seed({ platformUrl, tenantUrl, domain = DEV_DOMAIN, log = () => undefined }: SeedOptions): Promise<void> {
   const platform = createPlatformClient(platformUrl);
@@ -148,10 +161,7 @@ export async function seed({ platformUrl, tenantUrl, domain = DEV_DOMAIN, log = 
     // Spec 0041 Q5: the seed asks for its institutions' profiles; the worker's pass assigns them (the snapshot, its
     // audit and ASSIGNED), as for every institution live without one. An existing row is never touched.
     const template = TEMPLATES[templateForType(t.type)];
-    await platform.tenantProfileAssignment.createMany({
-      data: [{ tenantId: tenant.id, template: template.id, templateVersion: template.version, contentHash: profileContentHash(canonicalJson(template.profile)), source: 'SEED' }],
-      skipDuplicates: true,
-    });
+    await requestProfile(platform, tenant.id, template);
     const hostname = `${t.slug}.${domain}`;
     await platform.tenantDomain.upsert({
       where: { hostname },

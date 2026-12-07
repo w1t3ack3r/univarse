@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { createPlatformClient, profileContentHash, seedTenantBase, type PlatformClient } from '@univarse/db';
+import { requestProfile } from '@univarse/db-ops';
 import { canonicalJson, TEMPLATES, type TenantStatusName } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../../config/config.js';
@@ -21,6 +22,8 @@ const rootEnv = new URL('../../../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const PREFIX = 'prof-';
+/** All three templates are at the same version (spec 0041 Q11's pins say which). */
+const VERSION = TEMPLATES.polytechnic.version;
 const hashOf = (id: keyof typeof TEMPLATES) => profileContentHash(canonicalJson(TEMPLATES[id].profile));
 
 let worker: INestApplicationContext;
@@ -76,14 +79,14 @@ describe('[Q5, acceptance 3] the pass assigns institutions live without a profil
     ] as const) {
       const hash = hashOf(id);
       const [snap] = await snapshots(t);
-      expect(snap).toMatchObject({ tenantId: t.id, template: id, templateVersion: 2, contentHash: hash, source: 'BACKFILL' });
+      expect(snap).toMatchObject({ tenantId: t.id, template: id, templateVersion: VERSION, contentHash: hash, source: 'BACKFILL' });
       expect(snap?.profile).toEqual(JSON.parse(canonicalJson(TEMPLATES[id].profile)));
       const [a] = await assignments(t.id);
-      expect(a).toMatchObject({ template: id, templateVersion: 2, contentHash: hash, source: 'BACKFILL', status: 'ASSIGNED', errorCode: null });
+      expect(a).toMatchObject({ template: id, templateVersion: VERSION, contentHash: hash, source: 'BACKFILL', status: 'ASSIGNED', errorCode: null });
       expect(a?.assignedAt).toBeInstanceOf(Date);
-      expect(await audits(t)).toEqual([{ after: { template: id, templateVersion: 2, sha256: hash, source: 'BACKFILL' } }]);
+      expect(await audits(t)).toEqual([{ after: { template: id, templateVersion: VERSION, sha256: hash, source: 'BACKFILL' } }]);
       const platformAudit = await migrator.platformAuditEvent.findMany({ where: { tenantId: t.id, action: 'platform.tenant.profile_assigned' }, select: { metadata: true } });
-      expect(platformAudit).toEqual([{ metadata: { template: id, templateVersion: 2, sha256: hash, source: 'BACKFILL' } }]);
+      expect(platformAudit).toEqual([{ metadata: { template: id, templateVersion: VERSION, sha256: hash, source: 'BACKFILL' } }]);
     }
   });
 
@@ -103,15 +106,38 @@ describe('[Q5, acceptance 3] the pass assigns institutions live without a profil
     expect(templateOf({ template: 'retired@1', type: 'UNIVERSITY' }).id).toBe('university');
     const t = await institution('ACTIVE', 'POLYTECHNIC', 'university@1');
     await pass.pass();
-    expect((await assignments(t.id)).map((a) => [a.template, a.templateVersion, a.status])).toEqual([['university', 2, 'ASSIGNED']]);
+    expect((await assignments(t.id)).map((a) => [a.template, a.templateVersion, a.status])).toEqual([['university', VERSION, 'ASSIGNED']]);
   });
 
   it('the seed’s request (PENDING, SEED) is completed with its source kept', async () => {
     const t = await institution('ACTIVE');
-    await migrator.tenantProfileAssignment.create({ data: { tenantId: t.id, template: 'polytechnic', templateVersion: 2, contentHash: hashOf('polytechnic'), source: 'SEED' } });
+    await migrator.tenantProfileAssignment.create({ data: { tenantId: t.id, template: 'polytechnic', templateVersion: VERSION, contentHash: hashOf('polytechnic'), source: 'SEED' } });
     await pass.pass();
     expect((await assignments(t.id)).map((a) => [a.source, a.status])).toEqual([['SEED', 'ASSIGNED']]);
     expect((await snapshots(t)).map((s) => s.source)).toEqual(['SEED']);
+  });
+});
+
+describe('[Q7] a new version is for new institutions', () => {
+  it('one with an older version’s profile is given nothing by the pass, and the seed asks for nothing', async () => {
+    const t = await institution('ACTIVE');
+    const older = { tenantId: t.id, template: 'polytechnic', templateVersion: VERSION - 1, contentHash: 'b'.repeat(64) };
+    await migrator.tenantProfileAssignment.create({ data: { ...older, source: 'SEED', status: 'ASSIGNED', assignedAt: new Date() } });
+    const before = await assignments(t.id);
+    await requestProfile(migrator, t.id, TEMPLATES.polytechnic);
+    expect(await assignments(t.id)).toEqual(before);
+    await pass.pass();
+    expect(await assignments(t.id)).toEqual(before);
+    expect(await snapshots(t)).toEqual([]);
+  });
+
+  it('the seed asks once for one that has none, and the pass completes it', async () => {
+    const t = await institution('ACTIVE');
+    await requestProfile(migrator, t.id, TEMPLATES.polytechnic);
+    await requestProfile(migrator, t.id, TEMPLATES.polytechnic);
+    expect((await assignments(t.id)).map((a) => [a.templateVersion, a.source, a.status])).toEqual([[VERSION, 'SEED', 'PENDING']]);
+    await pass.pass();
+    expect((await assignments(t.id)).map((a) => [a.templateVersion, a.source, a.status])).toEqual([[VERSION, 'SEED', 'ASSIGNED']]);
   });
 });
 
@@ -137,9 +163,9 @@ describe('[Q5, Q11] assigning again changes nothing', () => {
 
     // As if the worker stopped after the snapshot committed but before ASSIGNED: the next pass only marks the row.
     const u = await institution('ACTIVE');
-    await migrator.tenantProfileAssignment.create({ data: { tenantId: u.id, template: 'polytechnic', templateVersion: 2, contentHash: hashOf('polytechnic'), source: 'BACKFILL' } });
+    await migrator.tenantProfileAssignment.create({ data: { tenantId: u.id, template: 'polytechnic', templateVersion: VERSION, contentHash: hashOf('polytechnic'), source: 'BACKFILL' } });
     await shards.tx(u.shardId, u.id, (tx) =>
-      tx.institutionProfile.create({ data: { tenantId: u.id, template: 'polytechnic', templateVersion: 2, contentHash: hashOf('polytechnic'), profile: JSON.parse(canonicalJson(TEMPLATES.polytechnic.profile)) as object, source: 'BACKFILL' } }),
+      tx.institutionProfile.create({ data: { tenantId: u.id, template: 'polytechnic', templateVersion: VERSION, contentHash: hashOf('polytechnic'), profile: JSON.parse(canonicalJson(TEMPLATES.polytechnic.profile)) as object, source: 'BACKFILL' } }),
     );
     await pass.pass();
     expect((await assignments(u.id)).map((a) => a.status)).toEqual(['ASSIGNED']);
@@ -151,7 +177,7 @@ describe('[Q5, Q11] assigning again changes nothing', () => {
 describe('[Q6, Q8] a failure is recorded with its fixed code, and retried', () => {
   it('a row whose hash isn’t this version’s content is FAILED (hash_mismatch), never overwritten; once cleared, the next pass assigns', async () => {
     const t = await institution('ACTIVE');
-    await migrator.tenantProfileAssignment.create({ data: { tenantId: t.id, template: 'polytechnic', templateVersion: 2, contentHash: '0'.repeat(64), source: 'BACKFILL' } });
+    await migrator.tenantProfileAssignment.create({ data: { tenantId: t.id, template: 'polytechnic', templateVersion: VERSION, contentHash: '0'.repeat(64), source: 'BACKFILL' } });
     const r = await pass.pass();
     expect(r.failed).toBeGreaterThanOrEqual(1);
     expect((await assignments(t.id)).map((a) => [a.status, a.errorCode, a.contentHash])).toEqual([['FAILED', 'hash_mismatch', '0'.repeat(64)]]);
@@ -190,7 +216,7 @@ describe('[Q4, Q6, acceptance 4] the records can’t be rewritten', () => {
     // And B can't write one into A.
     await expect(
       shards.tx(b.shardId, b.id, (tx) =>
-        tx.institutionProfile.create({ data: { tenantId: a.id, template: 'university', templateVersion: 2, contentHash: hashOf('university'), profile: {}, source: 'BACKFILL' } }),
+        tx.institutionProfile.create({ data: { tenantId: a.id, template: 'university', templateVersion: VERSION, contentHash: hashOf('university'), profile: {}, source: 'BACKFILL' } }),
       ),
     ).rejects.toThrow();
   });

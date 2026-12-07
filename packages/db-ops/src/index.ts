@@ -4,4 +4,4 @@
 export { APP_ROLES, bootstrap, createDedicatedDatabase, DATABASES, DEDICATED_DATABASE_NAME, dropDedicatedDatabase, POOLED_ROLES, ROLES, type BootstrapOptions, type RoleKey } from './bootstrap.js';
 export { captureGateProblems, CAPTURE_FUNCTIONS, CAPTURE_TRIGGERS, DEFINER_FUNCTIONS, PLACEMENT_FUNCTIONS } from './capture-gate.js';
 export { rlsCheck, type RlsCheckResult } from './rls-check.js';
-export { DEV_DOMAIN, seed, type SeedOptions } from './seed.js';
+export { DEV_DOMAIN, requestProfile, seed, type SeedOptions } from './seed.js';

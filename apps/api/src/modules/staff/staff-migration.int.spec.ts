@@ -4,16 +4,18 @@
  * an institution is written into it as that release left it (its profile, its roles, a Lecturer granted at the
  * institution, an account already disabled); then the staff migration runs. The institution has its profile's five
  * groups, the legacy grant is revoked for both the new and the rollback images' grant query, and the disabled account
- * is held. The database is dropped at the end.
+ * is held. Then the migrations since: the deputies' default roles go (D1) where no one has edited or held the office, and
+ * stay where someone has. The database is dropped at the end.
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { staffProjection, TEMPLATES } from '@univarse/domain';
+import { profileContentHash } from '@univarse/db';
+import { canonicalJson, staffProjection, TEMPLATES, type InstitutionProfile } from '@univarse/domain';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -64,14 +66,27 @@ function deploy(): void {
   if (r.status !== 0) throw new Error(`migrate deploy failed: ${r.stdout}\n${r.stderr}`);
 }
 
+/** Copies the migrations `which` picks into the scratch directory, in the order the releases had them. */
+const add = (which: (name: string) => boolean) => {
+  for (const name of readdirSync(join(TENANT_PRISMA, 'migrations')).filter(which)) cpSync(join(TENANT_PRISMA, 'migrations', name), join(dir, 'migrations', name), { recursive: true });
+};
+
+/** `@2`, which these institutions were given: `@3` with its one change undone (D3). Its pinned hash is checked below. */
+const v2 = (p: InstitutionProfile): InstitutionProfile =>
+  JSON.parse(JSON.stringify(p).replace('"key":"pre_retirement_leave","name":"Pre-retirement Leave"', '"key":"on_retirement","name":"On Retirement"')) as InstitutionProfile;
+const UNIVERSITY_2 = v2(TEMPLATES.university.profile);
+const POLYTECHNIC_2 = v2(TEMPLATES.polytechnic.profile);
+
 const T = randomUUID();
+/** A university that has edited one deputy office and appointed to the other; a polytechnic that added its own. */
+const [EDITED, ADDED] = [randomUUID(), randomUUID()];
 const ids = { lecturer: '', disabled: '', grant: '', revokedBefore: '' };
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'uv-staff-migration-'));
   const migrations = join(dir, 'migrations');
-  // The release before: every migration but the staff one.
-  cpSync(join(TENANT_PRISMA, 'migrations'), migrations, { recursive: true, filter: (src) => !src.includes(STAFF) });
+  // The release before: every migration older than the staff one (and Prisma's lock file).
+  add((name) => name < STAFF || name.endsWith('.toml'));
   config = join(dir, 'tenant.config.mjs');
   writeFileSync(
     config,
@@ -82,8 +97,12 @@ beforeAll(async () => {
   deploy();
 
   // An institution as the release before left it.
-  const profile = JSON.stringify(TEMPLATES.university.profile);
-  await asTenant(T, `INSERT INTO institution_profile (tenant_id, template, template_version, content_hash, profile, source) VALUES ($1, 'university', 2, $2, $3::jsonb, 'BACKFILL')`, [T, '0'.repeat(64), profile]);
+  for (const [t, template, profile] of [[T, 'university', UNIVERSITY_2], [EDITED, 'university', UNIVERSITY_2], [ADDED, 'polytechnic', POLYTECHNIC_2]] as const) {
+    await asTenant(t, `INSERT INTO institution_profile (tenant_id, template, template_version, content_hash, profile, source) VALUES ($1, $2, 2, $3, $4::jsonb, 'BACKFILL')`, [t, template, profileContentHash(canonicalJson(profile)), JSON.stringify(profile)]);
+  }
+  for (const t of [EDITED, ADDED]) {
+    for (const key of ['DEAN', 'HOD']) await asTenant(t, `INSERT INTO role (tenant_id, key, name, is_system, permissions, updated_at) VALUES ($1, $2, $2, true, ARRAY['org.unit.view'], now())`, [t, key]);
+  }
   for (const [k, kind] of [['department', 'ACADEMIC'], ['faculty', 'ACADEMIC'], ['directorate', 'ADMINISTRATIVE']] as const) {
     await asTenant(T, `INSERT INTO org_unit_type (tenant_id, key, name, kind, sort_order, updated_at) VALUES ($1, $2, $2, $3::"UnitTypeKind", 0, now())`, [T, k, kind]);
   }
@@ -108,7 +127,7 @@ beforeAll(async () => {
   ids.revokedBefore = await grant('LIBRARIAN', 'INSTITUTION', true);
 
   // The staff migration, as the release deploys it.
-  cpSync(join(TENANT_PRISMA, 'migrations', STAFF), join(migrations, STAFF), { recursive: true });
+  add((name) => name === STAFF);
   deploy();
 }, 300_000);
 
@@ -135,8 +154,13 @@ afterAll(async () => {
 });
 
 describe('[1, 7] the staff migration on an institution already live', () => {
+  it('starts from `@2` as it was published', () => {
+    expect(profileContentHash(canonicalJson(UNIVERSITY_2))).toBe('52a77041d0002aabc96bb88ebcd4f94762abe406a61e4ff387cfd81fa08d2170');
+    expect(profileContentHash(canonicalJson(POLYTECHNIC_2))).toBe('b561011e91c5ae9f643764027d6c7b99e65d51ce08e1ced1467ec90eb0fe0b29');
+  });
+
   it('gives the institution its profile’s five groups, with the defaults by key', async () => {
-    const p = staffProjection(TEMPLATES.university.profile);
+    const p = staffProjection(UNIVERSITY_2);
     const count = async (table: string) => Number((await asTenant<{ n: number }>(T, `SELECT count(*)::int AS n FROM ${table}`))[0]?.n);
     expect(await count('staff_category')).toBe(p.categories.length);
     expect(await count('staff_cadre')).toBe(p.cadres.length);
@@ -151,10 +175,12 @@ describe('[1, 7] the staff migration on an institution already live', () => {
       `SELECT o.key, o.single_holder, r.key AS role, ARRAY(SELECT t.key FROM office_unit_type x JOIN org_unit_type t ON t.id = x.unit_type_id WHERE x.office_id = o.id ORDER BY t.key) AS types
        FROM office o LEFT JOIN role r ON r.id = o.role_id`,
     );
-    // The projection's offices, restricted to the unit types this institution has (the rest are skipped, as the code does).
+    // The projection's offices, restricted to the unit types this institution has (the rest are skipped, as the code
+    // does), with the roles the deputies had until D1.
     const known = new Set(['department', 'faculty', 'directorate']);
+    const then: Record<string, string> = { deputy_dean: 'DEAN', deputy_department_head: 'HOD' };
     expect(Object.fromEntries(offices.map((o) => [o.key, [o.single_holder, o.role, o.types]]))).toEqual(
-      Object.fromEntries(p.offices.map((o) => [o.key, [o.singleHolder, o.role, o.unitTypes.filter((k) => known.has(k)).sort()]])),
+      Object.fromEntries(p.offices.map((o) => [o.key, [o.singleHolder, then[o.key] ?? o.role, o.unitTypes.filter((k) => known.has(k)).sort()]])),
     );
   });
 
@@ -185,5 +211,55 @@ describe('[1, 7] the staff migration on an institution already live', () => {
     );
     expect(rows.every((r) => r.forced)).toBe(true);
     expect(rows).toHaveLength(8);
+  });
+});
+
+describe('[D1] the migrations since, on the same institutions', () => {
+  const offices = async (t: string) =>
+    Object.fromEntries(
+      (await asTenant<{ key: string; role: string | null; version: number }>(t, `SELECT o.key, r.key AS role, o.version FROM office o LEFT JOIN role r ON r.id = o.role_id WHERE o.key LIKE 'dep%' OR o.key IN ('dean', 'department_head')`)).map((o) => [o.key, [o.role, o.version]]),
+    );
+
+  beforeAll(async () => {
+    // EDITED renamed its Deputy Dean, and once had a Deputy Head of Department, whose appointment was cancelled.
+    await asTenant(EDITED, `UPDATE office SET name = 'Sub-Dean', version = version + 1 WHERE key = 'deputy_dean'`);
+    const [u] = await asTenant<{ id: string }>(EDITED, `INSERT INTO user_account (tenant_id, username, display_name, status, updated_at) VALUES ($1, 'DEP1', 'DEP1', 'ACTIVE', now()) RETURNING id::text`, [EDITED]);
+    const [s] = await asTenant<{ id: string }>(
+      EDITED,
+      `INSERT INTO staff_profile (tenant_id, user_id, staff_number, surname, first_name, status_id, updated_at) SELECT $1, $2, 'DEP1', 'Test', 'Deputy', id, now() FROM employment_status WHERE key = 'active' RETURNING id::text`,
+      [EDITED, u?.id],
+    );
+    await asTenant(
+      EDITED,
+      `INSERT INTO appointment (tenant_id, office_id, staff_id, starts_on, cancelled_at, reason, updated_at) SELECT $1, id, $2, current_date, now(), 'test', now() FROM office WHERE key = 'deputy_department_head'`,
+      [EDITED, s?.id],
+    );
+    // ADDED's profile has no Deputy Head of Department: it added its own, and chose the role.
+    await asTenant(
+      ADDED,
+      `INSERT INTO office (tenant_id, key, name, scope, single_holder, role_id, sort_order, updated_at) SELECT $1, 'deputy_department_head', 'Deputy Head', 'UNIT', false, id, 99, now() FROM role WHERE key = 'HOD'`,
+      [ADDED],
+    );
+    add((name) => name > STAFF && !name.endsWith('.toml'));
+    deploy();
+  }, 300_000);
+
+  it('a deputy office no one has edited or held grants no role; the heads keep theirs', async () => {
+    expect(await offices(T)).toMatchObject({ deputy_dean: [null, 2], deputy_department_head: [null, 2], dean: ['DEAN', 1], department_head: ['HOD', 1], deputy_institution_head: ['MANAGEMENT_VIEWER', 1] });
+    expect(await offices(ADDED)).toMatchObject({ deputy_dean: [null, 2] });
+  });
+
+  it('one the institution edited, appointed to or added stays as it has it', async () => {
+    expect(await offices(EDITED)).toMatchObject({ deputy_dean: ['DEAN', 2], deputy_department_head: ['HOD', 1] });
+    expect(await offices(ADDED)).toMatchObject({ deputy_department_head: ['HOD', 1] });
+  });
+
+  it('leaves “On Retirement” as the institution has it (spec 0041 Q7)', async () => {
+    expect(await asTenant(T, `SELECT key, name, status_class::text FROM employment_status WHERE key IN ('on_retirement', 'pre_retirement_leave')`)).toEqual([{ key: 'on_retirement', name: 'On Retirement', status_class: 'AWAY' }]);
+  });
+
+  it('leaves row-level security forced on every table', async () => {
+    const rows = await sql<{ relname: string }>(at(database), `SELECT relname FROM pg_class WHERE relname = ANY($1) AND relforcerowsecurity`, [['office', 'appointment', 'role', 'institution_profile']]);
+    expect(rows).toHaveLength(4);
   });
 });

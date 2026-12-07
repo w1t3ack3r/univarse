@@ -16,7 +16,9 @@ export const STATUS_CLASS_BY_KEY: Readonly<Record<string, StatusClass>> = Object
   on_secondment: 'AWAY',
   on_maternity_paternity_leave: 'AWAY',
   on_medical_leave: 'AWAY',
-  // Pre-retirement leave: the person is still in service, away (the owner checks this against the pilot).
+  // Still in service, away; the person's appointments go on. Retired is SEPARATED (the owner, 2026-12-06).
+  pre_retirement_leave: 'AWAY',
+  // The same status under `@2`'s ambiguous name, which institutions provisioned before `@3` keep.
   on_retirement: 'AWAY',
   on_suspension: 'SUSPENDED',
   retired: 'SEPARATED',
@@ -50,9 +52,11 @@ export const OFFICE_DEFAULTS: Readonly<Record<string, OfficeDefaults>> = Object.
   // The head of a college within a university: a unit office, with Deans' authority.
   college_provost: { singleHolder: true, unitTypes: ['college'], role: 'DEAN' },
   dean: { singleHolder: true, unitTypes: ['faculty', 'school'], role: 'DEAN' },
-  deputy_dean: { singleHolder: false, unitTypes: ['faculty', 'school'], role: 'DEAN' },
+  // D1 (the owner, 2026-12-06): a deputy assists, and acts for the head only as an acting cover, whose appointment is to
+  // the head's own office and grants its role for those dates. An institution may still give its deputies a role.
+  deputy_dean: { singleHolder: false, unitTypes: ['faculty', 'school'], role: null },
   department_head: { singleHolder: true, unitTypes: ['department', 'academic_unit'], role: 'HOD' },
-  deputy_department_head: { singleHolder: false, unitTypes: ['department', 'academic_unit'], role: 'HOD' },
+  deputy_department_head: { singleHolder: false, unitTypes: ['department', 'academic_unit'], role: null },
   examination_officer: { singleHolder: false, unitTypes: ['department', 'academic_unit'], role: null },
   director: { singleHolder: true, unitTypes: ['directorate', 'administrative_department', 'institute', 'centre'], role: null },
   siwes_coordinator: { singleHolder: false, unitTypes: ['department', 'faculty', 'school'], role: null },
