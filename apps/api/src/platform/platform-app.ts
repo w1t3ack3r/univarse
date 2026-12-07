@@ -55,7 +55,10 @@ export async function createPlatformApp(config: PlatformConfig, overrides: Creat
     loggerInstance: log,
     logController: new LogController({ disableRequestLogging: true }),
   });
-  const app = await NestFactory.create<NestFastifyApplication>(PlatformModule.forRoot(config, overrides), adapter, { logger: new NestPinoLogger(log) });
+  const app = await NestFactory.create<NestFastifyApplication>(PlatformModule.forRoot(config, overrides), adapter, {
+    logger: new NestPinoLogger(log),
+    abortOnError: false, // spec 0046: the caller decides how the process ends
+  });
   const fastify = app.getHttpAdapter().getInstance();
   registerRequestContext(fastify);
   registerPlatformWalls(fastify, config);

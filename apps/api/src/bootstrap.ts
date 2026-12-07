@@ -36,6 +36,7 @@ export async function createApp(config: AppConfig, overrides: CreateAppOptions =
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(config, overrides), adapter, {
     logger: new NestPinoLogger(log),
+    abortOnError: false, // spec 0046: the caller decides how the process ends
   });
   const fastify = app.getHttpAdapter().getInstance();
   registerRequestContext(fastify); // first: every later hook, guard and handler runs inside it

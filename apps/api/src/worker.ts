@@ -10,6 +10,7 @@ import { PlatformInvalidationRelay } from './shared/infra/platform-invalidation-
 import { OutboxWorker } from './shared/outbox/outbox-worker.js';
 import { createLogger, NestPinoLogger } from './shared/observability/logger.js';
 import { shutdownTracing } from './shared/observability/tracing.js';
+import { exitSettled, startOrExit } from './shared/startup.js';
 import { WorkerModule } from './worker.module.js';
 import { OnboardingCheck } from './modules/provisioning/onboarding-check.js';
 import { SuspensionSessionEnding } from './modules/suspension/session-ending.js';
@@ -28,12 +29,18 @@ if (process.env.NODE_ENV !== 'production' && existsSync(rootEnv)) process.loadEn
 const workerEnv = new URL('../../../.env.worker', import.meta.url);
 if (process.env.NODE_ENV !== 'production' && existsSync(workerEnv)) process.loadEnvFile(workerEnv);
 
-const config = loadConfig(process.env, 'worker');
-// Spec 0016: the worker relays the platform invalidation events, so it doesn't start without the relay's role.
-if (!config.PLATFORM_RELAY_URL) throw new Error('PLATFORM_RELAY_URL is not set: run `pnpm db:setup`, which writes it to .env.worker');
-// Spec 0012 OB1: the same logger configuration as the API, as service `worker`.
-const log = createLogger({ service: 'worker', env: config.NODE_ENV, version: config.UNIVARSE_VERSION, level: config.LOG_LEVEL });
-const ctx = await NestFactory.createApplicationContext(WorkerModule.forRoot(config, { onShutdown: shutdownTracing, renewVaultToken: true, recordSecurityEvents: true }), { logger: new NestPinoLogger(log) });
+const { config, ctx } = await startOrExit('worker', async () => {
+  const config = loadConfig(process.env, 'worker');
+  // Spec 0016: the worker relays the platform invalidation events, so it doesn't start without the relay's role.
+  if (!config.PLATFORM_RELAY_URL) throw new Error('PLATFORM_RELAY_URL is not set: run `pnpm db:setup`, which writes it to .env.worker');
+  // Spec 0012 OB1: the same logger configuration as the API, as service `worker`.
+  const log = createLogger({ service: 'worker', env: config.NODE_ENV, version: config.UNIVARSE_VERSION, level: config.LOG_LEVEL });
+  const ctx = await NestFactory.createApplicationContext(WorkerModule.forRoot(config, { onShutdown: shutdownTracing, renewVaultToken: true, recordSecurityEvents: true }), {
+    logger: new NestPinoLogger(log),
+    abortOnError: false, // spec 0046: the error comes back here; Nest would call process.exit at once
+  });
+  return { config, ctx };
+});
 const worker = ctx.get(OutboxWorker);
 worker.start(config.WORKER_POLL_MS);
 // Separate loop: a long key sweep never delays email.
@@ -80,7 +87,7 @@ new Logger('Worker').log({ event: 'worker.started', pollMs: config.WORKER_POLL_M
 const shutdown = async () => {
   await Promise.all([worker.stop(), keys.stop(), scans.stop(), relay.stop(), contact.stop(), onboarding.stop(), suspension.stop(), notices.stop(), offboarding.stop(), exports.stop(), imports.stop(), health.stop(), profiles.stop(), provisioning?.stop()]);
   await ctx.close();
-  process.exit(0);
+  await exitSettled(0);
 };
 process.once('SIGTERM', () => void shutdown());
 process.once('SIGINT', () => void shutdown());

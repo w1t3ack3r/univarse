@@ -62,6 +62,7 @@ flowchart LR
       - a wait ends as soon as its container has stopped, naming it and how it ended;
       - the waits share a 10-minute deadline, and the CI step has its own 15-minute limit (the three start-refusal checks follow the waits, a minute each at most); a green run takes seconds.
       - A stall is then a failure with the containers' logs, not a silent wait until the job is cancelled. One such stall, on 2026-11-26, was cancelled with a `docker` command still running.
+      - **"Did not refuse to start (still running after 60 s)"**, with the refusal in the container's log, was a deadlock in Node's own exit (three runs, 2026-12-02 to 2026-12-07). Since [spec 0046](specs/0046-exit-after-a-failed-start.md) the processes settle before they exit, which makes it much rarer, not impossible.
   - **No push or sign in CI:** there's no CI job with `packages`, `id-token` or `attestations` write.
   - **Signing and publication are local:** they happen through `pnpm images:release`, against a local registry, with the owner's key.
 - **Turborepo remote cache** keeps PR CI under ~10 min. Affected-only execution for lint/test on large changes.
