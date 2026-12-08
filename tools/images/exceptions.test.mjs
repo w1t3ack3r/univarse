@@ -27,6 +27,34 @@ test('[CS7] a complete, in-date exception passes and is parsed exactly', () => {
   assert.deepEqual(exceptionProblems(p, TODAY), []);
 });
 
+test('[CS7] reads what YAML says, as Trivy does: a # or a quote inside a string, a list on one line, text on several', () => {
+  const { vulnerabilities } = parseExceptions(`vulnerabilities:
+  - id: "CVE-2026-0003" # a comment
+    purls: ['pkg:npm/a@1.0.0?x=1,2', pkg:npm/b@1.0.0]
+    statement: "not reachable # see issue 12: 'never called'"
+    owner: samuel
+    expired_at: 2026-10-30
+  - id: CVE-2026-0004
+    statement: >-
+      not reachable,
+      on two lines
+`);
+  assert.deepEqual(vulnerabilities, [
+    { id: 'CVE-2026-0003', purls: ['pkg:npm/a@1.0.0?x=1,2', 'pkg:npm/b@1.0.0'], statement: "not reachable # see issue 12: 'never called'", owner: 'samuel', expired_at: '2026-10-30' },
+    { id: 'CVE-2026-0004', statement: 'not reachable, on two lines' },
+  ]);
+});
+
+test('[CS7] a file that is not the three lists is refused, never read as "no exceptions"', () => {
+  assert.throws(() => parseExceptions('vulnerabilites: []\n'), /unknown section "vulnerabilites"/);
+  assert.throws(() => parseExceptions('vulnerabilities: CVE-2026-0001\n'), /is not a list/);
+  assert.throws(() => parseExceptions('vulnerabilities:\n  - CVE-2026-0001\n'), /not a map/);
+  assert.throws(() => parseExceptions('- id: CVE-2026-0001\n'), /not a map of lists/);
+  assert.throws(() => parseExceptions('secrets: []\nsecrets: []\n'), /duplicated mapping key/);
+  // One package written as text, not as a list: it names none.
+  assert.match(exceptionProblems(parseExceptions(entry().replace(/purls:\n\s+- /, 'purls: ')), TODAY).join(), /missing purls/);
+});
+
 test('[CS7] missing evidence, owner or package, an expired entry, and one too far ahead all fail', () => {
   const missing = parseExceptions('vulnerabilities:\n  - id: CVE-2026-0002\n    expired_at: 2026-10-20\nsecrets: []\nmisconfigurations: []\n');
   const probs = exceptionProblems(missing, TODAY).join('\n');
