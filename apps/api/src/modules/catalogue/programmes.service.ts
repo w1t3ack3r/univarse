@@ -37,14 +37,13 @@ import type { Actor } from '../identity/actor.js';
 import { holds, orgUnit, programme } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { STANDING_SELECT, standings } from './accreditation-standing.js';
-import { brokenIndex, dayOf, effectiveDay, holdUnits, lockListsShared, notFound, problem, refuse, UUID } from './catalogue-support.js';
+import { badCursor, brokenIndex, dayOf, effectiveDay, holdUnits, lockListsShared, notFound, problem, refuse, UUID } from './catalogue-support.js';
 import { ProgrammeClosing } from './programme-directory.js';
 import {
   CHANGE_SELECT,
   changeData,
   difference,
   factsOf,
-  forAudit,
   loadProgramme,
   QUALIFICATION_RULES,
   stateOf,
@@ -53,6 +52,7 @@ import {
   type ProgrammeChangeKind,
   type ProgrammeState,
 } from './programme-state.js';
+import { forAudit } from './state-support.js';
 
 interface Dated {
   effectiveFrom?: string | undefined;
@@ -129,12 +129,16 @@ export class ProgrammesService {
   async list(tenant: TenantContext, actor: Actor, q: ProgrammeFilter, now = new Date()) {
     const limit = q.limit ?? 50;
     const after = q.cursor === undefined ? null : decodeCursor(q.cursor);
-    if (q.cursor !== undefined && after === null) throw problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
+    if (q.cursor !== undefined && after === null) throw badCursor();
     if ([q.qualificationId, q.unitId].some((x) => x !== undefined && !UUID.test(x))) return { data: [], page: { nextCursor: null, limit, hasMore: false } };
     const today = lagosToday(now);
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      // After the cursor's name and id, not Prisma's cursor: that skips a row too many once its programme leaves the list.
+      const last = after === null ? null : await tx.programme.findUnique({ where: { id: after }, select: { id: true, name: true } });
+      if (after !== null && last === null) throw badCursor();
       const rows = await tx.programme.findMany({
         where: {
+          ...(last ? { AND: { OR: [{ name: { gt: last.name } }, { name: last.name, id: { gt: last.id } }] } } : {}),
           ...(q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { code: { contains: q.q, mode: 'insensitive' } }] } : {}),
           ...(q.qualificationId ? { qualificationId: q.qualificationId } : {}),
           ...(q.unitId ? { owner: { path: { contains: `/${idOf(q.unitId)}/` } } } : {}),
@@ -143,7 +147,6 @@ export class ProgrammesService {
         },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: limit + 1,
-        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         select: {
           id: true,
           code: true,

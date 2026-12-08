@@ -4,10 +4,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { CatalogueOps } from '@univarse/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
 import { Contract } from '../../openapi/contract.js';
-import { ProblemError } from '../../shared/errors/problem.js';
-import { etagOf, requireIfMatch } from '../../shared/http/etag.js';
 import { parse } from '../../shared/http/validate.js';
 import { CurrentTenant } from '../../shared/tenancy/tenant.guard.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
@@ -15,26 +12,9 @@ import { CurrentActor, RequirePermission, RequireScopedPermission, RequireStepUp
 import type { Actor } from '../identity/actor.js';
 import { Product } from '../products/product.guard.js';
 import { AccreditationService } from './accreditation.service.js';
+import { created, idempotencyKey, ifMatch, meta, tagged } from './catalogue-http.js';
 import { ProgrammesService } from './programmes.service.js';
 import { CatalogueSettingsService } from './settings.service.js';
-
-const meta = (req: FastifyRequest) => ({ ip: req.ip, userAgent: req.headers['user-agent'], requestId: req.id });
-const ifMatch = (req: FastifyRequest) => requireIfMatch(req.headers['if-match']);
-const IdempotencyKey = z.uuid();
-
-function idempotencyKey(req: FastifyRequest): string {
-  const raw = req.headers['idempotency-key'];
-  const parsed = IdempotencyKey.safeParse(Array.isArray(raw) ? undefined : raw);
-  if (parsed.success) return parsed.data;
-  throw Object.assign(new ProblemError(400, 'request.invalid', 'An Idempotency-Key header (a UUID) is required'), {
-    errors: [{ path: 'Idempotency-Key', code: 'required', message: 'A UUID is required' }],
-  });
-}
-
-const tagged = <T extends { version: number }>(reply: FastifyReply, view: T): T => {
-  void reply.header('etag', etagOf(view.version));
-  return view;
-};
 
 @Controller('api/v1')
 @Product('core')
@@ -124,8 +104,7 @@ export class CatalogueController {
   async create(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const key = idempotencyKey(req);
     const { view, replayed } = await this.programmes.create(tenant, actor, parse(CatalogueOps.createProgramme.body, body), key, meta(req));
-    void reply.status(201);
-    if (replayed) void reply.header('idempotent-replayed', 'true');
+    created(reply, replayed);
     return tagged(reply, view);
   }
 
@@ -222,8 +201,7 @@ export class CatalogueController {
   async recordAccreditation(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const key = idempotencyKey(req);
     const { row, replayed } = await this.accreditation.record(tenant, actor, parse(CatalogueOps.recordAccreditation.body, body), key, meta(req));
-    void reply.status(201);
-    if (replayed) void reply.header('idempotent-replayed', 'true');
+    created(reply, replayed);
     return row;
   }
 

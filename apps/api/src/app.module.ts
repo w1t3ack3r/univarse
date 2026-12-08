@@ -43,6 +43,9 @@ import { TenantProfileController } from './modules/tenant-profile/tenant-profile
 import { AppointmentsService } from './modules/staff/appointments.service.js';
 import { AccreditationService } from './modules/catalogue/accreditation.service.js';
 import { CatalogueController } from './modules/catalogue/catalogue.controller.js';
+import { CoursesController } from './modules/catalogue/courses.controller.js';
+import { CoursesService } from './modules/catalogue/courses.service.js';
+import { EquivalencesService } from './modules/catalogue/equivalences.service.js';
 import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
 import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
@@ -94,6 +97,7 @@ export const API_CONTROLLERS = [
   ImportsController,
   StaffController,
   CatalogueController,
+  CoursesController,
 ] as const;
 
 export interface AppOverrides {
@@ -176,6 +180,8 @@ export class AppModule {
         CatalogueSettingsService,
         ProgrammesService,
         AccreditationService,
+        CoursesService,
+        EquivalencesService,
         // Spec 0044: staff, appointments, grants, catalogues and offices, governance bodies.
         StaffDirectory,
         StaffAuthority,

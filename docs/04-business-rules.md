@@ -247,7 +247,7 @@ From [spec 0040](specs/0040-phase-2-institution-setup.md):
 - **Elective groups** carry rules: minimum and maximum courses, minimum and maximum units, mandatory selections, option restrictions.
 - **Prerequisites are rules:** pass a course; pass one of several; complete a course; a minimum of credit units; a completed level; combined with AND/OR. Evaluated by `packages/domain` (registration applies them in Phase 4).
 - **Course classifications are tags, not one category** (a course can be Professional and Practical). **Core and elective are never tags:** they belong to a curriculum's item ([spec 0047](specs/0047-programmes-and-courses.md) Q16). Contact hours are recorded by component: theory, tutorial, practical, workshop, laboratory, studio, fieldwork.
-- **Equivalences** (one-to-one, one-to-many, many-to-one) are explicit, approved, dated decisions with a reason, optionally restricted to programmes. **Never inferred from similar names or codes.**
+- **Equivalences** (one-to-one, one-to-many, many-to-one) are explicit, approved, dated decisions with a reason, optionally restricted to programmes. **Never inferred from similar names or codes.** Their rules are in §20.
 - **Requirements** in a curriculum (SIWES, Teaching Practice, project, practical) are configuration in Phase 2. SIWES is never marked complete because its dates passed; completion needs its evidence and an approved assessment (a later phase).
 - **Regulatory specifics are `[VERIFY]` reference data, never universal rules:** NBTE's curriculum proportions, SIWES durations, CCMAS minimums, HOD rank requirements.
 
@@ -304,5 +304,21 @@ From [spec 0047](specs/0047-programmes-and-courses.md) (P2-S4 PR A), as pure fun
 - **The qualification and the study mode** can be corrected until the programme has first been active, if what it already holds still fits. After that, another award or mode is another programme.
 - **Options (Q12):** an NCE programme takes subject combinations, whose order counts `[VERIFY]`; every other takes named options. **ND → HND (Q13)** links an ND programme to an HND one, and admits no one.
 - **Accreditation (Q14, T47) is worked out for a day, never stored.** For each regulator, the latest decision that has started stands, whatever an earlier one said. Its last valid day counts, and the next day (Africa/Lagos) reads "Expired". With no record it reads "None recorded", and nothing defaults to accredited. An active programme without a current one is warned about, not blocked.
-- **A unit that owns something (Q27)** can't be archived while it owns or takes part in a programme that isn't closed, or has an active teaching subject; nor can a programme's owner become an administrative unit.
+- **A unit that owns something (Q27)** can't be archived while it owns or takes part in a programme that isn't closed, owns an active course, or has an active teaching subject; nor can a programme's owner become an administrative unit.
 - Limits `[VERIFY]`: 2,000 programmes, 30 semesters, 12 levels.
+
+## 20. Courses and equivalences
+
+From [spec 0047](specs/0047-programmes-and-courses.md) (P2-S4 PR B), as pure functions in `packages/domain/src/catalogue/` (the database holds again the ones that must outlast a bug):
+
+- **Codes (Q15):** 2 to 6 letters, 2 to 4 digits, and a last letter if there is one `[VERIFY]`. `csc-101`, `CSC101` and `CSC  101` are all `CSC 101`. A code belongs to one course for ever, a retired one included. A mistyped one can be corrected until a record depends on it: an approved equivalence now, a published curriculum from S5. From then, a renumbered course is a new course with an equivalence.
+- **Credit units** are a whole number from 0 to 60 `[VERIFY]`; the usual semester, if given, is 1 to 3 `[VERIFY]`.
+- **The owner** is any active unit except the institution itself, an administrative one too. A new owner needs the permission on both units.
+- **Contact hours (Q17):** each component once, above 0, to one decimal place, per week or per semester as the institution's document states it. Never converted.
+- **Retiring (Q18)** needs a reason, and nothing else about the course changes until it's brought back, under an active owner. An equivalence can still name it.
+- **What an equivalence says (Q19):** passing **every** course on one side counts as each course on the other, both ways unless the decision says one way. One side is always a single course.
+- **When it counts:** from the session it applies from until the one it ends from, for the programmes it's limited to, if any. **The session is the one the question is asked for,** not the one a course was passed in, so an old pass counts once the equivalence applies.
+- **Never chained:** only a course really passed counts towards one. A with B and B with C never gives A with C.
+- **Two people (Q20):** one proposes, for a course whose unit their permission covers; another decides, with an institution-wide permission and step-up. An approval names the academic body, its date and, if there is one, its reference. An approved equivalence never changes, and is ended once, by the same two steps.
+- **The same thing isn't proposed twice:** the same courses the same way, for a session and a programme both cover, while one waits or is approved.
+- Limits `[VERIFY]`: 30,000 courses; 10 courses on a side; 200 programmes.

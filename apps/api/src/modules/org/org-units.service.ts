@@ -586,7 +586,7 @@ export class OrgUnitService {
         // Spec 0047 Q27: never while it still has something; this transaction holds its row, so nothing new joins it.
         const uses = p ? [] : await this.uses.of(tx, unit.id);
         if (uses.length > 0) {
-          p = { code: 'org.unit.in_use', message: `This unit still has ${uses.join(', ')}. Close them or give them to another unit first.` };
+          p = { code: 'org.unit.in_use', message: `This unit still has ${uses.join(', ')}. Close or retire them, or give them to another unit, first.` };
         }
         [state, kind] = ['ARCHIVED', 'ARCHIVED'];
       } else {

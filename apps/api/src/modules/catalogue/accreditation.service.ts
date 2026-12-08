@@ -13,7 +13,7 @@ import type { Actor } from '../identity/actor.js';
 import { holds, INSTITUTION, programme, programmeGrants, scopeRoots, type ResourceContext } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { STANDING_SELECT, standings } from './accreditation-standing.js';
-import { brokenIndex, dayOf, dayOrNull, lockListsShared, notFound, problem, refuse, UUID } from './catalogue-support.js';
+import { badCursor, brokenIndex, dayOf, dayOrNull, lockListsShared, notFound, problem, refuse, UUID } from './catalogue-support.js';
 
 const SELECT = {
   ...STANDING_SELECT,
@@ -59,7 +59,7 @@ export class AccreditationService {
   ) {
     const limit = q.limit ?? 50;
     const after = q.cursor === undefined ? null : decodeCursor(q.cursor);
-    if (q.cursor !== undefined && after === null) throw problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
+    if (q.cursor !== undefined && after === null) throw badCursor();
     const roots = scopeRoots(actor, 'catalogue.accreditation.view');
     const everything = roots === 'all';
     // docs/06 §6: the scope is in the query. A unit grant covers the programmes its units own; a programme grant, its own.

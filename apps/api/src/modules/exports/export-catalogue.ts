@@ -391,6 +391,70 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       FROM accreditation_record WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
+    table: 'course',
+    columns: ['id', 'tenant_id', 'code', 'title', 'description', 'credit_units', 'level_id', 'usual_semester', 'owner_id', 'status', 'code_locked_at', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, code, title, description, credit_units, level_id::text, usual_semester, owner_id::text, status::text, code_locked_at, created_at, updated_at, version
+      FROM course WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_tag_link',
+    columns: ['id', 'tenant_id', 'course_id', 'tag_id'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, course_id::text, tag_id::text
+      FROM course_tag_link WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_contact_hours',
+    columns: ['id', 'tenant_id', 'course_id', 'component', 'hours', 'per'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, course_id::text, component::text, hours::text, per::text
+      FROM course_contact_hours WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_change',
+    columns: ['id', 'tenant_id', 'seq', 'course_id', 'kinds', 'code', 'title', 'description', 'credit_units', 'level_id', 'usual_semester', 'owner_id', 'status', 'parts', 'effective_from', 'actor_id', 'reason', 'created_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, seq, course_id::text, kinds::text[] AS kinds, code, title, description, credit_units, level_id::text, usual_semester, owner_id::text, status::text, parts, to_char(effective_from, 'YYYY-MM-DD') AS effective_from, actor_id::text, reason, created_at
+      FROM course_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_equivalence',
+    columns: ['id', 'tenant_id', 'status', 'one_way', 'applies_from', 'ends_from', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, status::text, one_way, applies_from, ends_from, created_at, updated_at, version
+      FROM course_equivalence WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_equivalence_course',
+    columns: ['id', 'tenant_id', 'equivalence_id', 'course_id', 'side'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, equivalence_id::text, course_id::text, side::text
+      FROM course_equivalence_course WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_equivalence_programme',
+    columns: ['id', 'tenant_id', 'equivalence_id', 'programme_id'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, equivalence_id::text, programme_id::text
+      FROM course_equivalence_programme WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_equivalence_decision',
+    columns: ['id', 'tenant_id', 'equivalence_id', 'kind', 'status', 'ends_from', 'reason', 'proposed_by_id', 'proposed_at', 'decided_by_id', 'decided_at', 'body', 'decided_on', 'reference', 'rejection_reason'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, equivalence_id::text, kind::text, status::text, ends_from, reason, proposed_by_id::text, proposed_at, decided_by_id::text, decided_at, body, to_char(decided_on, 'YYYY-MM-DD') AS decided_on, reference, rejection_reason
+      FROM course_equivalence_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.
     table: 'audit_event',
     columns: ['id', 'tenant_id', 'seq', 'occurred_at', 'actor_type', 'actor_id', 'action', 'entity_type', 'entity_id', 'before', 'after', 'reason', 'ip', 'user_agent', 'request_id', 'prev_hash', 'hash'],

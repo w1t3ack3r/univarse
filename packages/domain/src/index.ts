@@ -33,3 +33,5 @@ export * from './catalogue/defaults.js';
 export * from './catalogue/projection.js';
 export * from './catalogue/programme.js';
 export * from './catalogue/accreditation.js';
+export * from './catalogue/course.js';
+export * from './catalogue/equivalence.js';

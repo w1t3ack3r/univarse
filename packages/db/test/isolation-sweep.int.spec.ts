@@ -132,12 +132,14 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
   const facts = { name: `Sweep ${tag}`, qualificationId: qualification.id, studyMode: 'FULL_TIME' as const, ownerId: rootId, normalSemesters: 4, minSemesters: 4, maxSemesters: 8 };
   const programme = await tx.programme.create({ data: { tenantId, ...facts } });
   const next = await tx.programme.create({ data: { tenantId, ...facts, name: `Sweep next ${tag}` } });
+  const level = await tx.courseLevel.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } });
+  const courseTag = await tx.courseTag.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } });
   Object.assign(rows, {
     qualification: qualification.id,
     qualification_level: (await tx.qualificationLevel.create({ data: { tenantId, qualificationId: qualification.id, position: 1, label: 'Sweep 1' } })).id,
     entry_mode: entryMode.id,
-    course_level: (await tx.courseLevel.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } })).id,
-    course_tag: (await tx.courseTag.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } })).id,
+    course_level: level.id,
+    course_tag: courseTag.id,
     teaching_subject: subject.id,
     programme: programme.id,
     programme_code: (await tx.programmeCode.create({ data: { tenantId, code: `SW${tag.toUpperCase()}`, programmeId: programme.id } })).id,
@@ -147,6 +149,24 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     programme_progression: (await tx.programmeProgression.create({ data: { tenantId, fromProgrammeId: programme.id, toProgrammeId: next.id } })).id,
     programme_change: (await tx.programmeChange.create({ data: { tenantId, programmeId: programme.id, kinds: ['CREATED'], ...facts, status: 'PLANNED', parts: {}, effectiveFrom: day } })).id,
     accreditation_record: (await tx.accreditationRecord.create({ data: { tenantId, programmeId: programme.id, regulator: 'nbte', decision: 'FULL', decidedOn: day, validFrom: day, recordedById: userId } })).id,
+  });
+  // Two courses and a proposed equivalence between them: its terms first, then what's to be decided (the database's order).
+  const letters = tag.toUpperCase().replace(/\d/g, (d) => String.fromCharCode(71 + Number(d)));
+  const course = { title: 'Sweep', creditUnits: 3, ownerId: rootId };
+  const first = await tx.course.create({ data: { tenantId, code: `SW${letters} 101`, levelId: level.id, ...course } });
+  const second = await tx.course.create({ data: { tenantId, code: `SW${letters} 102`, ...course } });
+  const equivalence = await tx.courseEquivalence.create({ data: { tenantId, oneWay: false, appliesFrom: '2025/2026' } });
+  const between = { tenantId, equivalenceId: equivalence.id };
+  await tx.courseEquivalenceCourse.create({ data: { ...between, courseId: second.id, side: 'COUNTS_AS' } });
+  Object.assign(rows, {
+    course: first.id,
+    course_tag_link: (await tx.courseTagLink.create({ data: { tenantId, courseId: first.id, tagId: courseTag.id } })).id,
+    course_contact_hours: (await tx.courseContactHours.create({ data: { tenantId, courseId: first.id, component: 'THEORY', hours: '2', per: 'WEEK' } })).id,
+    course_change: (await tx.courseChange.create({ data: { tenantId, courseId: first.id, kinds: ['CREATED'], code: first.code, ...course, status: 'ACTIVE', parts: {}, effectiveFrom: day } })).id,
+    course_equivalence: equivalence.id,
+    course_equivalence_course: (await tx.courseEquivalenceCourse.create({ data: { ...between, courseId: first.id, side: 'PASSED' } })).id,
+    course_equivalence_programme: (await tx.courseEquivalenceProgramme.create({ data: { ...between, programmeId: programme.id } })).id,
+    course_equivalence_decision: (await tx.courseEquivalenceDecision.create({ data: { ...between, kind: 'APPROVAL', reason: 'Sweep', proposedById: userId } })).id,
   });
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.

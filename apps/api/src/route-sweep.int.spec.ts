@@ -4,7 +4,7 @@
  * Prereqs: `pnpm db:migrate && pnpm db:seed`, Valkey and Vault running, `pnpm --filter @univarse/api build`
  * (RS8 boots the compiled production build).
  */
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -446,6 +446,83 @@ const programmeRead = (suffix: string, after: () => object, strictQuery = false)
     verify: (r) => {
       expectStatus(r, 200);
       expect(json(r)).toMatchObject(after());
+    },
+  }),
+});
+// Its courses and equivalences: regA proposes and the catalogue's own Registrar decides, as two people must.
+const crs = { course: '', equivalence: '', title: `Sweep course ${run}`, courseB: '', titleB: `00ZCB${run}`, equivalenceB: '' };
+const courseCode = () => `Z${Array.from({ length: 5 }, () => String.fromCharCode(65 + randomInt(26))).join('')} ${String(randomInt(1000, 10_000))}`;
+const courseBody = () => ({ code: courseCode(), title: crs.title, creditUnits: 3, ownerId: stf.dept });
+const made = async (url: string, cookie: string, body: object): Promise<string> => {
+  const res = await send({ method: 'POST', host: A, url, cookie, body, headers: { 'idempotency-key': randomUUID() } });
+  expectStatus(res, 201);
+  return String(json(res).id);
+};
+const sweepCourse = async () => made('/api/v1/courses', await catSession(), courseBody());
+const equivalenceBody = async () => ({ passed: [await sweepCourse()], countsAs: [await sweepCourse()], oneWay: false, appliesFrom: '2025/2026', reason: 'Renumbered' });
+const sweepEquivalence = async () => made('/api/v1/equivalences', regA.session, await equivalenceBody());
+const approval = { body: 'Senate', decidedOn: '2026-01-15' };
+const approved = async () => {
+  const id = await sweepEquivalence();
+  expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/equivalences/${id}/approve`, cookie: await catSession(), body: approval, headers: { 'if-match': '"v0"' } }), 200);
+  return id;
+};
+/** A write to a course or an equivalence of the sweep's own, made fresh for every call. */
+const ownWrite = (method: Method, route: string, make: () => Promise<string>, as: () => Promise<string> | string, body: object | null, after: object, etag = '"v0"'): Decl => {
+  const req = (id: string, cookie: string | undefined, b: object | null) => ({ method, host: A, url: `/api/v1/${route.replace(':id', id)}`, ...(cookie ? { cookie } : {}), ...(b ? { body: b } : {}), headers: { 'if-match': etag } });
+  return {
+    auth: 'session',
+    classes: [],
+    ...(body ? { strictBody: true } : {}),
+    skeleton: (cookie) => req(randomUUID(), cookie, body ? {} : null),
+    prepare: async () => {
+      const id = await make();
+      return {
+        req: req(id, await as(), body),
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ id, ...after });
+        },
+      };
+    },
+  };
+};
+const ownRead = (url: () => string, skeleton: string, after: () => object, strictQuery = false): Decl => ({
+  auth: 'session',
+  classes: [],
+  ...(strictQuery ? { strictQuery } : {}),
+  skeleton: (cookie) => ({ method: 'GET', host: A, url: skeleton.replace(':id', randomUUID()), ...(cookie ? { cookie } : {}) }),
+  prepare: () => ({
+    req: { method: 'GET', host: A, url: url(), cookie: regA.session },
+    verify: (r) => {
+      expectStatus(r, 200);
+      expect(json(r)).toMatchObject(after());
+    },
+  }),
+});
+const ownList = (route: string, url: () => string, expected: () => string, elsewhere: () => string[]): Decl => ({
+  auth: 'session',
+  classes: ['collection'],
+  strictQuery: true,
+  skeleton: (cookie) => ({ method: 'GET', host: A, url: route, ...(cookie ? { cookie } : {}) }),
+  prepare: () => ({
+    req: { method: 'GET', host: A, url: url(), cookie: regA.session },
+    verify: (r) => {
+      expectStatus(r, 200);
+      expect(checkCollection(`GET ${route}`, json(r), [expected()], [...bMarkers(), ...elsewhere()])).toEqual([]);
+    },
+  }),
+});
+const ownCreate = (url: string, as: () => Promise<string> | string, body: () => Promise<object> | object, skeletonBody: object, after: object): Decl => ({
+  auth: 'session',
+  classes: ['self'],
+  strictBody: true,
+  skeleton: (cookie) => ({ method: 'POST', host: A, url, ...(cookie ? { cookie } : {}), body: skeletonBody, headers: { 'idempotency-key': randomUUID() } }),
+  prepare: async () => ({
+    req: { method: 'POST', host: A, url, cookie: await as(), body: await body(), headers: { 'idempotency-key': randomUUID() } },
+    verify: (r) => {
+      expectStatus(r, 201);
+      expect(json(r)).toMatchObject(after);
     },
   }),
 });
@@ -2289,6 +2366,30 @@ const DECLS: Record<RouteKey, Decl> = {
   'PUT /api/v1/programmes/:id/options': programmeWrite('PUT', '/options', () => ({ options: [{ name: 'Sweep option' }] }), { options: [{ label: 'Sweep option', status: 'ACTIVE' }] }),
   // A university has no ND: none to set, and setting none succeeds.
   'PUT /api/v1/programmes/:id/progressions': programmeWrite('PUT', '/progressions', () => ({ leadsTo: [] }), { leadsTo: [] }),
+  'GET /api/v1/courses': ownList('/api/v1/courses', () => `/api/v1/courses?q=${encodeURIComponent(crs.title)}&limit=100`, () => crs.title, () => [crs.titleB, crs.courseB]),
+  'POST /api/v1/courses': ownCreate('/api/v1/courses', catSession, courseBody, { code: 'ZZZ 101', title: 'Skeleton', creditUnits: 3, ownerId: randomUUID() }, { status: 'ACTIVE', creditUnits: 3 }),
+  'GET /api/v1/courses/:id': ownRead(() => `/api/v1/courses/${crs.course}`, '/api/v1/courses/:id', () => ({ id: crs.course, can: { manage: true } }), true),
+  'GET /api/v1/courses/:id/history': ownRead(() => `/api/v1/courses/${crs.course}/history`, '/api/v1/courses/:id/history', () => ({ detailed: true, data: [{ kinds: ['CREATED'] }] })),
+  'PATCH /api/v1/courses/:id': ownWrite('PATCH', 'courses/:id', sweepCourse, catSession, { description: 'Changed' }, { description: 'Changed', version: 1 }),
+  'POST /api/v1/courses/:id/retire': ownWrite('POST', 'courses/:id/retire', sweepCourse, catSession, { reason: 'Not taught' }, { status: 'RETIRED', version: 1 }),
+  'POST /api/v1/courses/:id/reactivate': ownWrite('POST', 'courses/:id/reactivate', async () => {
+    const id = await sweepCourse();
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/courses/${id}/retire`, cookie: await catSession(), body: { reason: 'Not taught' }, headers: { 'if-match': '"v0"' } }), 200);
+    return id;
+  }, catSession, { reason: 'Taught again' }, { status: 'ACTIVE', version: 2 }, '"v1"'),
+  'GET /api/v1/equivalences': ownList('/api/v1/equivalences', () => `/api/v1/equivalences?courseId=${crs.course}`, () => crs.equivalence, () => [crs.titleB, crs.equivalenceB]),
+  'GET /api/v1/equivalences/:id': ownRead(() => `/api/v1/equivalences/${crs.equivalence}`, '/api/v1/equivalences/:id', () => ({ id: crs.equivalence, detailed: true })),
+  'POST /api/v1/equivalences': ownCreate(
+    '/api/v1/equivalences',
+    () => regA.session,
+    equivalenceBody,
+    { passed: [randomUUID()], countsAs: [randomUUID()], oneWay: false, appliesFrom: '2025/2026', reason: 'Skeleton' },
+    { status: 'PROPOSED', passedUnits: 3, countsAsUnits: 3 },
+  ),
+  'POST /api/v1/equivalences/:id/withdraw': ownWrite('POST', 'equivalences/:id/withdraw', sweepEquivalence, () => regA.session, null, { status: 'WITHDRAWN', version: 1 }),
+  'POST /api/v1/equivalences/:id/propose-end': ownWrite('POST', 'equivalences/:id/propose-end', approved, () => regA.session, { endsFrom: '2027/2028', reason: 'Replaced' }, { status: 'APPROVED', endsFrom: null, version: 2 }, '"v1"'),
+  'POST /api/v1/equivalences/:id/approve': ownWrite('POST', 'equivalences/:id/approve', sweepEquivalence, catSession, approval, { status: 'APPROVED', approval, version: 1 }),
+  'POST /api/v1/equivalences/:id/reject': ownWrite('POST', 'equivalences/:id/reject', sweepEquivalence, catSession, { reason: 'Not the same' }, { status: 'REJECTED', version: 1 }),
   'GET /api/v1/accreditation': {
     auth: 'session',
     classes: ['collection'],
@@ -2434,6 +2535,11 @@ beforeAll(async () => {
   };
   cat.programmeB = await inB('/api/v1/programmes', { name: cat.nameB, qualificationId: nd, studyMode: 'FULL_TIME', ownerId: org.unitB, normalSemesters: 4 });
   cat.recordB = await inB('/api/v1/accreditation', { ...recordBody(cat.programmeB), regulator: 'nbte' });
+  crs.course = await sweepCourse();
+  crs.equivalence = await made('/api/v1/equivalences', regA.session, { ...(await equivalenceBody()), passed: [crs.course] });
+  const courseB = () => inB('/api/v1/courses', { ...courseBody(), title: crs.titleB, ownerId: org.unitB });
+  crs.courseB = await courseB();
+  crs.equivalenceB = await inB('/api/v1/equivalences', { passed: [crs.courseB], countsAs: [await courseB()], oneWay: false, appliesFrom: '2025/2026', reason: crs.titleB });
 
   // Keyed markers: A's setting through the API, B's directly (B has no Academics, so no API for it).
   const cookie = await stepUp(regA);
@@ -2458,6 +2564,9 @@ afterAll(async () => {
   for (const [t, name] of [['A', cat.name], ['B', cat.nameB]] as const) {
     const mine = { name: { startsWith: name } };
     const d = forTenant(tenantMigrator, tenant[t]);
+    const title = t === 'A' ? crs.title : crs.titleB;
+    await d.courseEquivalence.deleteMany({ where: { courses: { some: { course: { title } } } } });
+    await d.course.deleteMany({ where: { title } });
     await d.programme.updateMany({ where: mine, data: { status: 'CLOSED' } });
     await d.accreditationRecord.deleteMany({ where: { programme: mine } });
     await d.programme.deleteMany({ where: mine });
@@ -2621,6 +2730,16 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'PUT /api/v1/programmes/:id/options': { role: 'REGISTRAR', body: { options: [] }, headers: { 'if-match': '"v0"' } },
     'PUT /api/v1/programmes/:id/progressions': { role: 'REGISTRAR', body: { leadsTo: [] }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/accreditation/:id/void': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' } },
+    'GET /api/v1/courses/:id': { role: 'REGISTRAR' },
+    'GET /api/v1/courses/:id/history': { role: 'REGISTRAR' },
+    'PATCH /api/v1/courses/:id': { role: 'REGISTRAR', body: { title: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/courses/:id/retire': { role: 'REGISTRAR', body: { reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/courses/:id/reactivate': { role: 'REGISTRAR', body: { reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/equivalences/:id': { role: 'REGISTRAR' },
+    'POST /api/v1/equivalences/:id/withdraw': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/equivalences/:id/propose-end': { role: 'REGISTRAR', body: { endsFrom: '2027/2028', reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/equivalences/:id/approve': { role: 'REGISTRAR', stepUp: true, body: approval, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/equivalences/:id/reject': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' }, headers: { 'if-match': '"v0"' } },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 
@@ -2980,6 +3099,60 @@ describe('[RS6][RS8] resources by id, and the negative controls', () => {
     );
     // As a filter: nothing of B's, and nothing of A's either.
     for (const url of [`/api/v1/programmes?unitId=${org.unitB}`, `/api/v1/programmes?qualificationId=${ndB}`, `/api/v1/accreditation?programmeId=${cat.programmeB}`, `/api/v1/appointments?programmeId=${cat.programmeB}`]) {
+      expect(json(await send({ method: 'GET', host: A, url, cookie })).data, url).toEqual([]);
+    }
+    expect(await bState()).toBe(before);
+  });
+
+  it('[RS6] the course routes (spec 0047): B’s course and equivalence answer exactly like a nonexistent id, and nothing of B’s changes', async () => {
+    const cookie = await catSession();
+    const bState = async () =>
+      JSON.stringify([
+        await db('B').course.findUniqueOrThrow({ where: { id: crs.courseB } }),
+        await db('B').courseEquivalence.findUniqueOrThrow({ where: { id: crs.equivalenceB } }),
+        await db('B').courseEquivalenceDecision.findMany(),
+        await db('B').courseChange.count(),
+      ]);
+    const before = await bState();
+    const same = async (what: string, b: string, call: (id: string) => Promise<InjectResult>) => {
+      const missing = await call(randomUUID());
+      const elsewhere = await call(b);
+      expect([elsewhere.statusCode, json(elsewhere).code], what).toEqual([missing.statusCode, json(missing).code]);
+      expect(elsewhere.statusCode, what).toBe(404);
+    };
+    const headers = { 'if-match': '"v0"' };
+    const key = () => ({ 'idempotency-key': randomUUID() });
+    const probes: [string, string, Method, string, unknown?][] = [
+      ['courses', crs.courseB, 'GET', ''],
+      ['courses', crs.courseB, 'GET', `?asAt=${lagosToday(new Date())}`],
+      ['courses', crs.courseB, 'GET', '/history'],
+      ['courses', crs.courseB, 'PATCH', '', { title: 'Taken' }],
+      ['courses', crs.courseB, 'POST', '/retire', { reason: 'x' }],
+      ['courses', crs.courseB, 'POST', '/reactivate', { reason: 'x' }],
+      ['equivalences', crs.equivalenceB, 'GET', ''],
+      ['equivalences', crs.equivalenceB, 'POST', '/withdraw'],
+      ['equivalences', crs.equivalenceB, 'POST', '/propose-end', { endsFrom: '2027/2028', reason: 'x' }],
+      ['equivalences', crs.equivalenceB, 'POST', '/approve', approval],
+      ['equivalences', crs.equivalenceB, 'POST', '/reject', { reason: 'x' }],
+    ];
+    for (const [what, b, method, suffix, body] of probes) {
+      await same(`${method} ${what}${suffix}`, b, (id) => send({ method, host: A, url: `/api/v1/${what}/${id}${suffix}`, cookie, ...(body === undefined ? {} : { body }), headers }));
+    }
+    // As a reference in a body: B's unit, level, tag, course and programme are nothing A can use.
+    const levelB = (await db('B').courseLevel.findFirstOrThrow({ select: { id: true } })).id;
+    const tagB = (await db('B').courseTag.findFirstOrThrow({ select: { id: true } })).id;
+    const create = (over: object) => send({ method: 'POST', host: A, url: '/api/v1/courses', cookie, body: { ...courseBody(), ...over }, headers: key() });
+    await same('an owner', org.unitB, (ownerId) => create({ ownerId }));
+    await same('a level', levelB, (levelId) => create({ levelId }));
+    await same('a tag', tagB, (id) => create({ tagIds: [id] }));
+    await same('a new owner', org.unitB, (ownerId) => send({ method: 'PATCH', host: A, url: `/api/v1/courses/${crs.course}`, cookie, body: { ownerId }, headers }));
+    const terms = await equivalenceBody();
+    const propose = (over: object) => send({ method: 'POST', host: A, url: '/api/v1/equivalences', cookie, body: { ...terms, ...over }, headers: key() });
+    await same('a course on one side', crs.courseB, (id) => propose({ passed: [id] }));
+    await same('a course on the other', crs.courseB, (id) => propose({ countsAs: [id] }));
+    await same('a programme it’s limited to', cat.programmeB, (id) => propose({ programmeIds: [id] }));
+    // As a filter: nothing of B's, and nothing of A's either.
+    for (const url of [`/api/v1/courses?unitId=${org.unitB}`, `/api/v1/courses?levelId=${levelB}`, `/api/v1/courses?tagId=${tagB}`, `/api/v1/equivalences?courseId=${crs.courseB}`]) {
       expect(json(await send({ method: 'GET', host: A, url, cookie })).data, url).toEqual([]);
     }
     expect(await bState()).toBe(before);

@@ -302,6 +302,21 @@ Updated by the PR that builds each part:
 | A15 | A programme without a coordinator isn't on the vacancies list. Its own page will say so (PR D). | Many programmes have none, and they would crowd out the vacant headships. |
 | A16 | All nine permissions arrive now, though the course and equivalence routes come in PR B. | The roles change once, in one migration. |
 
+**PR B (for the owner's approval):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| B1 | A course code is 2 to 6 letters, 2 to 4 digits, and a last letter if there is one `[VERIFY]`. The database holds only its form, so the lengths can change without a migration. | Q15 gave the shape and no lengths. Real files will test them. |
+| B2 | **An approved equivalence locks the codes of the courses it names.** Ending it unlocks nothing. | Q15: a code locks when a later record uses the course, and this is the first such record. |
+| B3 | Contact hours are above 0, one figure for each component. What a course doesn't have is left out. | A zero and "not stated" would look different and mean the same. |
+| B4 | A retired course changes only by being brought back, which may name a new owner. | As a closed programme (A5). Its unit may have been archived since. |
+| B5 | **An equivalence is judged for the session being asked about, not the one the course was passed in.** An old pass counts once the equivalence applies, and stops counting for sessions from its end. | Q19's reason for both directions is the student who passed the old course. What a student has already been credited with must be kept on their own record when results arrive, so an end never takes it back. |
+| B6 | The same equivalence can't be proposed while one waits or is approved for the same session and programme. One way, then the other way, are two different ones. | Two live decisions about the same thing could end at different times. |
+| B7 | An equivalence may be ended from the very session it applies from. | One approved by mistake then never applied, and the record of it stays. |
+| B8 | Rejecting needs step-up too, and the same permission as approving. | It's the same decision, with the other answer. |
+| B9 | The academic body is written in, not picked from the governance bodies. | The decision may be older than UniVarse, or by a body that no longer exists. S5's approval chain can link them. |
+| B10 | Limits `[VERIFY]`: 30,000 courses, 10 courses on a side, 200 programmes, and a usual semester from 1 to 3. Lists leave retired courses out unless asked. | As A12. |
+
 ## Out of scope
 
 - **Curricula,** prerequisites, elective groups, SIWES and Teaching Practice requirements, the approval chain (S5).
