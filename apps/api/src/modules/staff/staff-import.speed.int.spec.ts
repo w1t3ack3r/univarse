@@ -19,7 +19,7 @@ import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
 import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
-import { ImportRunner } from '../imports/import-runner.js';
+import { ImportRunner, STAGE_ROWS } from '../imports/import-runner.js';
 import { columnName, writeXlsx, xmlText } from '../imports/xlsx-write.js';
 
 const rootEnv = new URL('../../../../../.env', import.meta.url);
@@ -177,6 +177,12 @@ describe('[16] 50,000 staff rows', () => {
     await runner.step(tref, job.id, 'READING');
     const read = performance.now();
     expect(await state()).toBe('MAPPING');
+    // No transaction writes more than its share, so none nears the limit on how long one may take (each has its own xmin).
+    const written = async () => {
+      const each = await withTenantTx(shard, t.id, (tx) => tx.$queryRaw<{ rows: number }[]>`SELECT count(*)::int AS rows FROM import_row WHERE import_id = ${job.id}::uuid GROUP BY xmin::text`);
+      return { all: each.reduce((a, x) => a + x.rows, 0), most: Math.max(...each.map((x) => x.rows)) };
+    };
+    expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
     // As the bridge would map it: the full name split, the department by code.
     const layout = { kind: 'staff', staffNumber: { column: 1 }, fullName: { column: 2 }, rank: { column: 3 }, unit: { column: 4 }, email: { column: 5 }, phone: { column: 6 }, employmentType: { column: 7 } };
     await db.importJob.update({ where: { id: job.id }, data: { state: 'VALIDATING', mapping: { sheet: 0, headerRow: 1, layout }, version: { increment: 1 } } });
@@ -187,6 +193,7 @@ describe('[16] 50,000 staff rows', () => {
     await annotate(`read ${((read - started) / 1000).toFixed(1)} s, checked ${((checked - mapped) / 1000).toFixed(1)} s`);
     expect(done).toMatchObject({ state: 'PREVIEW_READY', rows: ROWS, toCreate: ROWS, errors: 0 });
     expect(done.held).toBeNull();
+    expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
     expect(read - started + (checked - mapped)).toBeLessThan(FIVE_MINUTES);
   }, 600_000);
 });

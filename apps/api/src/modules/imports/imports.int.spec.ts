@@ -18,10 +18,11 @@ import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-hel
 import { testTree } from '../../testing/org-units.js';
 import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
+import { ShardRegistry } from '../../shared/db/db.module.js';
 import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import { hashPassword } from '../identity/password.js';
-import { ImportRunner } from './import-runner.js';
+import { ImportRunner, STAGE_ROWS } from './import-runner.js';
 import { readXlsx } from './read/xlsx.js';
 import { writeXlsx } from './xlsx-write.js';
 
@@ -440,6 +441,101 @@ describe('[Q13] who may see and do what', () => {
     const missing = await call(b.host, 'GET', `/api/v1/imports/${randomUUID()}`, { cookie: bSid });
     expect([elsewhere.status, elsewhere.body.code]).toEqual([missing.status, missing.body.code]);
     expect(elsewhere.status).toBe(404);
+  });
+});
+
+describe('[Q2, Q4, Q5] a read or a check in several transactions', () => {
+  /** An import waiting to be read. */
+  async function waiting() {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const res = await call(i.host, 'POST', '/api/v1/imports', { cookie: sid, body: { importer: 'org.units', fileId: await importFile(i, reg, LEVELS_CSV) } });
+    expect(res.status, res.text).toBe(202);
+    const id = String(res.body.id);
+    const rows = async () => (await forTenant(shard, i.id).importRow.findMany({ where: { importId: id }, orderBy: [{ sheet: 'asc' }, { n: 'asc' }], select: { sheet: true, n: true, cells: true } }));
+    return { i, sid, id, rows };
+  }
+  /**
+   * Runs `act` just before the step's nth transaction. A read: 1 claims it, 2 finds the file, 3 clears, 4 stages, 5 ends
+   * the step. A check: 1 claims it, 2 checks, 3 writes the outcomes, 4 ends the step.
+   */
+  async function stepWith(i: Inst, id: string, nth: number, act: () => Promise<void>, now = new Date()): Promise<void> {
+    const { state } = await job(i, id);
+    const shards = worker.get(ShardRegistry);
+    const tx = shards.tx.bind(shards);
+    let calls = 0;
+    const spy = vi.spyOn(shards, 'tx').mockImplementation(async (...args: Parameters<typeof tx>) => {
+      if (++calls === nth) await act();
+      return tx(...args);
+    });
+    try {
+      await runner.step(tref(i), id, state, now);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(calls).toBeGreaterThanOrEqual(nth);
+  }
+
+  it('one that stops part-way is done again, and leaves nothing of the first try', async () => {
+    const { i, id, rows } = await waiting();
+    await stepWith(i, id, 5, () => Promise.reject(new Error('the worker stopped')));
+    expect(await job(i, id)).toMatchObject({ state: 'READING', attempts: 1, leaseToken: null });
+    const first = await rows();
+    expect(first).toHaveLength(7);
+    // More than one transaction's worth left behind, and nothing the file has.
+    await forTenant(shard, i.id).importRow.createMany({ data: Array.from({ length: STAGE_ROWS + 1 }, (_, k) => ({ tenantId: i.id, importId: id, sheet: 9, n: k + 1, cells: ['left'] })) });
+    await step(i, id);
+    expect((await job(i, id)).state).toBe('MAPPING');
+    expect(await rows()).toEqual(first);
+  });
+
+  it('a cancel stops it before its next transaction, and each one renews the lease', async () => {
+    for (const [nth, staged] of [[3, 0], [4, 0], [5, 7]] as const) {
+      const { i, sid, id, rows } = await waiting();
+      const began = new Date(Date.now() - 4 * 60_000);
+      await stepWith(
+        i,
+        id,
+        nth,
+        async () => {
+          if (nth > 3) expect((await job(i, id)).leaseUntil?.getTime()).toBeGreaterThan(Date.now() + 4 * 60_000);
+          const res = await call(i.host, 'POST', `/api/v1/imports/${id}/cancel`, { cookie: sid });
+          expect(res.status, res.text).toBe(200);
+        },
+        began,
+      );
+      expect((await job(i, id)).state).toBe('CANCELLED');
+      expect(await rows()).toHaveLength(staged);
+    }
+  });
+
+  it('a check that stops part-way shows nothing and is done again; a cancel stops it before it writes', async () => {
+    const outcomes = async (i: Inst, id: string) =>
+      (await forTenant(shard, i.id).importRow.findMany({ where: { importId: id, outcome: { not: null } }, orderBy: { n: 'asc' }, select: { n: true, outcome: true } })).map((r) => [r.n, r.outcome]);
+    const mapped = async () => {
+      const w = await waiting();
+      await step(w.i, w.id);
+      const m = await call(w.i.host, 'PUT', `/api/v1/imports/${w.id}/mapping`, { cookie: w.sid, body: { sheet: 0, headerRow: 3, layout: levels(w.i) }, headers: { 'if-match': await etag(w.i, w.sid, w.id) } });
+      expect(m.status, m.text).toBe(202);
+      return w;
+    };
+    const a = await mapped();
+    await stepWith(a.i, a.id, 4, () => Promise.reject(new Error('the worker stopped')));
+    expect(await job(a.i, a.id)).toMatchObject({ state: 'VALIDATING', rows: null, leaseToken: null });
+    expect((await call(a.i.host, 'GET', `/api/v1/imports/${a.id}/rows`, { cookie: a.sid })).status).toBe(409);
+    // A row it had judged otherwise is judged again.
+    await forTenant(shard, a.i.id).importRow.updateMany({ where: { importId: a.id, n: 4 }, data: { outcome: 'ERROR' } });
+    await step(a.i, a.id);
+    expect(await job(a.i, a.id)).toMatchObject({ state: 'PREVIEW_READY', rows: 5, toCreate: 6, skipped: 1, errors: 0 });
+    expect(await outcomes(a.i, a.id)).toEqual([[4, 'CREATE'], [5, 'CREATE'], [6, 'CREATE'], [7, 'CREATE'], [8, 'SKIPPED']]);
+
+    const b = await mapped();
+    await stepWith(b.i, b.id, 3, async () => {
+      expect((await call(b.i.host, 'POST', `/api/v1/imports/${b.id}/cancel`, { cookie: b.sid })).status).toBe(200);
+    });
+    expect((await job(b.i, b.id)).state).toBe('CANCELLED');
+    expect(await outcomes(b.i, b.id)).toEqual([]);
   });
 });
 

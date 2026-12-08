@@ -1,7 +1,7 @@
 // Spec 0043 Q4, Q5, Q10–Q12, Q14, Q16: the worker's side of an import. Every IMPORT_INTERVAL_MS, for each served
 // institution, it
-//   1. reads the files of imports waiting to be read, into staged rows;
-//   2. checks the rows of imports whose mapping is set;
+//   1. reads the files of imports waiting to be read, into staged rows, STAGE_ROWS to a transaction;
+//   2. checks the rows of imports whose mapping is set, and writes what it found, STAGE_ROWS to a transaction;
 //   3. commits the imports asked to be committed, re-checking every row first (Q12): all at once (Q11), or in batches of
 //      whole groups, each re-checked and written in its own transaction with its done mark (spec 0044 Q24, Q25);
 //   4. expires unfinished imports past their 7 days, and deletes the rows and file of finished ones past retention;
@@ -41,6 +41,8 @@ const CODE = /^[a-z][a-z0-9_.]{2,80}$/;
  * rows above them, in its first 20 rows (spec 0043 Q5), so the reader allows that many more.
  */
 const ROWS_ABOVE_DATA = 20;
+/** The rows a read or a check writes in one transaction. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
+export const STAGE_ROWS = 5000;
 
 interface Tenant {
   readonly id: string;
@@ -190,7 +192,11 @@ export class ImportRunner {
     await this.mirrorOne(t, id, now);
   }
 
-  /** Q2, Q4, Q5: the file, read once into staged rows (every non-blank row of every sheet). */
+  /**
+   * Q2, Q4, Q5: the file, read into staged rows (every non-blank row of every sheet). They're staged in several
+   * transactions, each under the lease, and nothing uses them before the last one ends the step; so a read that stops
+   * part-way is simply done again, after clearing what it left.
+   */
   private async read(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
     const file = await this.shards.tx(t.shardId, t.id, (tx) => tx.fileObject.findUnique({ where: { id: job.fileId } }));
     if (!file || file.state !== 'CLEAN' || !file.cleanKey || !file.sha256) throw new ReadError('import.file.malformed');
@@ -200,10 +206,23 @@ export class ImportRunner {
     const limits = { maxRows: importer.maxRows + ROWS_ABOVE_DATA };
     const book: ReadBook = file.detectedType === XLSX_MIME ? await readXlsx(new Uint8Array(got.bytes), limits) : readCsv(new Uint8Array(got.bytes), limits);
     if (book.sheets.length > MAX_SHEETS) throw new ReadError('import.file.too_many_sheets');
+    let left: number | null;
+    do {
+      left = await this.underLease(t, job.id, token, now, (tx) => tx.$executeRaw`
+        DELETE FROM import_row WHERE id IN (SELECT id FROM import_row WHERE import_id = ${job.id}::uuid LIMIT ${STAGE_ROWS})`);
+    } while (left === STAGE_ROWS);
+    if (left === null) return;
+    const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
+    for (let i = 0; i < rows.length; i += STAGE_ROWS) {
+      const some = rows.slice(i, i + STAGE_ROWS);
+      const staged = await this.underLease(t, job.id, token, now, async (tx) => {
+        for (let k = 0; k < some.length; k += 1000) await tx.importRow.createMany({ data: some.slice(k, k + 1000) });
+        return some.length;
+      });
+      if (staged === null) return;
+    }
     await this.shards.tx(t.shardId, t.id, async (tx) => {
       if (!(await this.holds(tx, job.id, token))) return;
-      const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
-      for (let i = 0; i < rows.length; i += 1000) await tx.importRow.createMany({ data: rows.slice(i, i + 1000) });
       const sheets = book.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, rows: s.rows.length, formulasWithoutValue: s.formulasWithoutValue }));
       // Q-B2: the importer's own template, filled in, needs no mapping: it's checked straight away.
       const own = importer.template
@@ -231,11 +250,23 @@ export class ImportRunner {
     });
   }
 
-  /** Q5–Q9, Q13: every row below the header checked, as the person who made the import sees the tree. */
+  /** One transaction of a read or a check, its lease renewed. Null when the lease is lost (cancelled, or another worker has it). */
+  private async underLease<T>(t: Tenant, id: string, token: string, now: Date, run: (tx: TenantTx) => Promise<T>): Promise<T | null> {
+    return this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, id, token))) return null;
+      await tx.importJob.update({ where: { id }, data: { leaseUntil: this.leaseFrom(now) }, select: { id: true } });
+      return run(tx);
+    });
+  }
+
+  /**
+   * Q5–Q9, Q13: every row below the header checked, as the person who made the import sees the tree. The check is one
+   * transaction; what it found is written in several, as a read is. Nobody sees the rows before the last one ends the step,
+   * a check done again writes every row again, and a commit checks them all itself (Q12).
+   */
   private async check(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
-    await this.shards.tx(t.shardId, t.id, async (tx) => {
-      if (!(await this.holds(tx, job.id, token))) return;
-      const { sheet, headerRow, layout } = this.mapping(job);
+    const { sheet, headerRow, layout } = this.mapping(job);
+    const found = await this.underLease(t, job.id, token, now, async (tx) => {
       // Rows a stopped batched commit already wrote stay as they are (spec 0044 Q24).
       const done = new Set(
         (
@@ -257,13 +288,25 @@ export class ImportRunner {
         takesEffect: lagosToday(now),
         confirmed: await this.confirmations(tx, job.id, sheet),
       };
-      const checked = await importer.check(ctx, rows, importer.layout.parse(layout));
-      await this.writeOutcomes(tx, job.id, sheet, checked.rows);
-      const c = done.size
+      return { checked: await importer.check(ctx, rows, importer.layout.parse(layout)), done: done.size };
+    });
+    if (!found) return;
+    const { checked, done } = found;
+    for (let i = 0; i < checked.rows.length; i += STAGE_ROWS) {
+      const some = checked.rows.slice(i, i + STAGE_ROWS);
+      const written = await this.underLease(t, job.id, token, now, async (tx) => {
+        await this.writeOutcomes(tx, job.id, sheet, some);
+        return some.length;
+      });
+      if (written === null) return;
+    }
+    await this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, job.id, token))) return;
+      const c = done
         ? {
             ...checked.counts,
-            rows: checked.counts.rows + done.size,
-            toCreate: checked.counts.toCreate + done.size,
+            rows: checked.counts.rows + done,
+            toCreate: checked.counts.toCreate + done,
           }
         : checked.counts;
       await tx.importJob.update({
