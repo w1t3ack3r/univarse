@@ -14,7 +14,7 @@ import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { holds, INSTITUTION, orgUnits, scopeRoots, type ResourceContext } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
-import { dayOf, notFound, problem, refuse, UUID } from './catalogue-support.js';
+import { badCursor, dayOf, notFound, problem, refuse, UUID } from './catalogue-support.js';
 import { by } from './state-support.js';
 
 const PROPOSE = 'catalogue.equivalence.propose';
@@ -96,7 +96,7 @@ export class EquivalencesService {
   async list(tenant: TenantContext, actor: Actor, q: EquivalenceFilter) {
     const limit = q.limit ?? 50;
     const after = q.cursor === undefined ? null : decodeCursor(q.cursor);
-    if (q.cursor !== undefined && after === null) throw problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
+    if (q.cursor !== undefined && after === null) throw badCursor();
     if (q.courseId !== undefined && !UUID.test(q.courseId)) return { data: [], page: { nextCursor: null, limit, hasMore: false } };
     // docs/06 §6: the scope is in the query.
     const roots = holds(actor, APPROVE, INSTITUTION) ? 'all' : scopeRoots(actor, PROPOSE);
@@ -272,10 +272,13 @@ export class EquivalencesService {
     else if (outcome.status === 'APPROVED') await tx.courseEquivalence.update({ where: { id: e.id }, data: { endsFrom: open.endsFrom }, select: { id: true } });
   }
 
-  /** The courses whose codes this locked, held in id order against a correction meanwhile. */
+  /**
+   * The courses whose codes this locked, held in id order against a correction meanwhile. Not FOR UPDATE: that would also
+   * hold off a proposal naming them (its foreign keys), which takes them in its own order, and the two could deadlock.
+   */
   private async lockCodes(tx: TenantTx, e: Loaded, now: Date): Promise<string[]> {
     const ids = e.courses.map((c) => c.course.id);
-    const held = await tx.$queryRaw<{ id: string; locked: boolean }[]>`SELECT id::text, code_locked_at IS NOT NULL AS locked FROM course WHERE id = ANY (${ids}::uuid[]) ORDER BY id FOR UPDATE`;
+    const held = await tx.$queryRaw<{ id: string; locked: boolean }[]>`SELECT id::text, code_locked_at IS NOT NULL AS locked FROM course WHERE id = ANY (${ids}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
     const open = held.filter((c) => !c.locked).map((c) => c.id);
     await tx.course.updateMany({ where: { id: { in: open } }, data: { codeLockedAt: now } });
     return open;

@@ -25,7 +25,7 @@ import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { holds, orgUnit } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
-import { brokenIndex, dayOf, effectiveDay, holdUnits, lockListsShared, notFound, problem, refuse, UUID, type HeldUnit } from './catalogue-support.js';
+import { badCursor, brokenIndex, dayOf, effectiveDay, holdUnits, lockListsShared, notFound, problem, refuse, UUID, type HeldUnit } from './catalogue-support.js';
 import {
   COURSE_CHANGE_SELECT,
   courseChangeData,
@@ -86,12 +86,16 @@ export class CoursesService {
   async list(tenant: TenantContext, q: CourseFilter) {
     const limit = q.limit ?? 50;
     const after = q.cursor === undefined ? null : decodeCursor(q.cursor);
-    if (q.cursor !== undefined && after === null) throw problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
+    if (q.cursor !== undefined && after === null) throw badCursor();
     if ([q.unitId, q.levelId, q.tagId].some((x) => x !== undefined && !UUID.test(x))) return { data: [], page: { nextCursor: null, limit, hasMore: false } };
     const code = q.q === undefined ? null : courseCodeSearch(q.q);
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      // After the cursor's code, not Prisma's cursor: that skips a row too many once the cursor's course leaves the list.
+      const last = after === null ? null : await tx.course.findUnique({ where: { id: after }, select: { code: true } });
+      if (after !== null && last === null) throw badCursor();
       const rows = await tx.course.findMany({
         where: {
+          ...(last ? { code: { gt: last.code } } : {}),
           ...(q.q ? { OR: [{ title: { contains: q.q, mode: 'insensitive' } }, ...(code === null ? [] : [{ code: { contains: code } }])] } : {}),
           ...(q.unitId ? { owner: { path: { contains: `/${q.unitId.toLowerCase()}/` } } } : {}),
           ...(q.levelId ? { levelId: q.levelId } : {}),
@@ -102,7 +106,6 @@ export class CoursesService {
         // A code is one course's, so it orders them completely.
         orderBy: { code: 'asc' },
         take: limit + 1,
-        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
         select: {
           id: true,
           code: true,

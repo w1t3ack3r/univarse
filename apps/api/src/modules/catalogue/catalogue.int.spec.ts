@@ -352,6 +352,10 @@ describe('[2] programme rules (Q5 to Q10)', () => {
     expect((await names(`unitId=${String(i.units.arts)}`)).data.map((p: { name: string }) => p.name)).toEqual(['Catering']);
     expect((await names(`unitId=${String(uni.units.sci)}`)).data).toEqual([]);
     expect((await call(i.host, 'GET', '/api/v1/programmes?cursor=nonsense', { cookie: i.admin })).status).toBe(400);
+    // The next page misses nothing when the programme this one ended with has closed since.
+    ok(await status(i, first.data[1].id, 'CLOSED'));
+    expect((await names(`limit=2&cursor=${String(first.page.nextCursor)}`)).data.map((p: { name: string }) => p.name)).toEqual(['Catering']);
+    expect((await call(uni.host, 'GET', `/api/v1/programmes?cursor=${String(first.page.nextCursor)}`, { cookie: uni.admin })).status).toBe(400);
   });
 });
 

@@ -178,7 +178,7 @@ describe('a course’s facts (Q15 to Q17)', () => {
     for (let round = 0; round < 5; round += 1) {
       const [one, two] = [key(), { code: code(), title: 'Twice at once' }];
       const both = await Promise.all([create(uni, two, uni.admin, one), create(uni, two, uni.admin, one)]);
-      expect(both.map((r) => [r.status, r.body.id])).toEqual([0, 1].map(() => [201, both[0]?.body.id]));
+      expect(both.map((r) => [r.status, r.body.id])).toEqual([0, 1].map(() => [201, both[0].body.id]));
       const racing = await Promise.all([create(uni, { code: (two.code = code()) }), create(uni, { code: two.code })]);
       expect(racing.map((r) => r.status).sort()).toEqual([201, 409]);
       expect(racing.find((r) => r.status === 409)?.body.code).toBe('catalogue.course.code_taken');
@@ -315,6 +315,11 @@ describe('[11] who reads and who changes (Q24)', () => {
     expect(await filter('semester=2')).toEqual(['CSC 102']);
     expect(await filter('unitId=nonsense')).toEqual([]);
     expect((await read(i, 'courses?cursor=nonsense')).status).toBe(400);
+    // The next page misses nothing when the course this one ended with has left the list since.
+    ok(await retire(i, first.data[2].id));
+    expect(await filter(`limit=3&cursor=${first.page.nextCursor}`)).toEqual(['PHY 201']);
+    // Another institution's course is no place to start from.
+    expect((await read(uni, `courses?cursor=${first.page.nextCursor}`)).status).toBe(400);
   });
 });
 
@@ -397,6 +402,17 @@ describe('[12] equivalences (Q19, Q20)', () => {
     refused(await approve(e.id, await registrarToo()), 409, 'catalogue.equivalence.not_waiting');
     const audit = await db(uni).auditEvent.findFirstOrThrow({ where: { action: 'catalogue.equivalence.approved', entityId: e.id } });
     expect([audit.actorId, audit.after]).toMatchObject([registrar.id, { ...SENATE, proposedById: hod.id }]);
+  });
+
+  it('is approved while another proposal naming its courses is being written, so the two can’t deadlock', async () => {
+    const [a, b] = [await course(), await course()];
+    const e = await proposed({ passed: [a], countsAs: [b] });
+    // What a proposal's foreign keys hold until it commits.
+    const done = await withTenantTx(appShard, uni.id, async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM course WHERE id = ANY (${[a, b]}::uuid[]) FOR KEY SHARE`;
+      return Promise.race([approve(e.id), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+    });
+    expect(done?.status).toBe(200);
   });
 
   it('locks the codes of its courses, so a renumbered one is a new course', async () => {
@@ -539,6 +555,14 @@ describe('[12] equivalences (Q19, Q20)', () => {
       expect(await list(insider, '?show=WAITING')).toEqual([waiting]);
       expect(ok(await read(i, `equivalences/${waiting}`, insider.session)).body).toMatchObject({ detailed: true, proposals: [{ reason: 'Renumbered', proposedBy: { id: head.id } }] });
     }
+    // What each may do with it: the proposer withdraws, the Registrar decides, and the Dean above them only reads.
+    const dean = await person(i, 'DEAN', i.units.sci);
+    const can = async (who: Person) => ok(await read(i, `equivalences/${waiting}`, who.session)).body.can;
+    expect([await can(head), await can(reg), await can(dean)]).toEqual([
+      { withdraw: true, proposeEnd: false, decide: false },
+      { withdraw: false, proposeEnd: false, decide: true },
+      { withdraw: false, proposeEnd: false, decide: false },
+    ]);
     for (const outsider of [other, lecturer]) {
       expect(await list(outsider)).toEqual([done]);
       for (const show of ['WAITING', 'TURNED_DOWN']) expect(await list(outsider, `?show=${show}`)).toEqual([]);

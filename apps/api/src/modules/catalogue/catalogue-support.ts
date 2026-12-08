@@ -6,6 +6,8 @@ import { ProblemError } from '../../shared/errors/problem.js';
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const notFound = (code = 'resource.not_found') => new ProblemError(404, code, 'Not found');
 export const problem = (status: number, code: string, message: string) => new ProblemError(status, code, message, message);
+/** A cursor that doesn't decode, or names nothing here (shared/http/cursor.ts). */
+export const badCursor = () => problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
 export const refuse = (p: CatalogueProblem, status = 422) => problem(status, p.code, p.message);
 /** A `date` column's value as `YYYY-MM-DD`. */
 export const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
