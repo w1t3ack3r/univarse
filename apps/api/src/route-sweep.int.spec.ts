@@ -4,7 +4,7 @@
  * Prereqs: `pnpm db:migrate && pnpm db:seed`, Valkey and Vault running, `pnpm --filter @univarse/api build`
  * (RS8 boots the compiled production build).
  */
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -451,7 +451,7 @@ const programmeRead = (suffix: string, after: () => object, strictQuery = false)
 });
 // Its courses and equivalences: regA proposes and the catalogue's own Registrar decides, as two people must.
 const crs = { course: '', equivalence: '', title: `Sweep course ${run}`, courseB: '', titleB: `00ZCB${run}`, equivalenceB: '' };
-const courseCode = () => `Z${Array.from(randomBytes(5), (b) => String.fromCharCode(65 + (b % 26))).join('')} ${String(1000 + (randomBytes(2).readUInt16BE() % 9000))}`;
+const courseCode = () => `Z${Array.from({ length: 5 }, () => String.fromCharCode(65 + randomInt(26))).join('')} ${String(randomInt(1000, 10_000))}`;
 const courseBody = () => ({ code: courseCode(), title: crs.title, creditUnits: 3, ownerId: stf.dept });
 const made = async (url: string, cookie: string, body: object): Promise<string> => {
   const res = await send({ method: 'POST', host: A, url, cookie, body, headers: { 'idempotency-key': randomUUID() } });
