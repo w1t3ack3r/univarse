@@ -268,7 +268,7 @@ This is a platform job: freeze writes for the tenant (maintenance flag) → expo
 | **Registration opening** | Offerings and curriculum are cached per semester. Registration writes are small. Capacity-limited offerings use `SELECT … FOR UPDATE` on the offering row. Queue-based waiting room at the edge if needed |
 | **Payment webhooks storm** | Webhook endpoint only verifies the signature and enqueues (≤ 50 ms). Processing is async and idempotent |
 | **Broadsheet / reports** | Served from a read replica / materialized read models, generated as async exports for large sets |
-| **Bulk imports** | Upload → async validate → preview → commit in batches of 1,000 rows |
+| **Bulk imports** | Upload → async validate → preview → commit all at once, or in batches of whole groups, about 100 rows each ([spec 0044](specs/0044-staff.md) B12) |
 
 Scale-out order: API/worker replicas → Redis sizing → read replica for reporting → more pool shards → dedicated shards for the largest tenants.
 

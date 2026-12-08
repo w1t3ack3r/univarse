@@ -12,7 +12,7 @@ import { TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, 
 import { keyProviderFrom, provisionTenantKey } from '@univarse/crypto';
 import { createPlatformClient, createTenantShardClient, forTenant, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type PlatformClient, type TenantShardClient } from '@univarse/db';
 import { staffProjection, TEMPLATES } from '@univarse/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config/config.js';
 import { testTree, type TestUnit } from '../../testing/org-units.js';
 import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
@@ -20,6 +20,7 @@ import { WorkerModule } from '../../worker.module.js';
 import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import { ImportRunner, STAGE_ROWS } from '../imports/import-runner.js';
+import { ImporterRegistry } from '../imports/importer.js';
 import { columnName, writeXlsx, xmlText } from '../imports/xlsx-write.js';
 
 const rootEnv = new URL('../../../../../.env', import.meta.url);
@@ -195,5 +196,19 @@ describe('[16] 50,000 staff rows', () => {
     expect(done.held).toBeNull();
     expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
     expect(read - started + (checked - mapped)).toBeLessThan(FIVE_MINUTES);
+
+    // Its commit is planned the same way, and its first batch written; it stops there, as each batch is like the one before.
+    await db.importJob.update({ where: { id: job.id }, data: { state: 'COMMITTING', committedBy: registrar.id, committedAt: new Date(), takesEffect: new Date('2026-12-01'), commitKey: randomUUID(), skipErrors: false, attempts: 0 } });
+    const importer = worker.get(ImporterRegistry).get('staff.profiles')!;
+    const write = importer.commit.bind(importer);
+    let batches = 0;
+    const spy = vi.spyOn(importer, 'commit').mockImplementation((...args) => (++batches === 2 ? Promise.reject(new Error('the second batch')) : write(...args)));
+    const asked = performance.now();
+    await runner.step(tref, job.id, 'COMMITTING');
+    await annotate(`planned, with a batch written, ${((performance.now() - asked) / 1000).toFixed(1)} s`);
+    spy.mockRestore();
+    expect(await db.importJob.findUniqueOrThrow({ where: { id: job.id }, select: { state: true, batches: true, batchesDone: true } })).toEqual({ state: 'COMMITTING', batches: ROWS / 100, batchesDone: 1 });
+    expect(await db.staffProfile.count()).toBe(100);
+    expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
   }, 600_000);
 });

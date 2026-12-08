@@ -41,7 +41,7 @@ const CODE = /^[a-z][a-z0-9_.]{2,80}$/;
  * rows above them, in its first 20 rows (spec 0043 Q5), so the reader allows that many more.
  */
 const ROWS_ABOVE_DATA = 20;
-/** The rows a read or a check writes in one transaction. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
+/** The rows a read, a check or a batched commit's plan writes in one transaction. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
 export const STAGE_ROWS = 5000;
 
 interface Tenant {
@@ -206,21 +206,14 @@ export class ImportRunner {
     const limits = { maxRows: importer.maxRows + ROWS_ABOVE_DATA };
     const book: ReadBook = file.detectedType === XLSX_MIME ? await readXlsx(new Uint8Array(got.bytes), limits) : readCsv(new Uint8Array(got.bytes), limits);
     if (book.sheets.length > MAX_SHEETS) throw new ReadError('import.file.too_many_sheets');
-    let left: number | null;
-    do {
-      left = await this.underLease(t, job.id, token, now, (tx) => tx.$executeRaw`
-        DELETE FROM import_row WHERE id IN (SELECT id FROM import_row WHERE import_id = ${job.id}::uuid LIMIT ${STAGE_ROWS})`);
-    } while (left === STAGE_ROWS);
-    if (left === null) return;
+    const cleared = await this.untilNoneLeft(t, job.id, token, now, (tx) => tx.$executeRaw`
+      DELETE FROM import_row WHERE id IN (SELECT id FROM import_row WHERE import_id = ${job.id}::uuid LIMIT ${STAGE_ROWS})`);
+    if (!cleared) return;
     const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
-    for (let i = 0; i < rows.length; i += STAGE_ROWS) {
-      const some = rows.slice(i, i + STAGE_ROWS);
-      const staged = await this.underLease(t, job.id, token, now, async (tx) => {
-        for (let k = 0; k < some.length; k += 1000) await tx.importRow.createMany({ data: some.slice(k, k + 1000) });
-        return some.length;
-      });
-      if (staged === null) return;
-    }
+    const staged = await this.inParts(t, job.id, token, now, rows, async (tx, some) => {
+      for (let k = 0; k < some.length; k += 1000) await tx.importRow.createMany({ data: some.slice(k, k + 1000) });
+    });
+    if (!staged) return;
     await this.shards.tx(t.shardId, t.id, async (tx) => {
       if (!(await this.holds(tx, job.id, token))) return;
       const sheets = book.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, rows: s.rows.length, formulasWithoutValue: s.formulasWithoutValue }));
@@ -250,13 +243,35 @@ export class ImportRunner {
     });
   }
 
-  /** One transaction of a read or a check, its lease renewed. Null when the lease is lost (cancelled, or another worker has it). */
+  /** One transaction of a read, a check or a plan, its lease renewed. Null when the lease is lost (cancelled, or another worker has it). */
   private async underLease<T>(t: Tenant, id: string, token: string, now: Date, run: (tx: TenantTx) => Promise<T>): Promise<T | null> {
     return this.shards.tx(t.shardId, t.id, async (tx) => {
       if (!(await this.holds(tx, id, token))) return null;
       await tx.importJob.update({ where: { id }, data: { leaseUntil: this.leaseFrom(now) }, select: { id: true } });
       return run(tx);
     });
+  }
+
+  /** `write` for every STAGE_ROWS of the rows, each in its own transaction. False when the lease is lost. */
+  private async inParts<R>(t: Tenant, id: string, token: string, now: Date, rows: readonly R[], write: (tx: TenantTx, some: R[]) => Promise<void>): Promise<boolean> {
+    for (let i = 0; i < rows.length; i += STAGE_ROWS) {
+      const some = rows.slice(i, i + STAGE_ROWS);
+      const written = await this.underLease(t, id, token, now, async (tx) => {
+        await write(tx, some);
+        return true;
+      });
+      if (!written) return false;
+    }
+    return true;
+  }
+
+  /** `clear`, which takes at most STAGE_ROWS rows, in transactions of its own until none is left. False when the lease is lost. */
+  private async untilNoneLeft(t: Tenant, id: string, token: string, now: Date, clear: (tx: TenantTx) => Promise<number>): Promise<boolean> {
+    for (;;) {
+      const n = await this.underLease(t, id, token, now, clear);
+      if (n === null) return false;
+      if (n < STAGE_ROWS) return true;
+    }
   }
 
   /**
@@ -292,14 +307,7 @@ export class ImportRunner {
     });
     if (!found) return;
     const { checked, done } = found;
-    for (let i = 0; i < checked.rows.length; i += STAGE_ROWS) {
-      const some = checked.rows.slice(i, i + STAGE_ROWS);
-      const written = await this.underLease(t, job.id, token, now, async (tx) => {
-        await this.writeOutcomes(tx, job.id, sheet, some);
-        return some.length;
-      });
-      if (written === null) return;
-    }
+    if (!(await this.inParts(t, job.id, token, now, checked.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some)))) return;
     await this.shards.tx(t.shardId, t.id, async (tx) => {
       if (!(await this.holds(tx, job.id, token))) return;
       const c = done
@@ -409,105 +417,7 @@ export class ImportRunner {
         ?.shortName ??
       '';
 
-    if (job.batches === null) {
-      const planned = await this.shards.tx(t.shardId, t.id, async (tx) => {
-        if (!(await this.holds(tx, job.id, token))) return false;
-        const actor = await this.committer(tx, t.id, committedBy, committedAt, importer);
-        const done = new Set(
-          (
-            await tx.importRow.findMany({
-              where: { importId: job.id, sheet, doneAt: { not: null } },
-              select: { n: true },
-            })
-          ).map((r) => r.n),
-        );
-        const rows = (await this.sourceRows(tx, job.id, sheet, headerRow)).filter(
-          (r) => !done.has(r.n),
-        );
-        const ctx = {
-          tx,
-          tenantId: t.id,
-          actor,
-          now,
-          shortName,
-          takesEffect,
-          confirmed: await this.confirmations(tx, job.id, sheet),
-        };
-        const fresh = await importer.check(ctx, rows, layout);
-        const before = await tx.importRow.findMany({
-          where: { importId: job.id, sheet, outcome: 'ERROR' },
-          select: { n: true },
-        });
-        const wasError = new Set(before.map((r) => r.n));
-        const newErrors = fresh.rows.filter((r) => r.outcome === 'ERROR' && !wasError.has(r.n));
-        const problem =
-          newErrors.length > 0
-            ? 'import.data_changed'
-            : (fresh.held?.values ?? 0) > 0
-              ? 'import.values_unmapped'
-              : (fresh.held?.names ?? 0) > 0
-                ? 'import.names_unconfirmed'
-                : fresh.counts.toCreate === 0 && done.size === 0
-                  ? 'import.nothing_to_commit'
-                  : fresh.counts.errors > 0 && !job.skipErrors
-                    ? 'import.has_errors'
-                    : null;
-        if (problem) {
-          await this.writeOutcomes(tx, job.id, sheet, fresh.rows);
-          await this.returnToPreview(tx, t, job.id, sheet, problem, now, {
-            newErrors: newErrors.length,
-          });
-          return false;
-        }
-        await this.writeOutcomes(tx, job.id, sheet, fresh.rows);
-        // Whole groups, in the plan's order, packed into batches of about IMPORT_BATCH_ROWS rows.
-        const size = this.config.IMPORT_BATCH_ROWS;
-        const assign: { n: number; b: number }[] = [];
-        let b = job.batchesDone;
-        let inBatch = size;
-        const groups = groupsOf(fresh.plan);
-        for (const g of groups) {
-          if (inBatch + g.rows.length > size && inBatch > 0) {
-            b++;
-            inBatch = 0;
-          }
-          for (const n of g.rows) assign.push({ n, b });
-          inBatch += g.rows.length;
-        }
-        await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${job.id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
-        if (assign.length) {
-          await tx.$executeRaw`
-            UPDATE import_row AS r SET batch = v.b
-            FROM jsonb_to_recordset(${JSON.stringify(assign)}::jsonb) AS v(n int, b int)
-            WHERE r.import_id = ${job.id}::uuid AND r.sheet = ${sheet} AND r.n = v.n AND r.done_at IS NULL`;
-        }
-        await tx.importJob.update({
-          where: { id: job.id },
-          data: {
-            batches: b,
-            leaseUntil: this.leaseFrom(now),
-            updatedAt: now,
-            version: { increment: 1 },
-          },
-        });
-        await this.audit.write(tx, t.id, {
-          actorType: 'SYSTEM',
-          actorId: null,
-          action: 'import.commit.planned',
-          entityType: 'import_job',
-          entityId: job.id,
-          after: {
-            importer: job.importer,
-            batches: b - job.batchesDone,
-            from: job.batchesDone + 1,
-            groups: groups.length,
-            written: done.size,
-          },
-        });
-        return true;
-      });
-      if (!planned) return;
-    }
+    if (job.batches === null && !(await this.plan(t, job, importer, token, now, { groupsOf, committedBy, committedAt, takesEffect, shortName, sheet, headerRow, layout }))) return;
 
     // Each batch, in its own transaction, until every one is written.
     for (;;) {
@@ -652,6 +562,133 @@ export class ImportRunner {
   }
 
   /**
+   * Spec 0044 Q24: a batched commit's plan. The check is one transaction; what it found, and each row's batch, are written
+   * in several, as a read is. No batch is written before the last one sets `batches`, so a plan that stops part-way is made
+   * again. True once it's made.
+   *
+   * Q12: rows in error since the preview send the import back to it. Which rows those are is read from the outcomes the
+   * person saw, and the new ones replace them part by part. So the reason is kept on the import with the check itself: a
+   * retry goes back for it too, instead of taking errors nobody has seen for old ones.
+   */
+  private async plan(
+    t: Tenant,
+    job: JobRow,
+    importer: Importer,
+    token: string,
+    now: Date,
+    c: {
+      readonly groupsOf: NonNullable<Importer['groups']>;
+      readonly committedBy: string;
+      readonly committedAt: Date;
+      readonly takesEffect: string;
+      readonly shortName: string;
+      readonly sheet: number;
+      readonly headerRow: number;
+      readonly layout: unknown;
+    },
+  ): Promise<boolean> {
+    const { sheet } = c;
+    const found = await this.underLease(t, job.id, token, now, async (tx) => {
+      const actor = await this.committer(tx, t.id, c.committedBy, c.committedAt, importer);
+      const done = new Set(
+        (
+          await tx.importRow.findMany({
+            where: { importId: job.id, sheet, doneAt: { not: null } },
+            select: { n: true },
+          })
+        ).map((r) => r.n),
+      );
+      const rows = (await this.sourceRows(tx, job.id, sheet, c.headerRow)).filter(
+        (r) => !done.has(r.n),
+      );
+      const ctx = {
+        tx,
+        tenantId: t.id,
+        actor,
+        now,
+        shortName: c.shortName,
+        takesEffect: c.takesEffect,
+        confirmed: await this.confirmations(tx, job.id, sheet),
+      };
+      const fresh = await importer.check(ctx, rows, c.layout);
+      const before = await tx.importRow.findMany({
+        where: { importId: job.id, sheet, outcome: 'ERROR' },
+        select: { n: true },
+      });
+      const wasError = new Set(before.map((r) => r.n));
+      const newErrors = fresh.rows.filter((r) => r.outcome === 'ERROR' && !wasError.has(r.n)).length;
+      const problem =
+        job.commitProblem ??
+        (newErrors > 0
+          ? 'import.data_changed'
+          : (fresh.held?.values ?? 0) > 0
+            ? 'import.values_unmapped'
+            : (fresh.held?.names ?? 0) > 0
+              ? 'import.names_unconfirmed'
+              : fresh.counts.toCreate === 0 && done.size === 0
+                ? 'import.nothing_to_commit'
+                : fresh.counts.errors > 0 && !job.skipErrors
+                  ? 'import.has_errors'
+                  : null);
+      if (problem !== null) await tx.importJob.update({ where: { id: job.id }, data: { commitProblem: problem }, select: { id: true } });
+      return { fresh, problem, newErrors, done: done.size };
+    });
+    if (!found) return false;
+    const { fresh, problem, newErrors } = found;
+    if (!(await this.inParts(t, job.id, token, now, fresh.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some)))) return false;
+    if (problem !== null) {
+      await this.underLease(t, job.id, token, now, (tx) => this.returnToPreview(tx, t, job.id, sheet, problem, now, { newErrors }));
+      return false;
+    }
+
+    // Whole groups, in the plan's order, packed into batches of about IMPORT_BATCH_ROWS rows.
+    const size = this.config.IMPORT_BATCH_ROWS;
+    const assign: { n: number; b: number }[] = [];
+    let b = job.batchesDone;
+    let inBatch = size;
+    const groups = c.groupsOf(fresh.plan);
+    for (const g of groups) {
+      if (inBatch + g.rows.length > size && inBatch > 0) {
+        b++;
+        inBatch = 0;
+      }
+      for (const n of g.rows) assign.push({ n, b });
+      inBatch += g.rows.length;
+    }
+    // The marks of a plan that stopped part-way, or of a commit that went back to the preview.
+    const cleared = await this.untilNoneLeft(t, job.id, token, now, (tx) => tx.$executeRaw`
+      UPDATE import_row SET batch = NULL
+      WHERE id IN (SELECT id FROM import_row WHERE import_id = ${job.id}::uuid AND done_at IS NULL AND batch IS NOT NULL LIMIT ${STAGE_ROWS})`);
+    if (!cleared) return false;
+    const assigned = await this.inParts(t, job.id, token, now, assign, async (tx, some) => {
+      await tx.$executeRaw`
+        UPDATE import_row AS r SET batch = v.b
+        FROM jsonb_to_recordset(${JSON.stringify(some)}::jsonb) AS v(n int, b int)
+        WHERE r.import_id = ${job.id}::uuid AND r.sheet = ${sheet} AND r.n = v.n AND r.done_at IS NULL`;
+    });
+    if (!assigned) return false;
+    const made = await this.underLease(t, job.id, token, now, async (tx) => {
+      await tx.importJob.update({ where: { id: job.id }, data: { batches: b, updatedAt: now, version: { increment: 1 } } });
+      await this.audit.write(tx, t.id, {
+        actorType: 'SYSTEM',
+        actorId: null,
+        action: 'import.commit.planned',
+        entityType: 'import_job',
+        entityId: job.id,
+        after: {
+          importer: job.importer,
+          batches: b - job.batchesDone,
+          from: job.batchesDone + 1,
+          groups: groups.length,
+          written: found.done,
+        },
+      });
+      return true;
+    });
+    return made === true;
+  }
+
+  /**
    * Spec 0044 Q25: the person who committed, as they are now: their account active with no hold, and still holding the
    * importer's permission somewhere. Their grants now decide each group's scope in the check.
    */
@@ -689,7 +726,6 @@ export class ImportRunner {
         where: { id },
         select: { importer: true, batchesDone: true, createdCount: true },
       });
-      await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
       await tx.importJob.update({
         where: { id },
         data: {
@@ -741,7 +777,7 @@ export class ImportRunner {
     });
   }
 
-  /** Back to the preview with a problem: undone batch marks cleared, the counts read again from the rows. */
+  /** Back to the preview with a problem, the counts read again from the rows. The next commit's plan clears this one's marks. */
   private async returnToPreview(
     tx: TenantTx,
     t: Tenant,
@@ -751,7 +787,6 @@ export class ImportRunner {
     now: Date,
     after: Record<string, unknown>,
   ): Promise<void> {
-    await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
     const job = await tx.importJob.findUniqueOrThrow({
       where: { id },
       select: { importer: true, mapping: true },

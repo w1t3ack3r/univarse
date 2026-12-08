@@ -76,6 +76,9 @@ const TENANT_TABLES = [
 /** Spec 0042: after the units (leaves first; their code reservations go with them), the types they used. */
 const AFTER_UNITS = ['org_unit_type_rule', 'org_unit_type'] as const;
 
+/** A large import's institution holds 50,000 staff, which take longer to delete than a use case's 10 seconds. */
+const CLEANUP_TX_MS = 120_000;
+
 export interface CleanupUrls {
   readonly platformMigratorUrl: string | undefined;
   readonly tenantMigratorUrl: string | undefined;
@@ -110,7 +113,7 @@ export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promi
           if (n === 0) break;
         }
         for (const table of AFTER_UNITS) await tx.$executeRawUnsafe(`DELETE FROM ${table} WHERE tenant_id = $1::uuid`, t.id);
-      });
+      }, { timeoutMs: CLEANUP_TX_MS });
     }
     const ids = tenants.map((t) => t.id);
     await platform.$transaction(async (tx) => {
