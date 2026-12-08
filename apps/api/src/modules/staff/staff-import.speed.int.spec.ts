@@ -19,8 +19,9 @@ import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
 import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
-import { ImportRunner, STAGE_ROWS } from '../imports/import-runner.js';
+import { ImportRunner } from '../imports/import-runner.js';
 import { ImporterRegistry } from '../imports/importer.js';
+import { STAGE_ROWS } from '../imports/imports.service.js';
 import { columnName, writeXlsx, xmlText } from '../imports/xlsx-write.js';
 
 const rootEnv = new URL('../../../../../.env', import.meta.url);

@@ -35,6 +35,7 @@ import {
   dayOf,
   endSessions,
   liftHold,
+  makeOnce,
   notFound,
   notifyHolder,
   placeHold,
@@ -42,6 +43,7 @@ import {
   problem,
   PROGRAMME_BRIEF,
   refuse,
+  requireSameRequest,
   requireStepUp,
   serviceState,
   staffContext,
@@ -395,18 +397,27 @@ export class StaffService {
   // ─── Create
 
   async create(tenant: TenantContext, actor: Actor, body: CreateStaffInput, creationKey: string, meta: SessionMeta, now = new Date()) {
+    const made = async (tx: TenantTx) => {
+      const existing = await tx.staffProfile.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: { id: true } });
+      if (!existing) return null;
+      // The number they were added with, and who added them: the first of their history (the number may be corrected since).
+      const first = await tx.staffChange.findFirst({ where: { staffId: existing.id, field: 'staff_number' }, orderBy: { seq: 'asc' }, select: { after: true, actorId: true } });
+      requireSameRequest(actor, first?.actorId, first?.after === normaliseStaffNumber(body.staffNumber));
+      const s = await this.directory.load(tx, existing.id, now);
+      enforceOn(actor, 'staff.profile.view', s.context);
+      return { view: await this.toView(tx, actor, s, now), replayed: true };
+    };
     try {
-      return await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
-        const existing = await tx.staffProfile.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: { id: true, staffNumber: true } });
-        if (existing) {
-          if (existing.staffNumber !== normaliseStaffNumber(body.staffNumber)) throw problem(409, 'staff.key_reused', 'Idempotency key reused');
-          const s = await this.directory.load(tx, existing.id, now);
-          enforceOn(actor, 'staff.profile.view', s.context);
-          return { view: await this.toView(tx, actor, s, now), replayed: true };
-        }
-        const id = await this.createWithin(tx, tenant, actor, body, { creationKey, meta, now });
-        return { view: await this.toView(tx, actor, await this.directory.load(tx, id, now), now), replayed: false };
-      });
+      return await makeOnce(
+        () =>
+          this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+            const before = await made(tx);
+            if (before) return before;
+            const id = await this.createWithin(tx, tenant, actor, body, { creationKey, meta, now });
+            return { view: await this.toView(tx, actor, await this.directory.load(tx, id, now), now), replayed: false };
+          }),
+        () => this.shards.tx(tenant.shardId, tenant.tenantId, made),
+      );
     } catch (err) {
       throw this.uniqueProblem(err) ?? err;
     }

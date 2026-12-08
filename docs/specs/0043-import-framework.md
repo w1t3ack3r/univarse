@@ -269,7 +269,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 - **The engine:**
   - `ImporterRegistry`: importers are registered by the modules that own them;
   - `ImportsService`: the request path;
-  - `ImportRunner`: the worker, every `IMPORT_INTERVAL_MS` (2 s), one import at a time under a Postgres lease. It reads, checks, commits all at once after re-checking every row (Q12), expires, deletes rows and files after retention, and mirrors.
+  - `ImportRunner`: the worker, every `IMPORT_INTERVAL_MS` (2 s), one import at a time under a Postgres lease. A batched commit takes turns with the other imports ([spec 0044](0044-staff.md) F1). It reads, checks, commits all at once after re-checking every row (Q12), expires, deletes rows and files after retention, and mirrors.
   - `OrgUnitsImporter`, in the org module, commits through `OrgUnitService.createWithin`, the Structure page's own create moved into a method that runs inside the caller's transaction.
 - **The API:** 13 routes (the table above), the contract, words for every code, and `IMPORT_NOTE_MESSAGES` for the row notes (the report and the screens build messages from codes). `contracts:gen`.
 - **Everywhere a tenant table must appear:**

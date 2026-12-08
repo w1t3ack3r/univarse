@@ -135,6 +135,11 @@ const schema = z.object({
    * audited writes wait for it to end. A person took about 20 ms on a development PC; a faster server can take a larger batch.
    */
   IMPORT_BATCH_ROWS: z.coerce.number().int().min(1).max(1_000).default(100),
+  /**
+   * Spec 0044 F1: how long a batched commit writes before the worker turns to the other imports due, then comes back to it.
+   * A batch is never cut short, so a turn may run over by one.
+   */
+  IMPORT_TURN_MS: z.coerce.number().int().min(1).default(10_000),
   /** Spec 0037 Q10: how often the worker queues notices' deliveries still to fan out to IT Admins. */
   NOTICE_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(5_000),
   /** Spec 0037 Q11: how often the worker brings the notices' delivery log up to date. */

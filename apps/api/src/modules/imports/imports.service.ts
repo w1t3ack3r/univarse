@@ -33,6 +33,9 @@ import { writeXlsx } from './xlsx-write.js';
 type JobRow = TenantModels.Prisma.ImportJobGetPayload<object>;
 type Mapping = Omit<z.infer<typeof ImportMappingBody>, 'saveAs'>;
 
+/** The rows of an import written in one transaction: by a read, a check or a batched commit's plan, or confirming every name. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
+export const STAGE_ROWS = 5000;
+
 /** Q14: an unfinished import expires; a finished one's rows and file go after the retention. */
 export const IMPORT_EXPIRY_MS = 7 * 86_400_000;
 export const IMPORT_RETENTION_MS = 30 * 86_400_000;
@@ -223,16 +226,10 @@ export class ImportsService {
           version: { increment: 1 },
         },
       });
-      // Rows a stopped batched commit wrote keep their outcome (spec 0044 Q24); a confirmation stays, bound to its proposal.
-      await tx.importRow.updateMany({
-        where: { importId: job.id, doneAt: null },
-        data: {
-          outcome: null,
-          notes: TenantModels.Prisma.DbNull,
-          preview: TenantModels.Prisma.DbNull,
-          proposal: TenantModels.Prisma.DbNull,
-        },
-      });
+      // Spec 0044 F2: the rows aren't touched here, whatever their number: none is shown until the check has written every
+      // one below the header again. What an earlier mapping left on the others is never read (every reader asks for this
+      // sheet, below this header). Rows a stopped batched commit wrote keep their outcome (Q24); a confirmation stays, bound
+      // to its proposal.
       if (saveAs) {
         const signature = headerSignature(cellsOf(header.cells));
         await tx.importMapping.upsert({
@@ -300,6 +297,9 @@ export class ImportsService {
    * Spec 0044 Q23: the person confirms the proposed name splits, every one or the rows given. A row is confirmed as its
    * proposal stands now, so a later mapping that proposes another split asks again. No check runs again: the counts that
    * hold the commit are read from the rows.
+   *
+   * F3: every one, STAGE_ROWS to a transaction, each whole in itself (its rows, what's left to confirm, its audit). One that
+   * stops part-way leaves the rest to confirm, and the commit still held.
    */
   async confirmNames(
     tenant: TenantContext,
@@ -310,49 +310,58 @@ export class ImportsService {
     meta: SessionMeta,
     now = new Date(),
   ) {
-    await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
-      const job = await this.lockVisible(tx, actor, id);
-      if (job.version !== expected) throw stale();
-      if (job.state !== 'PREVIEW_READY') throw wrongState();
-      const importer = this.registry.get(job.importer);
-      const m = job.mapping as Mapping | null;
-      if (!importer || !m) throw wrongState();
-      const note = importer.confirmNote ?? '';
-      const rows = 'all' in body ? null : [...new Set(body.rows)];
-      const confirmed =
-        rows === null
-          ? await tx.$executeRaw`
-            UPDATE import_row SET confirmed = proposal,
-              preview = CASE WHEN preview IS NULL THEN NULL ELSE jsonb_set(preview, '{confirmed}', 'true'::jsonb) END,
-              notes = CASE WHEN notes IS NULL THEN NULL ELSE jsonb_set(notes, '{warnings}', COALESCE((SELECT jsonb_agg(w) FROM jsonb_array_elements(notes->'warnings') w WHERE w->>'code' <> ${note}), '[]'::jsonb)) END
-            WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND proposal IS NOT NULL AND done_at IS NULL`
-          : await tx.$executeRaw`
-            UPDATE import_row SET confirmed = proposal,
-              preview = CASE WHEN preview IS NULL THEN NULL ELSE jsonb_set(preview, '{confirmed}', 'true'::jsonb) END,
-              notes = CASE WHEN notes IS NULL THEN NULL ELSE jsonb_set(notes, '{warnings}', COALESCE((SELECT jsonb_agg(w) FROM jsonb_array_elements(notes->'warnings') w WHERE w->>'code' <> ${note}), '[]'::jsonb)) END
-            WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND proposal IS NOT NULL AND done_at IS NULL AND n = ANY(${rows}::int[])`;
-      const [left] = await tx.$queryRaw<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM import_row
-        WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND outcome = 'CREATE' AND done_at IS NULL AND proposal IS NOT NULL AND confirmed IS DISTINCT FROM proposal`;
-      const held = {
-        values: (job.held as { values?: number } | null)?.values ?? 0,
-        names: left?.n ?? 0,
-      };
-      await tx.importJob.update({
-        where: { id: job.id },
-        data: {
-          held: held.values || held.names ? held : TenantModels.Prisma.DbNull,
-          updatedAt: now,
-          version: { increment: 1 },
-        },
+    const chosen = 'all' in body ? null : [...new Set(body.rows)];
+    let version = expected;
+    let after = 0;
+    for (let more = true; more; version++) {
+      more = await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+        const job = await this.lockVisible(tx, actor, id);
+        if (job.version !== version) throw stale();
+        if (job.state !== 'PREVIEW_READY') throw wrongState();
+        const importer = this.registry.get(job.importer);
+        const m = job.mapping as Mapping | null;
+        if (!importer || !m) throw wrongState();
+        const note = importer.confirmNote ?? '';
+        const part = chosen ? { rows: chosen, more: false } : await this.namesToConfirm(tx, job.id, m, after);
+        after = part.rows.at(-1) ?? after;
+        const confirmed = await tx.$executeRaw`
+          UPDATE import_row SET confirmed = proposal,
+            preview = CASE WHEN preview IS NULL THEN NULL ELSE jsonb_set(preview, '{confirmed}', 'true'::jsonb) END,
+            notes = CASE WHEN notes IS NULL THEN NULL ELSE jsonb_set(notes, '{warnings}', COALESCE((SELECT jsonb_agg(w) FROM jsonb_array_elements(notes->'warnings') w WHERE w->>'code' <> ${note}), '[]'::jsonb)) END
+          WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND n > ${m.headerRow} AND proposal IS NOT NULL AND done_at IS NULL AND n = ANY(${part.rows}::int[])`;
+        const [left] = await tx.$queryRaw<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM import_row
+          WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND n > ${m.headerRow} AND outcome = 'CREATE' AND done_at IS NULL AND proposal IS NOT NULL AND confirmed IS DISTINCT FROM proposal`;
+        const held = {
+          values: (job.held as { values?: number } | null)?.values ?? 0,
+          names: left?.n ?? 0,
+        };
+        await tx.importJob.update({
+          where: { id: job.id },
+          data: {
+            held: held.values || held.names ? held : TenantModels.Prisma.DbNull,
+            updatedAt: now,
+            version: { increment: 1 },
+          },
+        });
+        await this.auditWrite(tx, tenant, actor, meta, 'import.names.confirmed', job, {
+          rows: confirmed,
+          all: chosen === null,
+          stillToConfirm: held.names,
+        });
+        return part.more;
       });
-      await this.auditWrite(tx, tenant, actor, meta, 'import.names.confirmed', job, {
-        rows: confirmed,
-        all: rows === null,
-        stillToConfirm: held.names,
-      });
-    });
+    }
     return this.view(tenant, actor, id);
+  }
+
+  /** The next STAGE_ROWS rows after `after` whose proposed name isn't confirmed, and whether there may be more. */
+  private async namesToConfirm(tx: TenantTx, importId: string, m: Mapping, after: number): Promise<{ rows: number[]; more: boolean }> {
+    const found = await tx.$queryRaw<{ n: number }[]>`
+      SELECT n FROM import_row
+      WHERE import_id = ${importId}::uuid AND sheet = ${m.sheet} AND n > ${Math.max(m.headerRow, after)} AND proposal IS NOT NULL AND done_at IS NULL AND confirmed IS DISTINCT FROM proposal
+      ORDER BY n LIMIT ${STAGE_ROWS}`;
+    return { rows: found.map((r) => r.n), more: found.length === STAGE_ROWS };
   }
 
   /** Q15: the rows in error, with their values and messages, as a CSV the person downloads. Audited. */

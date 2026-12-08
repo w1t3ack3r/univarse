@@ -22,7 +22,8 @@ import { ShardRegistry } from '../../shared/db/db.module.js';
 import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import { hashPassword } from '../identity/password.js';
-import { ImportRunner, STAGE_ROWS } from './import-runner.js';
+import { ImportRunner } from './import-runner.js';
+import { STAGE_ROWS } from './imports.service.js';
 import { readXlsx } from './read/xlsx.js';
 import { writeXlsx } from './xlsx-write.js';
 

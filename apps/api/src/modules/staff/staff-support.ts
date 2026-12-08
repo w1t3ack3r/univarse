@@ -25,6 +25,26 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const notFound = (code = 'resource.not_found') => new ProblemError(404, code, 'Not found');
 export const refuse = (p: StaffProblem, status = 422) => new ProblemError(status, p.code, p.message, p.message);
 export const problem = (status: number, code: string, message: string) => new ProblemError(status, code, message, message);
+
+/** Spec 0044 F4: a create's Idempotency-Key, used before: only the person who sent it, sending the same request, is answered with what it made. */
+export function requireSameRequest(actor: Actor, madeBy: string | null | undefined, same: boolean): void {
+  if (madeBy !== actor.userId || !same) throw problem(409, 'staff.key_reused', 'Idempotency key reused');
+}
+
+/**
+ * F5: a create, and its answer when the same request was sent twice at once: the second waits for the first, then is refused as
+ * its duplicate (the key, the number, the seat, the name), so it looks again for what the key made.
+ */
+export async function makeOnce<T>(make: () => Promise<T>, made: () => Promise<T | null>): Promise<T> {
+  try {
+    return await make();
+  } catch (err) {
+    if (!(err instanceof ProblemError) && (err as { code?: unknown } | null)?.code !== 'P2002') throw err;
+    const first = await made();
+    if (first === null) throw err;
+    return first;
+  }
+}
 /**
  * The people's rows held to the end of this transaction, before their status is read: a status change (it takes the row
  * alone) comes wholly before or after what they're being given, and two things given to one person come in turn. In id

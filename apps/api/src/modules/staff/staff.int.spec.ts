@@ -1263,3 +1263,106 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     expect(await ids(hod)).toEqual(expect.arrayContaining([a.id, invited.id, active.id]));
   });
 });
+
+describe('[F4, F5] a create sent again', () => {
+  interface Create {
+    readonly name: string;
+    readonly url: string;
+    readonly body: Record<string, unknown>;
+    /** The same key with one thing different: never answered with the first. */
+    readonly others: readonly Record<string, unknown>[];
+    readonly count: () => Promise<number>;
+  }
+
+  /** The four creates that take an Idempotency-Key, over two staff of one institution. */
+  async function creates(i: Inst, sid: string): Promise<Create[]> {
+    const [s, other] = [await newStaff(i, sid), await newStaff(i, sid)];
+    const bodies = await db(i).governanceBody.findMany({ where: { scope: 'INSTITUTION' }, orderBy: { key: 'asc' }, take: 2, select: { id: true } });
+    const number = staffNumber();
+    const bodyName = `Committee ${randomBytes(3).toString('hex')}`;
+    return [
+      { name: 'staff', url: '/api/v1/staff', body: { staffNumber: number, surname: 'Again', firstName: 'Ada', primaryUnitId: i.units.csc }, others: [{ staffNumber: staffNumber() }], count: () => db(i).staffProfile.count({ where: { staffNumber: number } }) },
+      {
+        name: 'appointment',
+        url: '/api/v1/appointments',
+        body: { officeId: i.offices.get('department_head'), staffId: s.id, unitId: i.units.csc, startsOn: today(), reason: 'Appointed by council' },
+        others: [{ staffId: other.id }, { officeId: i.offices.get('examination_officer') }, { unitId: i.units.phy }, { startsOn: daysAhead(1) }, { reason: 'Another' }, { acting: true, endsOn: daysAhead(30) }],
+        count: () => db(i).appointment.count({ where: { staffId: s.id } }),
+      },
+      { name: 'body', url: '/api/v1/governance-bodies', body: { name: bodyName, kind: 'ACADEMIC', scope: 'INSTITUTION' }, others: [{ name: `${bodyName} B` }, { kind: 'ADMINISTRATIVE' }, { scope: 'UNIT' }, { function: 'executive_management' }], count: () => db(i).governanceBody.count({ where: { name: bodyName } }) },
+      {
+        name: 'member',
+        url: `/api/v1/governance-bodies/${bodies[0]!.id}/members`,
+        body: { staffId: s.id, position: 'MEMBER', startsOn: today() },
+        others: [{ staffId: other.id }, { position: 'SECRETARY' }, { exOfficio: true }, { startsOn: daysAhead(1) }, { reason: 'Another' }],
+        count: () => db(i).governanceMembership.count({ where: { staffId: s.id } }),
+      },
+    ];
+  }
+  const send = (i: Inst, sid: string, url: string, body: unknown, key: string) => call(i.host, 'POST', url, { cookie: sid, headers: { 'idempotency-key': key }, body });
+
+  it('answers the person who sent it with what it made, and nobody else, nor another request', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const second = await signIn(i, await person(i, 'INSTITUTION_ADMIN'));
+    for (const c of await creates(i, sid)) {
+      const key = randomUUID();
+      const first = await send(i, sid, c.url, c.body, key);
+      expect(first.status, `${c.name}: ${JSON.stringify(first.body)}`).toBe(201);
+      const again = await send(i, sid, c.url, c.body, key);
+      expect([c.name, again.status, again.headers['idempotent-replayed'], again.body.id]).toEqual([c.name, 201, 'true', first.body.id]);
+      const theirs = await send(i, second, c.url, c.body, key);
+      expect([c.name, theirs.status, theirs.body.code, theirs.body.id]).toEqual([c.name, 409, 'staff.key_reused', undefined]);
+      for (const different of c.others) {
+        const r = await send(i, sid, c.url, { ...c.body, ...different }, key);
+        expect([c.name, different, r.status, r.body.code]).toEqual([c.name, different, 409, 'staff.key_reused']);
+      }
+      expect([c.name, await c.count()]).toEqual([c.name, 1]);
+    }
+    // A member of another body, with a membership's key.
+    const bodies = await db(i).governanceBody.findMany({ where: { scope: 'INSTITUTION' }, orderBy: { key: 'asc' }, take: 2, select: { id: true } });
+    const m = { staffId: (await newStaff(i, sid)).id, position: 'MEMBER', startsOn: today() };
+    const key = randomUUID();
+    expect((await send(i, sid, `/api/v1/governance-bodies/${bodies[0]!.id}/members`, m, key)).status).toBe(201);
+    expect((await send(i, sid, `/api/v1/governance-bodies/${bodies[1]!.id}/members`, m, key)).body.code).toBe('staff.key_reused');
+  });
+
+  it('sent twice at once, makes one, and both are answered with it', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    for (const c of await creates(i, sid)) {
+      const key = randomUUID();
+      const both = await Promise.all([send(i, sid, c.url, c.body, key), send(i, sid, c.url, c.body, key)]);
+      expect([c.name, ...both.map((r) => r.status)], JSON.stringify(both.map((r) => r.body))).toEqual([c.name, 201, 201]);
+      expect(both[0].body.id).toBe(both[1].body.id);
+      expect(both.filter((r) => r.headers['idempotent-replayed'] === 'true')).toHaveLength(1);
+      expect([c.name, await c.count()]).toEqual([c.name, 1]);
+    }
+  });
+
+  it('still answers once the record has changed, but not a person who may no longer see it', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const key = randomUUID();
+    const body = { staffNumber: staffNumber(), surname: 'Corrected', firstName: 'Ada', primaryUnitId: i.units.csc };
+    const made = await send(i, sid, '/api/v1/staff', body, key);
+    expect(made.status).toBe(201);
+    const fixed = await call(i.host, 'PATCH', `/api/v1/staff/${String(made.body.id)}`, { cookie: sid, headers: { 'if-match': String(made.headers.etag) }, body: { staffNumber: staffNumber(), reason: 'Mistyped' } });
+    expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+    expect((await send(i, sid, '/api/v1/staff', body, key)).body.id).toBe(made.body.id);
+
+    const appointment = { officeId: i.offices.get('department_head'), staffId: made.body.id, unitId: i.units.csc, startsOn: daysAgo(5), reason: 'Appointed by council' };
+    const apptKey = randomUUID();
+    const appt = await send(i, sid, '/api/v1/appointments', appointment, apptKey);
+    expect(appt.status, JSON.stringify(appt.body)).toBe(201);
+    expect((await send(i, sid, '/api/v1/appointments', appointment, apptKey)).body.id).toBe(appt.body.id);
+    // The person may now do both over Physics only.
+    const officer = await db(i).role.create({ data: { tenantId: i.id, key: 'PHYSICS_OFFICER', name: 'Physics officer', permissions: ['staff.profile.view', 'staff.profile.manage', 'staff.appointment.manage'], grantableAt: ['ORG_UNIT'] } });
+    await db(i).roleAssignment.updateMany({ where: { userId: i.admin.id }, data: { revokedAt: new Date() } });
+    await db(i).roleAssignment.create({ data: { tenantId: i.id, userId: i.admin.id, roleId: officer.id, scopeType: 'ORG_UNIT', scopeId: i.units.phy } });
+    for (const [url, b, k] of [['/api/v1/staff', body, key], ['/api/v1/appointments', appointment, apptKey]] as const) {
+      const r = await send(i, sid, url, b, k);
+      expect([url, r.status, r.body.id]).toEqual([url, 404, undefined]);
+    }
+  });
+});

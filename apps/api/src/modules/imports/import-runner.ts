@@ -3,7 +3,8 @@
 //   1. reads the files of imports waiting to be read, into staged rows, STAGE_ROWS to a transaction;
 //   2. checks the rows of imports whose mapping is set, and writes what it found, STAGE_ROWS to a transaction;
 //   3. commits the imports asked to be committed, re-checking every row first (Q12): all at once (Q11), or in batches of
-//      whole groups, each re-checked and written in its own transaction with its done mark (spec 0044 Q24, Q25);
+//      whole groups, each re-checked and written in its own transaction with its done mark (spec 0044 Q24, Q25), for
+//      IMPORT_TURN_MS at a time, so a large one doesn't hold up the others (F1);
 //   4. expires unfinished imports past their 7 days, and deletes the rows and file of finished ones past retention;
 //   5. mirrors what changed to the platform (Q16).
 // Postgres holds every state and the lease (as the file scan does), so a worker that dies mid-step leaves nothing a
@@ -25,7 +26,7 @@ import { holdsSomewhere } from '../identity/policy.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
 import { ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
-import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS, templateSheet } from './imports.service.js';
+import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS, STAGE_ROWS, templateSheet } from './imports.service.js';
 import { readCsv } from './read/csv.js';
 import { ReadError, type ReadBook } from './read/sheet.js';
 import { readXlsx } from './read/xlsx.js';
@@ -41,8 +42,6 @@ const CODE = /^[a-z][a-z0-9_.]{2,80}$/;
  * rows above them, in its first 20 rows (spec 0043 Q5), so the reader allows that many more.
  */
 const ROWS_ABOVE_DATA = 20;
-/** The rows a read, a check or a batched commit's plan writes in one transaction. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
-export const STAGE_ROWS = 5000;
 
 interface Tenant {
   readonly id: string;
@@ -86,8 +85,8 @@ export class ImportRunner {
   ) {}
 
   /** One pass over every served institution. One institution's failure holds no other. */
-  async pass(now = new Date()): Promise<{ steps: number; expired: number; purged: number; mirrored: number }> {
-    const c = { steps: 0, expired: 0, purged: 0, mirrored: 0 };
+  async pass(now = new Date()): Promise<{ steps: number; unfinished: number; expired: number; purged: number; mirrored: number }> {
+    const c = { steps: 0, unfinished: 0, expired: 0, purged: 0, mirrored: 0 };
     let failed = 0;
     const served = await this.platform.tenant.findMany({
       where: { status: { in: [...SERVED] }, ...ON_SERVABLE_SHARD },
@@ -95,7 +94,9 @@ export class ImportRunner {
     });
     for (const t of served) {
       try {
-        c.steps += await this.runDue(t, now);
+        const ran = await this.runDue(t, now);
+        c.steps += ran.steps;
+        c.unfinished += ran.unfinished;
         c.expired += await this.expire(t, now);
         c.purged += await this.purge(t, now);
         c.mirrored += await this.mirrorRecent(t, now);
@@ -108,8 +109,8 @@ export class ImportRunner {
     return c;
   }
 
-  /** The steps due now: a step's lease free or lapsed. */
-  async runDue(t: Tenant, now = new Date()): Promise<number> {
+  /** The steps due now: a step's lease free or lapsed. `unfinished`: the commits whose turn ended with batches left. */
+  async runDue(t: Tenant, now = new Date()): Promise<{ steps: number; unfinished: number }> {
     const due = await this.shards.tx(t.shardId, t.id, (tx) =>
       tx.importJob.findMany({
         where: { state: { in: ['READING', 'VALIDATING', 'COMMITTING'] }, OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] },
@@ -118,12 +119,15 @@ export class ImportRunner {
         take: 20,
       }),
     );
-    for (const j of due) await this.step(t, j.id, j.state, now);
-    return due.length;
+    let unfinished = 0;
+    for (const j of due) if (await this.step(t, j.id, j.state, now, this.config.IMPORT_TURN_MS)) unfinished++;
+    return { steps: due.length, unfinished };
   }
 
-  /** One step of one import, under a lease. Tests call it directly. */
-  async step(t: Tenant, id: string, state: JobRow['state'], now = new Date()): Promise<void> {
+  /** One step of one import, under a lease. True when a batched commit's turn ended with batches left. Tests call it directly, to the end. */
+  async step(t: Tenant, id: string, state: JobRow['state'], now = new Date(), turnMs = Infinity): Promise<boolean> {
+    const turnEnds = performance.now() + turnMs;
+    let unfinished = false;
     const token = randomUUID();
     const claimed = await this.shards.tx(t.shardId, t.id, async (tx) => {
       const k = await tx.$executeRaw`
@@ -131,14 +135,14 @@ export class ImportRunner {
         WHERE id = ${id}::uuid AND state = ${state}::"ImportState" AND (lease_until IS NULL OR lease_until < ${now})`;
       return k === 1 ? tx.importJob.findUnique({ where: { id } }) : null;
     });
-    if (!claimed) return;
+    if (!claimed) return false;
     const importer = this.registry.get(claimed.importer);
     try {
       if (!importer) throw new Error('unknown importer');
       if (state === 'READING') await this.read(t, claimed, importer, token, now);
       else if (state === 'VALIDATING') await this.check(t, claimed, importer, token, now);
       else if (state === 'COMMITTING' && importer.mode === 'batched')
-        await this.commitBatched(t, claimed, importer, token, now);
+        unfinished = await this.commitBatched(t, claimed, importer, token, now, turnEnds);
       else if (state === 'COMMITTING') await this.commit(t, claimed, importer, token, now);
     } catch (err) {
       if (err instanceof ReadError)
@@ -190,6 +194,7 @@ export class ImportRunner {
       }
     }
     await this.mirrorOne(t, id, now);
+    return unfinished;
   }
 
   /**
@@ -381,6 +386,8 @@ export class ImportRunner {
    * IMPORT_BATCH_ROWS rows. Then each batch, in its own transaction: the committer re-checked (their account, their
    * grants now), the batch's rows checked again, written through the records' use case, and marked done. A worker that
    * dies mid-batch wrote nothing of it; the next pass resumes at the first batch not done, so nothing is written twice.
+   *
+   * F1: after the batch that uses up its turn, it gives the lease back and resumes the same way. True when it did.
    */
   private async commitBatched(
     t: Tenant,
@@ -388,7 +395,8 @@ export class ImportRunner {
     importer: Importer,
     token: string,
     now: Date,
-  ): Promise<void> {
+    turnEnds: number,
+  ): Promise<boolean> {
     if (!importer.groups || !importer.narrow) throw new Error('a batched importer without groups');
     const groupsOf = importer.groups.bind(importer);
     if (!job.committedBy || !job.committedAt || !job.takesEffect)
@@ -404,7 +412,7 @@ export class ImportRunner {
         ?.shortName ??
       '';
 
-    if (job.batches === null && !(await this.plan(t, job, importer, token, now, { groupsOf, committedBy, committedAt, takesEffect, shortName, sheet, headerRow, layout }))) return;
+    if (job.batches === null && !(await this.plan(t, job, importer, token, now, { groupsOf, committedBy, committedAt, takesEffect, shortName, sheet, headerRow, layout }))) return false;
 
     // Each batch, in its own transaction, until every one is written.
     for (;;) {
@@ -489,10 +497,14 @@ export class ImportRunner {
             ...add,
           },
         });
-        return 'next' as const;
+        return b === cur.batches ? ('finished' as const) : ('next' as const);
       });
-      if (next === 'lost') return;
+      if (next === 'lost') return false;
       if (next === 'finished') break;
+      if (performance.now() >= turnEnds) {
+        await this.finish(t, job.id, token, {}, now);
+        return true;
+      }
     }
 
     // Every batch written: the import is done, its audit with what it created (Q26).
@@ -546,6 +558,7 @@ export class ImportRunner {
         },
       });
     });
+    return false;
   }
 
   /**
@@ -948,13 +961,16 @@ export class ImportRunner {
     return { tenantId, userId, sessionId: '', username: user?.username ?? '', displayName: user?.displayName ?? '', mfaAt, restricted: false, stepUpAt: mfaAt, grants };
   }
 
-  /** Starts the pass's loop. Off when IMPORT_INTERVAL_MS is 0. */
+  /** Starts the pass's loop. Off when IMPORT_INTERVAL_MS is 0. With a commit left unfinished, the next pass starts at once. */
   start(): void {
     const interval = this.config.IMPORT_INTERVAL_MS;
     if (interval <= 0) return;
     const tick = () => {
-      this.running = backgroundPass(this.logger, 'imports.pass_failed', () => this.pass()).finally(() => {
-        if (this.timer !== null) this.timer = setTimeout(tick, interval);
+      let wait = interval;
+      this.running = backgroundPass(this.logger, 'imports.pass_failed', async () => {
+        if ((await this.pass()).unfinished > 0) wait = 0;
+      }).finally(() => {
+        if (this.timer !== null) this.timer = setTimeout(tick, wait);
       });
     };
     this.timer = setTimeout(tick, 0);

@@ -357,9 +357,9 @@ PR A ([#218](https://github.com/w1t3ack3r/univarse/pull/218)) built acceptance 1
 
 - **The engine gains what a staff list needs** (spec 0043's framework, nothing staff-specific in it):
   - **value maps:** `GET /imports/{id}/values` lists each distinct value of the mapped catalogue fields, its rows, and whether it is an entry as written, mapped, suggested or unknown. The mapping's `values` (spec 0043's `FieldMap`) map a value to an entry, or to nothing;
-  - **name splits to confirm:** a row's `proposal` (the split UniVarse isn't sure of) and its `confirmed` copy; `POST /imports/{id}/names` (`If-Match`) confirms all or the rows given, audited as `import.names.confirmed`;
+  - **name splits to confirm:** a row's `proposal` (the split UniVarse isn't sure of) and its `confirmed` copy; `POST /imports/{id}/names` (`If-Match`) confirms all (5,000 rows to a transaction, F3) or the rows given, audited as `import.names.confirmed`;
   - **what holds a commit** (`held`: values not mapped, names not confirmed, counts only): the commit answers 422 `import.values_unmapped` or `import.names_unconfirmed`, rows in error skipped or not;
-  - **the batched commit** (an importer's `groups`, `narrow` and `tally`): before anything is written, every row not yet written is checked again and the groups packed, whole, into batches of about `IMPORT_BATCH_ROWS` (100; 500 until 2026-12-08) rows. The plan is written 5,000 rows to a transaction, and no batch before it's whole. If rows are in error since the preview, the reason is kept with the check, so a worker that stops part-way still goes back to the preview (spec 0043 Q12). Each batch is one transaction: the committer re-checked, its rows checked again, written through the records' use cases, marked done (`done_at`, write-once by trigger) and audited (`import.batch.committed`). The next pass resumes at the first batch not done. The final audit carries the tally (staff, accounts, appointments);
+  - **the batched commit** (an importer's `groups`, `narrow` and `tally`): before anything is written, every row not yet written is checked again and the groups packed, whole, into batches of about `IMPORT_BATCH_ROWS` (100; 500 until 2026-12-08) rows. The plan is written 5,000 rows to a transaction, and no batch before it's whole. If rows are in error since the preview, the reason is kept with the check, so a worker that stops part-way still goes back to the preview (spec 0043 Q12). Each batch is one transaction: the committer re-checked, its rows checked again, written through the records' use cases, marked done (`done_at`, write-once by trigger) and audited (`import.batch.committed`). The next pass resumes at the first batch not done. A commit writes for `IMPORT_TURN_MS` (10 s) at a time, then lets the other imports run (F1). The final audit carries the tally (staff, accounts, appointments);
   - **two ways a batched commit stops:** a group changed meanwhile sends the import back to its preview (`import.data_changed`, the row marked `import.row.changed_meanwhile`), the batches before it written; the committer's account or authority gone fails it (`import.committer_inactive`, `import.committer_not_permitted`), nothing more written;
   - **cancel** stops a batched commit before its next batch;
   - migration `20261206120000_staff_import` (expand only): five nullable `import_job` columns, four `import_row` columns, the guard allowing `COMMITTING` → `CANCELLED` and fixing a finished import's `batches_done`, and the done-mark trigger.
@@ -476,6 +476,22 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 
 **Tests:** the domain's defaults and the pinned `@3` hashes; the migration run on a scratch database in the releases' order, over a never-touched, an edited, a once-held and an institution-added deputy office; the pass and the seed's request over an institution on an older version. Removing any of the migration's three conditions, or the seed's check, fails a test.
 
+## Follow-ups to the 50,000-row import (2026-12-08)
+
+[#231](https://github.com/w1t3ack3r/univarse/pull/231) made a 50,000-person import work. Its reviews left three things, fixed here with a fourth found on the way (F3).
+
+### Decisions made while building (to be approved by the owner)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| F1 | **A batched commit takes turns.** It writes for `IMPORT_TURN_MS` (default 10 s) `[CONFIG]`, gives back its lease after the batch under way, and the worker goes on to the other imports. While any commit has batches left, the next pass starts at once instead of after `IMPORT_INTERVAL_MS`. | One commit used to run to its end: 50,000 people took about 15 minutes on the owner's PC, and every other institution's imports waited. Resuming is what a restarted worker already does, so nobody is written twice. A large import running alone isn't slowed. Reading, checking and planning still run whole: they take seconds, not minutes. |
+| F2 | **Mapping an import again doesn't touch its rows.** The check that follows writes every row below the header again, and no rows are shown until it ends. | Clearing 50,000 rows took 6 s of a transaction's 10, in the request. What an old mapping leaves on rows above a moved header, or on another sheet, is never read: every reader asks for the mapped sheet, below its header. Confirming names now does too. |
+| F3 | **"Confirm every name" works 5,000 rows to a transaction,** each with its own audit event and the count still to confirm. If it stops part-way, the names done stay confirmed, the rest still hold the commit, and confirming again finishes it. | One update of 50,000 rows took 9 s of the 10. So one request may write several `import.names.confirmed` events; each counts only the names it confirmed. |
+| F4 | **A create's `Idempotency-Key` answers only the person who sent it, sending the same request.** For anyone else, or another request, it is `409 staff.key_reused`. The caller must still be allowed to see a staff member, or to manage an appointment, where it is. A staff member is matched by the number they were added with; an appointment and a membership by everything but their end, which may have changed since; a body by everything, so one renamed since is refused. | Staff members, appointments, bodies and memberships answered anyone with the permission who sent the key, and compared one or two fields. Units, programmes and courses already checked the person. |
+| F5 | **The same create sent twice at once makes one record, and both are answered with it.** | The second was refused as a duplicate of the first (the number, the seat or the name taken), so a double click showed an error for something that had worked. |
+
+**Tests:** one pass finishes a small institution's import while a large one has batches left, which then resumes and writes nobody twice; a cancel between turns; when the next pass starts; a moved header and another sheet; names confirmed in parts, stopped and finished; and, for each of the four creates, the same person, another person, each field changed, both at once, and a caller whose scope has moved. Undoing F1, F3, F4, F5 or the header filter in F2 fails a test.
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q28, and T46.~~ Approved 2026-12-04 (revision 3).
@@ -488,6 +504,7 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 - **Find the pilot institution's organogram** (D4: whether it has colleges).
 - ~~Approve or change the decisions made while building D1 and D3 (E1 to E4).~~ Approved 2026-12-06.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets, a staff roll among them.
+- **Approve or change the follow-ups' decisions, F1 to F5.**
 - ~~After the release and deploy: criterion 19 on the stack.~~ Passed 2026-12-06 (release `0722cf7`).
 
 ## Affected docs
