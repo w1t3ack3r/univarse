@@ -31,6 +31,7 @@ import { loadConfig, type AppConfig } from '../../config/config.js';
 import { mfaSecretAad } from '../../modules/identity/mfa.service.js';
 import { WorkerModule } from '../../worker.module.js';
 import { PLATFORM_DB, ShardRegistry } from '../db/db.module.js';
+import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { outboxAad } from '../outbox/outbox.js';
 import { contactAad } from '../../modules/identity/contact.service.js';
 import { exportPassphraseAad } from '../../modules/exports/export-keys.js';
@@ -69,7 +70,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await shard.$disconnect();
   await ctx.close();
-});
+  await pruneTestTenants({ platformMigratorUrl: process.env.PLATFORM_MIGRATOR_URL, tenantMigratorUrl: process.env.TENANT_POOL_01_MIGRATOR_URL }, 'iso-');
+}, 120_000);
 
 interface Scratch {
   readonly id: string;

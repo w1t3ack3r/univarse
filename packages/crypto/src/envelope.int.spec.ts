@@ -31,7 +31,16 @@ beforeAll(() => {
 });
 afterAll(async () => {
   await platform.$disconnect();
-});
+  if (!process.env.PLATFORM_MIGRATOR_URL) return;
+  // The throwaway tenants have platform rows only. Earlier runs' go too, if one was cut short.
+  const migrator = createPlatformClient(process.env.PLATFORM_MIGRATOR_URL);
+  const where = { tenant: { slug: { startsWith: 'e2e-key-' } } };
+  await migrator.keyDestruction.deleteMany({ where });
+  await migrator.keyReencryption.deleteMany({ where });
+  await migrator.tenantDataKey.deleteMany({ where });
+  await migrator.tenant.deleteMany({ where: where.tenant });
+  await migrator.$disconnect();
+}, 60_000);
 
 /** A throwaway tenant kept out of the resolver and the worker (no domain, OFFBOARDING). */
 async function scratchTenant(label: string): Promise<string> {

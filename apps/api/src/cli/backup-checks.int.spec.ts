@@ -13,6 +13,7 @@ import { loadConfig } from '../config/config.js';
 import { AuditWriter } from '../shared/audit/audit-writer.js';
 import { PLATFORM_DB, ShardRegistry } from '../shared/db/db.module.js';
 import { outboxAad } from '../shared/outbox/outbox.js';
+import { pruneTestTenants } from '../testing/tenant-cleanup.js';
 import { WorkerModule } from '../worker.module.js';
 import { backupFacts, createDrillTenant, verifyChains, verifyDecrypt, verifyUnwrap } from './backup-checks.js';
 
@@ -21,8 +22,8 @@ let platform: PlatformClient;
 let shards: ShardRegistry;
 let provider: KeyProvider;
 let crypto: FieldCrypto;
-// A date no other run uses (the day field is random): each drill gets a fresh tenant.
-const drill = `shred-drill-2${String(randomInt(10_000_000)).padStart(7, '0')}`;
+// A date no other run uses, in a year no drill is run in: the clean-up removes only those.
+const drill = `shred-drill-9${String(randomInt(10_000_000)).padStart(7, '0')}`;
 let drillId = '';
 let other: { id: string; slug: string; shardId: string };
 
@@ -47,7 +48,9 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   await ctx.close();
-});
+  const urls = { platformMigratorUrl: process.env.PLATFORM_MIGRATOR_URL, tenantMigratorUrl: process.env.TENANT_POOL_01_MIGRATOR_URL };
+  for (const slug of ['bk-other-', drill]) await pruneTestTenants(urls, slug);
+}, 60_000);
 
 const create = (slug: string) => createDrillTenant(platform, shards, provider, crypto, ctx.get(AuditWriter), slug);
 

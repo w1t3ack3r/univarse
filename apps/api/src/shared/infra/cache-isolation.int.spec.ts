@@ -26,6 +26,7 @@ import type { Actor } from '../../modules/identity/actor.js';
 import { ProductService } from '../../modules/products/product.service.js';
 import { AuditWriter } from '../audit/audit-writer.js';
 import { createHarness, type Harness } from '../../testing/int-harness.js';
+import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import type { TenantContext } from '../tenancy/tenant-resolver.service.js';
 import { WorkerModule } from '../../worker.module.js';
 import { KeyDestruction } from '../crypto/key-forget.js';
@@ -135,7 +136,8 @@ afterAll(async () => {
   for (const a of apps) await a.close();
   for (const c of contexts) await c.close();
   await h.close();
-});
+  await pruneTestTenants({ platformMigratorUrl: process.env.PLATFORM_MIGRATOR_URL, tenantMigratorUrl: process.env.TENANT_POOL_01_MIGRATOR_URL }, 'cache-');
+}, 120_000);
 
 const toggle = async (enabled: boolean) =>
   h.app.get(ProductService).setEnabled(tenant, actor, PRODUCT, enabled, meta);
