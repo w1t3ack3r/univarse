@@ -281,7 +281,7 @@ Updated by the PR that builds each part:
 
 ## Decisions made while building
 
-**PR A, for the owner's approval:**
+**PR A (approved by the owner on 2026-12-08):**
 
 | # | Decision | Why |
 | --- | --- | --- |
