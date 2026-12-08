@@ -28,7 +28,7 @@ Scope: everything from `package.json` to a running pod — dependencies, images,
 3. **Pin base images by digest** (`@sha256:…`). Renovate updates the digests.
 4. **Run as non-root** (UID/GID 65532 or `nonroot`), with numeric UID so Kubernetes `runAsNonRoot` can verify it.
 5. **No secrets in build args, layers or the final image.** Use BuildKit `--mount=type=secret` if a build needs a secret (it shouldn't).
-6. `.dockerignore` excludes `.git`, `.env*`, `node_modules`, `coverage`, `**/*.pem`, `docs`, tests.
+6. `.dockerignore` excludes `.git`, `.env*`, `node_modules`, `coverage`, `**/*.pem`, `docs`, tests, and the local files git doesn't track: `releases` (the records and the registry lock change on every release, so every image compiled again), `.pgbouncer` (the dev pooler's credentials) and tool folders. A local build sees the files CI's does.
 7. Files in the image are owned by root and read-only to the app user. The app writes only to explicit tmpfs/volumes.
 8. `NODE_ENV=production`. No `HEALTHCHECK` in distroless (orchestrator probes are used instead).
 9. OCI labels: `org.opencontainers.image.source`, `.revision`, `.created`, `.version`.
