@@ -480,7 +480,7 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 
 [#231](https://github.com/w1t3ack3r/univarse/pull/231) made a 50,000-person import work. Its reviews left three things, fixed here with a fourth found on the way (F3).
 
-### Decisions made while building (to be approved by the owner)
+### Decisions made while building (approved by the owner on 2026-12-09)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -504,7 +504,7 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 - **Find the pilot institution's organogram** (D4: whether it has colleges).
 - ~~Approve or change the decisions made while building D1 and D3 (E1 to E4).~~ Approved 2026-12-06.
 - **Still needed for Phase 2's exit (spec 0040 acceptance 2):** a real institution's anonymised spreadsheets, a staff roll among them.
-- **Approve or change the follow-ups' decisions, F1 to F5.**
+- ~~Approve or change the follow-ups' decisions, F1 to F5.~~ Approved 2026-12-09.
 - ~~After the release and deploy: criterion 19 on the stack.~~ Passed 2026-12-06 (release `0722cf7`).
 
 ## Affected docs
