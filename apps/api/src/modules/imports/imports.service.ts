@@ -218,6 +218,7 @@ export class ImportsService {
           held: TenantModels.Prisma.DbNull,
           valueSummary: TenantModels.Prisma.DbNull,
           batches: null,
+          attempts: 0,
           updatedAt: now,
           version: { increment: 1 },
         },
@@ -452,8 +453,6 @@ export class ImportsService {
         !(batched && job.state === 'COMMITTING')
       )
         throw wrongState();
-      if (job.state === 'COMMITTING')
-        await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${job.id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
       await tx.importJob.update({
         where: { id: job.id },
         data: { state: 'CANCELLED', endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS), leaseUntil: null, leaseToken: null, updatedAt: now, version: { increment: 1 } },

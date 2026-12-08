@@ -129,8 +129,12 @@ const schema = z.object({
   EXPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(15_000),
   /** Spec 0043: how often the worker reads, checks, commits, mirrors and expires imports; 0 turns it off. */
   IMPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(2_000),
-  /** Spec 0044 Q24: about how many rows a batched commit writes in one transaction (whole groups, so a batch may run over). */
-  IMPORT_BATCH_ROWS: z.coerce.number().int().min(1).max(5_000).default(500),
+  /**
+   * Spec 0044 Q24, B12: about how many rows a batched commit writes in one transaction (whole groups, so a batch may run over).
+   * A batch has a transaction's 10 seconds (it may encrypt, so it keeps that limit: spec 0020 D15), and the institution's other
+   * audited writes wait for it to end. A person took about 20 ms on a development PC; a faster server can take a larger batch.
+   */
+  IMPORT_BATCH_ROWS: z.coerce.number().int().min(1).max(1_000).default(100),
   /** Spec 0037 Q10: how often the worker queues notices' deliveries still to fan out to IT Admins. */
   NOTICE_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(5_000),
   /** Spec 0037 Q11: how often the worker brings the notices' delivery log up to date. */

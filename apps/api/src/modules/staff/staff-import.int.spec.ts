@@ -24,6 +24,7 @@ import { lagosToday, staffProjection, TEMPLATES } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../bootstrap.js';
 import { loadConfig } from '../../config/config.js';
+import { ShardRegistry } from '../../shared/db/db.module.js';
 import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-helpers.js';
 import { testTree } from '../../testing/org-units.js';
 import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
@@ -741,6 +742,129 @@ describe('[14] the batched commit', () => {
         })
       ).surname,
     ).toBe('ELSEWHERE');
+  });
+
+  /**
+   * One step, with `act` run just before its nth transaction. A plan's: 1 claims it, 2 checks, 3 writes the outcomes and the
+   * batches, and 4 makes the plan or goes back to the preview.
+   */
+  async function stepWith(i: Inst, id: string, nth: number, act: () => Promise<void>): Promise<void> {
+    const shards = worker.get(ShardRegistry);
+    const tx = shards.tx.bind(shards);
+    let calls = 0;
+    const spy = vi.spyOn(shards, 'tx').mockImplementation(async (...args: Parameters<typeof tx>) => {
+      if (++calls === nth) await act();
+      return tx(...args);
+    });
+    try {
+      await step(i, id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(calls).toBeGreaterThanOrEqual(nth);
+  }
+  const stopped = () => Promise.reject(new Error('the worker stopped'));
+
+  it('a plan that stops part-way writes nobody, and is made again without its old marks', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('R1'), line('R2'), line('R3'), line('R4')));
+    expect((await commit(i, sid, id)).status).toBe(202);
+    await stepWith(i, id, 4, stopped);
+    expect(await job(i, id)).toMatchObject({ state: 'COMMITTING', batches: null, batchesDone: 0, commitProblem: null });
+    expect((await rowsOf(i, id)).map((r) => r.batch)).toEqual([1, 1, 1, 2]);
+    expect(await staffNumbers(i)).toEqual([]);
+    // R2 is added by someone else meanwhile: already there, so it's in no batch of the new plan.
+    const added = await call(i.host, 'POST', '/api/v1/staff', { cookie: sid, body: { staffNumber: 'R2', surname: 'ELSEWHERE', firstName: 'Someone', primaryUnitId: i.units.CYB }, headers: { 'idempotency-key': randomUUID() } });
+    expect(added.status, added.text).toBe(201);
+    await step(i, id);
+    expect((await rowsOf(i, id)).map((r) => [r.outcome, r.batch])).toEqual([['CREATE', 1], ['EXISTS', null], ['CREATE', 1], ['CREATE', 1]]);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', batches: 1, createdCount: 3, existing: 1 });
+    expect(await staffNumbers(i)).toEqual(['R1', 'R2', 'R3', 'R4']);
+  });
+
+  it('a row that becomes a heading after a commit went back is in no batch of the next', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('H1'), line('H2'), line('H3'), line('H4')));
+    expect((await commit(i, sid, id)).status).toBe(202);
+    // H3 is added by someone else once the plan is made: the first batch writes nobody, and the import goes back.
+    await stepWith(i, id, 5, async () => {
+      const added = await call(i.host, 'POST', '/api/v1/staff', { cookie: sid, body: { staffNumber: 'H3', surname: 'ELSEWHERE', firstName: 'Someone', primaryUnitId: i.units.CYB }, headers: { 'idempotency-key': randomUUID() } });
+      expect(added.status, added.text).toBe(201);
+    });
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.data_changed', batchesDone: 0 });
+    expect((await rowsOf(i, id)).map((r) => r.batch)).toEqual([1, 1, null, 2]);
+    const m = await call(i.host, 'PUT', `/api/v1/imports/${id}/mapping`, { cookie: sid, body: { sheet: 0, headerRow: 2, layout: LAYOUT }, headers: { 'if-match': await etag(i, sid, id) } });
+    expect(m.status, m.text).toBe(202);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', rows: 3, toCreate: 2, existing: 1 });
+    expect((await commit(i, sid, id)).status).toBe(202);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', createdCount: 2 });
+    expect(await staffNumbers(i)).toEqual(['H2', 'H3', 'H4']);
+  });
+
+  it('rows in error since the preview are shown before anything is written, even when the worker stops while going back', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('S1'), line('S2', 'CYB'), line('S3')));
+    expect(await job(i, id)).toMatchObject({ toCreate: 3, errors: 0 });
+    // The person agreed to skip rows in error, having seen none.
+    expect((await commit(i, sid, id, true)).status).toBe(202);
+    await db(i).orgUnit.update({ where: { id: i.units.CYB ?? '' }, data: { state: 'ARCHIVED' } });
+    await stepWith(i, id, 4, stopped);
+    // Its new error is written; only going back wasn't.
+    expect((await rowsOf(i, id)).map((r) => r.outcome)).toEqual(['CREATE', 'ERROR', 'CREATE']);
+    expect((await job(i, id)).state).toBe('COMMITTING');
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.data_changed', toCreate: 2, errors: 1, batches: null });
+    expect(await staffNumbers(i)).toEqual([]);
+    // Its audit gives the reason, and no count it can't know.
+    const audit = await db(i).auditEvent.findFirstOrThrow({ where: { action: 'import.commit.returned', entityId: id }, select: { after: true } });
+    expect(audit.after).toEqual({ importer: 'staff.profiles', problem: 'import.data_changed' });
+    // Seen now, and skipped.
+    expect((await commit(i, sid, id, true)).status).toBe(202);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', createdCount: 2, errors: 1, commitProblem: null });
+    expect(await staffNumbers(i)).toEqual(['S1', 'S3']);
+  });
+
+  it('a department renamed before the commit is shown to be mapped, and holds the next one', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('V1'), line('V2', 'Department of Cybersecurity')));
+    expect(await job(i, id)).toMatchObject({ toCreate: 2, held: null });
+    expect((await commit(i, sid, id, true)).status).toBe(202);
+    await db(i).orgUnit.update({ where: { id: i.units.CYB ?? '' }, data: { name: 'Department of Cyber Defence' } });
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.data_changed', toCreate: 1, errors: 1, held: { values: 1, names: 0 } });
+    const values = (await call(i.host, 'GET', `/api/v1/imports/${id}/values`, { cookie: sid })).body.data as { field: string; value: string; status: string }[];
+    expect(values.filter((v) => v.field === 'unit').map((v) => [v.value, v.status])).toEqual([['CSC', 'exact'], ['Department of Cybersecurity', 'unknown']]);
+    const again = await commit(i, sid, id, true);
+    expect([again.status, again.body.code]).toEqual([422, 'import.values_unmapped']);
+    const audit = await db(i).auditEvent.findFirstOrThrow({ where: { action: 'import.commit.returned', entityId: id }, select: { after: true } });
+    expect(audit.after).toMatchObject({ problem: 'import.data_changed', newErrors: 1 });
+    expect(await staffNumbers(i)).toEqual([]);
+  });
+
+  it('cancelled while it’s planned, it writes nobody', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    for (const nth of [3, 4]) {
+      const id = await previewed(i, reg, sid, csv(line(`T${String(nth)}`)));
+      expect((await commit(i, sid, id)).status).toBe(202);
+      await stepWith(i, id, nth, async () => {
+        expect((await call(i.host, 'POST', `/api/v1/imports/${id}/cancel`, { cookie: sid })).status).toBe(200);
+      });
+      expect(await job(i, id)).toMatchObject({ state: 'CANCELLED', batches: null });
+    }
+    expect(await staffNumbers(i)).toEqual([]);
   });
 
   it('cancelled between two batches, it stops there; the batches written stay', async () => {

@@ -96,7 +96,7 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
    1. The person chooses an importer (Structure → "Import units", or Imports → "Import units"). UniVarse's template for it can be downloaded (Q-B1).
    2. They upload the file through the scanner.
    3. `POST /imports` creates the import (`READING`).
-2. **Read:** the worker reads the file into staged rows, as the cells say, row by row with each row's number. Then `MAPPING`.
+2. **Read:** the worker reads the file into staged rows, as the cells say, row by row with each row's number, 5,000 to a transaction. A read that stops part-way clears what it staged and starts again. Then `MAPPING`.
 3. **Map:**
    1. The person chooses the sheet, confirms the header row, and maps columns (applying a saved mapping when the headers match).
    2. For org units, they also choose the layout and each level's type.
@@ -104,6 +104,7 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
 4. **Check:**
    - the worker applies the clean-ups and value maps;
    - it decides each row's outcome (create, already there, skipped, error) with codes and warnings, against the current tree;
+   - it writes the outcomes 5,000 rows to a transaction, and one that stops part-way is done again;
    - then `PREVIEW_READY`.
 5. **Preview:**
    - counts, and every row with its outcome, its type and messages, filterable;

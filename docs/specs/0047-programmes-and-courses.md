@@ -302,7 +302,7 @@ Updated by the PR that builds each part:
 | A15 | A programme without a coordinator isn't on the vacancies list. Its own page will say so (PR D). | Many programmes have none, and they would crowd out the vacant headships. |
 | A16 | All nine permissions arrive now, though the course and equivalence routes come in PR B. | The roles change once, in one migration. |
 
-**PR B (for the owner's approval):**
+**PR B (approved by the owner on 2026-12-08):**
 
 | # | Decision | Why |
 | --- | --- | --- |

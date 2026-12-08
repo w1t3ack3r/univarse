@@ -1,7 +1,7 @@
 // Spec 0043 Q4, Q5, Q10–Q12, Q14, Q16: the worker's side of an import. Every IMPORT_INTERVAL_MS, for each served
 // institution, it
-//   1. reads the files of imports waiting to be read, into staged rows;
-//   2. checks the rows of imports whose mapping is set;
+//   1. reads the files of imports waiting to be read, into staged rows, STAGE_ROWS to a transaction;
+//   2. checks the rows of imports whose mapping is set, and writes what it found, STAGE_ROWS to a transaction;
 //   3. commits the imports asked to be committed, re-checking every row first (Q12): all at once (Q11), or in batches of
 //      whole groups, each re-checked and written in its own transaction with its done mark (spec 0044 Q24, Q25);
 //   4. expires unfinished imports past their 7 days, and deletes the rows and file of finished ones past retention;
@@ -24,7 +24,7 @@ import type { Actor } from '../identity/actor.js';
 import { holdsSomewhere } from '../identity/policy.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
-import { ImporterRegistry, MappingProblem, type CheckedRow, type Importer } from './importer.js';
+import { ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
 import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS, templateSheet } from './imports.service.js';
 import { readCsv } from './read/csv.js';
 import { ReadError, type ReadBook } from './read/sheet.js';
@@ -41,6 +41,8 @@ const CODE = /^[a-z][a-z0-9_.]{2,80}$/;
  * rows above them, in its first 20 rows (spec 0043 Q5), so the reader allows that many more.
  */
 const ROWS_ABOVE_DATA = 20;
+/** The rows a read, a check or a batched commit's plan writes in one transaction. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
+export const STAGE_ROWS = 5000;
 
 interface Tenant {
   readonly id: string;
@@ -190,7 +192,11 @@ export class ImportRunner {
     await this.mirrorOne(t, id, now);
   }
 
-  /** Q2, Q4, Q5: the file, read once into staged rows (every non-blank row of every sheet). */
+  /**
+   * Q2, Q4, Q5: the file, read into staged rows (every non-blank row of every sheet). They're staged in several
+   * transactions, each under the lease, and nothing uses them before the last one ends the step; so a read that stops
+   * part-way is simply done again, after clearing what it left.
+   */
   private async read(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
     const file = await this.shards.tx(t.shardId, t.id, (tx) => tx.fileObject.findUnique({ where: { id: job.fileId } }));
     if (!file || file.state !== 'CLEAN' || !file.cleanKey || !file.sha256) throw new ReadError('import.file.malformed');
@@ -200,10 +206,15 @@ export class ImportRunner {
     const limits = { maxRows: importer.maxRows + ROWS_ABOVE_DATA };
     const book: ReadBook = file.detectedType === XLSX_MIME ? await readXlsx(new Uint8Array(got.bytes), limits) : readCsv(new Uint8Array(got.bytes), limits);
     if (book.sheets.length > MAX_SHEETS) throw new ReadError('import.file.too_many_sheets');
+    // One delete, whatever was left: it's quick (under a second for 50,000 rows), and choosing rows in parts isn't.
+    if (!(await this.underLease(t, job.id, token, now, (tx) => tx.importRow.deleteMany({ where: { importId: job.id } })))) return;
+    const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
+    const staged = await this.inParts(t, job.id, token, now, rows, async (tx, some) => {
+      for (let k = 0; k < some.length; k += 1000) await tx.importRow.createMany({ data: some.slice(k, k + 1000) });
+    });
+    if (!staged) return;
     await this.shards.tx(t.shardId, t.id, async (tx) => {
       if (!(await this.holds(tx, job.id, token))) return;
-      const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
-      for (let i = 0; i < rows.length; i += 1000) await tx.importRow.createMany({ data: rows.slice(i, i + 1000) });
       const sheets = book.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, rows: s.rows.length, formulasWithoutValue: s.formulasWithoutValue }));
       // Q-B2: the importer's own template, filled in, needs no mapping: it's checked straight away.
       const own = importer.template
@@ -225,17 +236,42 @@ export class ImportRunner {
           : null;
       await tx.importJob.update({
         where: { id: job.id },
-        data: { state: mapping ? 'VALIDATING' : 'MAPPING', sheets, ...(mapping ? { mapping } : {}), leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
+        data: { state: mapping ? 'VALIDATING' : 'MAPPING', sheets, ...(mapping ? { mapping } : {}), attempts: 0, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
       });
       await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.read', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, sheets: sheets.length, rows: rows.length, template: mapping !== null } });
     });
   }
 
-  /** Q5–Q9, Q13: every row below the header checked, as the person who made the import sees the tree. */
+  /** One transaction of a read, a check or a plan, its lease renewed. Null when the lease is lost (cancelled, or another worker has it). */
+  private async underLease<T>(t: Tenant, id: string, token: string, now: Date, run: (tx: TenantTx) => Promise<T>): Promise<T | null> {
+    return this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, id, token))) return null;
+      await tx.importJob.update({ where: { id }, data: { leaseUntil: this.leaseFrom(now) }, select: { id: true } });
+      return run(tx);
+    });
+  }
+
+  /** `write` for every STAGE_ROWS of the rows, each in its own transaction. False when the lease is lost. */
+  private async inParts<R>(t: Tenant, id: string, token: string, now: Date, rows: readonly R[], write: (tx: TenantTx, some: R[]) => Promise<void>): Promise<boolean> {
+    for (let i = 0; i < rows.length; i += STAGE_ROWS) {
+      const some = rows.slice(i, i + STAGE_ROWS);
+      const written = await this.underLease(t, id, token, now, async (tx) => {
+        await write(tx, some);
+        return true;
+      });
+      if (!written) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Q5–Q9, Q13: every row below the header checked, as the person who made the import sees the tree. The check is one
+   * transaction; what it found is written in several, as a read is. Nobody sees the rows before the last one ends the step,
+   * a check done again writes every row again, and a commit checks them all itself (Q12).
+   */
   private async check(t: Tenant, job: JobRow, importer: Importer, token: string, now: Date): Promise<void> {
-    await this.shards.tx(t.shardId, t.id, async (tx) => {
-      if (!(await this.holds(tx, job.id, token))) return;
-      const { sheet, headerRow, layout } = this.mapping(job);
+    const { sheet, headerRow, layout } = this.mapping(job);
+    const found = await this.underLease(t, job.id, token, now, async (tx) => {
       // Rows a stopped batched commit already wrote stay as they are (spec 0044 Q24).
       const done = new Set(
         (
@@ -257,13 +293,18 @@ export class ImportRunner {
         takesEffect: lagosToday(now),
         confirmed: await this.confirmations(tx, job.id, sheet),
       };
-      const checked = await importer.check(ctx, rows, importer.layout.parse(layout));
-      await this.writeOutcomes(tx, job.id, sheet, checked.rows);
-      const c = done.size
+      return { checked: await importer.check(ctx, rows, importer.layout.parse(layout)), done: done.size };
+    });
+    if (!found) return;
+    const { checked, done } = found;
+    if (!(await this.inParts(t, job.id, token, now, checked.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some)))) return;
+    await this.shards.tx(t.shardId, t.id, async (tx) => {
+      if (!(await this.holds(tx, job.id, token))) return;
+      const c = done
         ? {
             ...checked.counts,
-            rows: checked.counts.rows + done.size,
-            toCreate: checked.counts.toCreate + done.size,
+            rows: checked.counts.rows + done,
+            toCreate: checked.counts.toCreate + done,
           }
         : checked.counts;
       await tx.importJob.update({
@@ -275,10 +316,7 @@ export class ImportRunner {
           existing: c.existing,
           skipped: c.skipped,
           errors: c.errors,
-          held: this.heldJson(checked.held),
-          valueSummary: checked.values
-            ? (checked.values as TenantModels.Prisma.InputJsonValue)
-            : TenantModels.Prisma.DbNull,
+          ...this.toMap(checked),
           leaseToken: null,
           leaseUntil: null,
           updatedAt: now,
@@ -366,105 +404,7 @@ export class ImportRunner {
         ?.shortName ??
       '';
 
-    if (job.batches === null) {
-      const planned = await this.shards.tx(t.shardId, t.id, async (tx) => {
-        if (!(await this.holds(tx, job.id, token))) return false;
-        const actor = await this.committer(tx, t.id, committedBy, committedAt, importer);
-        const done = new Set(
-          (
-            await tx.importRow.findMany({
-              where: { importId: job.id, sheet, doneAt: { not: null } },
-              select: { n: true },
-            })
-          ).map((r) => r.n),
-        );
-        const rows = (await this.sourceRows(tx, job.id, sheet, headerRow)).filter(
-          (r) => !done.has(r.n),
-        );
-        const ctx = {
-          tx,
-          tenantId: t.id,
-          actor,
-          now,
-          shortName,
-          takesEffect,
-          confirmed: await this.confirmations(tx, job.id, sheet),
-        };
-        const fresh = await importer.check(ctx, rows, layout);
-        const before = await tx.importRow.findMany({
-          where: { importId: job.id, sheet, outcome: 'ERROR' },
-          select: { n: true },
-        });
-        const wasError = new Set(before.map((r) => r.n));
-        const newErrors = fresh.rows.filter((r) => r.outcome === 'ERROR' && !wasError.has(r.n));
-        const problem =
-          newErrors.length > 0
-            ? 'import.data_changed'
-            : (fresh.held?.values ?? 0) > 0
-              ? 'import.values_unmapped'
-              : (fresh.held?.names ?? 0) > 0
-                ? 'import.names_unconfirmed'
-                : fresh.counts.toCreate === 0 && done.size === 0
-                  ? 'import.nothing_to_commit'
-                  : fresh.counts.errors > 0 && !job.skipErrors
-                    ? 'import.has_errors'
-                    : null;
-        if (problem) {
-          await this.writeOutcomes(tx, job.id, sheet, fresh.rows);
-          await this.returnToPreview(tx, t, job.id, sheet, problem, now, {
-            newErrors: newErrors.length,
-          });
-          return false;
-        }
-        await this.writeOutcomes(tx, job.id, sheet, fresh.rows);
-        // Whole groups, in the plan's order, packed into batches of about IMPORT_BATCH_ROWS rows.
-        const size = this.config.IMPORT_BATCH_ROWS;
-        const assign: { n: number; b: number }[] = [];
-        let b = job.batchesDone;
-        let inBatch = size;
-        const groups = groupsOf(fresh.plan);
-        for (const g of groups) {
-          if (inBatch + g.rows.length > size && inBatch > 0) {
-            b++;
-            inBatch = 0;
-          }
-          for (const n of g.rows) assign.push({ n, b });
-          inBatch += g.rows.length;
-        }
-        await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${job.id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
-        if (assign.length) {
-          await tx.$executeRaw`
-            UPDATE import_row AS r SET batch = v.b
-            FROM jsonb_to_recordset(${JSON.stringify(assign)}::jsonb) AS v(n int, b int)
-            WHERE r.import_id = ${job.id}::uuid AND r.sheet = ${sheet} AND r.n = v.n AND r.done_at IS NULL`;
-        }
-        await tx.importJob.update({
-          where: { id: job.id },
-          data: {
-            batches: b,
-            leaseUntil: this.leaseFrom(now),
-            updatedAt: now,
-            version: { increment: 1 },
-          },
-        });
-        await this.audit.write(tx, t.id, {
-          actorType: 'SYSTEM',
-          actorId: null,
-          action: 'import.commit.planned',
-          entityType: 'import_job',
-          entityId: job.id,
-          after: {
-            importer: job.importer,
-            batches: b - job.batchesDone,
-            from: job.batchesDone + 1,
-            groups: groups.length,
-            written: done.size,
-          },
-        });
-        return true;
-      });
-      if (!planned) return;
-    }
+    if (job.batches === null && !(await this.plan(t, job, importer, token, now, { groupsOf, committedBy, committedAt, takesEffect, shortName, sheet, headerRow, layout }))) return;
 
     // Each batch, in its own transaction, until every one is written.
     for (;;) {
@@ -487,7 +427,7 @@ export class ImportRunner {
         const actor = await this.committer(tx, t.id, committedBy, committedAt, importer);
         const rows = (
           await tx.importRow.findMany({
-            where: { importId: job.id, sheet, batch: b, doneAt: null },
+            where: { importId: job.id, sheet, n: { gt: headerRow }, batch: b, doneAt: null },
             orderBy: { n: 'asc' },
             select: { n: true, cells: true },
           })
@@ -609,6 +549,126 @@ export class ImportRunner {
   }
 
   /**
+   * Spec 0044 Q24: a batched commit's plan. The check is one transaction; what it found, and each row's batch, are written
+   * in several, as a read is. No batch is written before the last one sets `batches`, so a plan that stops part-way is made
+   * again. True once it's made.
+   *
+   * Q12: rows in error since the preview send the import back to it. Which rows those are is read from the outcomes the
+   * person saw, and the new ones replace them part by part. So the reason is kept on the import with the check itself: a
+   * retry goes back for it too, instead of taking errors nobody has seen for old ones.
+   */
+  private async plan(
+    t: Tenant,
+    job: JobRow,
+    importer: Importer,
+    token: string,
+    now: Date,
+    c: {
+      readonly groupsOf: NonNullable<Importer['groups']>;
+      readonly committedBy: string;
+      readonly committedAt: Date;
+      readonly takesEffect: string;
+      readonly shortName: string;
+      readonly sheet: number;
+      readonly headerRow: number;
+      readonly layout: unknown;
+    },
+  ): Promise<boolean> {
+    const { sheet } = c;
+    const found = await this.underLease(t, job.id, token, now, async (tx) => {
+      const actor = await this.committer(tx, t.id, c.committedBy, c.committedAt, importer);
+      const done = new Set(
+        (
+          await tx.importRow.findMany({
+            where: { importId: job.id, sheet, doneAt: { not: null } },
+            select: { n: true },
+          })
+        ).map((r) => r.n),
+      );
+      const rows = (await this.sourceRows(tx, job.id, sheet, c.headerRow)).filter(
+        (r) => !done.has(r.n),
+      );
+      const ctx = {
+        tx,
+        tenantId: t.id,
+        actor,
+        now,
+        shortName: c.shortName,
+        takesEffect: c.takesEffect,
+        confirmed: await this.confirmations(tx, job.id, sheet),
+      };
+      const fresh = await importer.check(ctx, rows, c.layout);
+      const before = await tx.importRow.findMany({
+        where: { importId: job.id, sheet, outcome: 'ERROR' },
+        select: { n: true },
+      });
+      const wasError = new Set(before.map((r) => r.n));
+      const newErrors = fresh.rows.filter((r) => r.outcome === 'ERROR' && !wasError.has(r.n)).length;
+      const problem =
+        job.commitProblem ??
+        (newErrors > 0
+          ? 'import.data_changed'
+          : (fresh.held?.values ?? 0) > 0
+            ? 'import.values_unmapped'
+            : (fresh.held?.names ?? 0) > 0
+              ? 'import.names_unconfirmed'
+              : fresh.counts.toCreate === 0 && done.size === 0
+                ? 'import.nothing_to_commit'
+                : fresh.counts.errors > 0 && !job.skipErrors
+                  ? 'import.has_errors'
+                  : null);
+      if (problem !== null) await tx.importJob.update({ where: { id: job.id }, data: { commitProblem: problem }, select: { id: true } });
+      return { fresh, problem, newErrors, done: done.size };
+    });
+    if (!found) return false;
+    const { fresh, problem, newErrors } = found;
+    // Whole groups, in the plan's order, packed into batches of about IMPORT_BATCH_ROWS rows.
+    const size = this.config.IMPORT_BATCH_ROWS;
+    const batchOf = new Map<number, number>();
+    let b = job.batchesDone;
+    let inBatch = size;
+    const groups = c.groupsOf(fresh.plan);
+    for (const g of groups) {
+      if (inBatch + g.rows.length > size && inBatch > 0) {
+        b++;
+        inBatch = 0;
+      }
+      for (const n of g.rows) batchOf.set(n, b);
+      inBatch += g.rows.length;
+    }
+    // Each row's batch is written with its outcome, or cleared: a plan that stopped, or a commit that went back, may have left one.
+    const written = await this.inParts(t, job.id, token, now, fresh.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some, problem === null ? batchOf : undefined));
+    if (!written) return false;
+    if (problem !== null) {
+      await this.underLease(t, job.id, token, now, (tx) =>
+        // A retry can't tell which errors are new: the first try's outcomes have replaced the ones the person saw.
+        this.returnToPreview(tx, t, job.id, sheet, problem, now, job.commitProblem === null ? { newErrors } : {}, fresh),
+      );
+      return false;
+    }
+
+    const made = await this.underLease(t, job.id, token, now, async (tx) => {
+      await tx.importJob.update({ where: { id: job.id }, data: { batches: b, updatedAt: now, version: { increment: 1 } } });
+      await this.audit.write(tx, t.id, {
+        actorType: 'SYSTEM',
+        actorId: null,
+        action: 'import.commit.planned',
+        entityType: 'import_job',
+        entityId: job.id,
+        after: {
+          importer: job.importer,
+          batches: b - job.batchesDone,
+          from: job.batchesDone + 1,
+          groups: groups.length,
+          written: found.done,
+        },
+      });
+      return true;
+    });
+    return made === true;
+  }
+
+  /**
    * Spec 0044 Q25: the person who committed, as they are now: their account active with no hold, and still holding the
    * importer's permission somewhere. Their grants now decide each group's scope in the check.
    */
@@ -646,7 +706,6 @@ export class ImportRunner {
         where: { id },
         select: { importer: true, batchesDone: true, createdCount: true },
       });
-      await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
       await tx.importJob.update({
         where: { id },
         data: {
@@ -698,7 +757,7 @@ export class ImportRunner {
     });
   }
 
-  /** Back to the preview with a problem: undone batch marks cleared, the counts read again from the rows. */
+  /** Back to the preview with a problem, the counts read again from the rows, and what a whole check found to map. The next check or plan clears this one's batches. */
   private async returnToPreview(
     tx: TenantTx,
     t: Tenant,
@@ -707,8 +766,8 @@ export class ImportRunner {
     problem: string,
     now: Date,
     after: Record<string, unknown>,
+    checked?: Pick<Checked<unknown>, 'held' | 'values'>,
   ): Promise<void> {
-    await tx.$executeRaw`UPDATE import_row SET batch = NULL WHERE import_id = ${id}::uuid AND done_at IS NULL AND batch IS NOT NULL`;
     const job = await tx.importJob.findUniqueOrThrow({
       where: { id },
       select: { importer: true, mapping: true },
@@ -733,6 +792,7 @@ export class ImportRunner {
         state: 'PREVIEW_READY',
         commitProblem: problem,
         ...c,
+        ...(checked ? this.toMap(checked) : {}),
         batches: null,
         leaseToken: null,
         leaseUntil: null,
@@ -767,8 +827,12 @@ export class ImportRunner {
     return new Map(rows.map((r) => [r.n, r.confirmed]));
   }
 
-  private heldJson(held: { values: number; names: number } | undefined) {
-    return held && (held.values > 0 || held.names > 0) ? held : TenantModels.Prisma.DbNull;
+  /** Spec 0044 Q23: what a check of every row found that holds the commit, and the values the bridge lists. */
+  private toMap({ held, values }: Pick<Checked<unknown>, 'held' | 'values'>) {
+    return {
+      held: held && (held.values > 0 || held.names > 0) ? { ...held } : TenantModels.Prisma.DbNull,
+      valueSummary: values ? (values as TenantModels.Prisma.InputJsonValue) : TenantModels.Prisma.DbNull,
+    };
   }
 
   /** Q14: an unfinished import past its 7 days. */
@@ -850,6 +914,7 @@ export class ImportRunner {
       preview: unknown;
       proposal?: unknown;
     }[],
+    batchOf?: ReadonlyMap<number, number>,
   ): Promise<void> {
     if (!rows.length) return;
     // In statements of 5,000 rows: one parameter per statement, whatever the file's size.
@@ -863,11 +928,12 @@ export class ImportRunner {
             notes: { errors: r.errors, warnings: r.warnings },
             p: r.preview ?? null,
             q: r.proposal ?? null,
+            b: batchOf?.get(r.n) ?? null,
           })),
       );
       await tx.$executeRaw`
-        UPDATE import_row AS r SET outcome = v.o::"ImportRowOutcome", notes = v.notes, preview = v.p, proposal = v.q
-        FROM jsonb_to_recordset(${data}::jsonb) AS v(n int, o text, notes jsonb, p jsonb, q jsonb)
+        UPDATE import_row AS r SET outcome = v.o::"ImportRowOutcome", notes = v.notes, preview = v.p, proposal = v.q, batch = v.b
+        FROM jsonb_to_recordset(${data}::jsonb) AS v(n int, o text, notes jsonb, p jsonb, q jsonb, b int)
         WHERE r.import_id = ${importId}::uuid AND r.sheet = ${sheet} AND r.n = v.n AND r.done_at IS NULL`;
     }
   }

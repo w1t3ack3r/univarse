@@ -12,14 +12,15 @@ import { TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, 
 import { keyProviderFrom, provisionTenantKey } from '@univarse/crypto';
 import { createPlatformClient, createTenantShardClient, forTenant, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type PlatformClient, type TenantShardClient } from '@univarse/db';
 import { staffProjection, TEMPLATES } from '@univarse/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config/config.js';
 import { testTree, type TestUnit } from '../../testing/org-units.js';
 import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
 import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
-import { ImportRunner } from '../imports/import-runner.js';
+import { ImportRunner, STAGE_ROWS } from '../imports/import-runner.js';
+import { ImporterRegistry } from '../imports/importer.js';
 import { columnName, writeXlsx, xmlText } from '../imports/xlsx-write.js';
 
 const rootEnv = new URL('../../../../../.env', import.meta.url);
@@ -177,6 +178,12 @@ describe('[16] 50,000 staff rows', () => {
     await runner.step(tref, job.id, 'READING');
     const read = performance.now();
     expect(await state()).toBe('MAPPING');
+    // No transaction writes more than its share, so none nears the limit on how long one may take (each has its own xmin).
+    const written = async () => {
+      const each = await withTenantTx(shard, t.id, (tx) => tx.$queryRaw<{ rows: number }[]>`SELECT count(*)::int AS rows FROM import_row WHERE import_id = ${job.id}::uuid GROUP BY xmin::text`);
+      return { all: each.reduce((a, x) => a + x.rows, 0), most: Math.max(...each.map((x) => x.rows)) };
+    };
+    expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
     // As the bridge would map it: the full name split, the department by code.
     const layout = { kind: 'staff', staffNumber: { column: 1 }, fullName: { column: 2 }, rank: { column: 3 }, unit: { column: 4 }, email: { column: 5 }, phone: { column: 6 }, employmentType: { column: 7 } };
     await db.importJob.update({ where: { id: job.id }, data: { state: 'VALIDATING', mapping: { sheet: 0, headerRow: 1, layout }, version: { increment: 1 } } });
@@ -187,6 +194,21 @@ describe('[16] 50,000 staff rows', () => {
     await annotate(`read ${((read - started) / 1000).toFixed(1)} s, checked ${((checked - mapped) / 1000).toFixed(1)} s`);
     expect(done).toMatchObject({ state: 'PREVIEW_READY', rows: ROWS, toCreate: ROWS, errors: 0 });
     expect(done.held).toBeNull();
+    expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
     expect(read - started + (checked - mapped)).toBeLessThan(FIVE_MINUTES);
+
+    // Its commit is planned the same way, and its first batch written; it stops there, as each batch is like the one before.
+    await db.importJob.update({ where: { id: job.id }, data: { state: 'COMMITTING', committedBy: registrar.id, committedAt: new Date(), takesEffect: new Date('2026-12-01'), commitKey: randomUUID(), skipErrors: false, attempts: 0 } });
+    const importer = worker.get(ImporterRegistry).get('staff.profiles')!;
+    const write = importer.commit.bind(importer);
+    let batches = 0;
+    const spy = vi.spyOn(importer, 'commit').mockImplementation((...args) => (++batches === 2 ? Promise.reject(new Error('the second batch')) : write(...args)));
+    const asked = performance.now();
+    await runner.step(tref, job.id, 'COMMITTING');
+    await annotate(`planned, with a batch written, ${((performance.now() - asked) / 1000).toFixed(1)} s`);
+    spy.mockRestore();
+    expect(await db.importJob.findUniqueOrThrow({ where: { id: job.id }, select: { state: true, batches: true, batchesDone: true } })).toEqual({ state: 'COMMITTING', batches: ROWS / 100, batchesDone: 1 });
+    expect(await db.staffProfile.count()).toBe(100);
+    expect(await written()).toEqual({ all: ROWS + 1, most: STAGE_ROWS });
   }, 600_000);
 });
