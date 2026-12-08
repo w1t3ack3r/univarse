@@ -23,7 +23,12 @@ RUN rm /etc/dpkg/dpkg.cfg.d/docker \
  && apt-get install -y --no-install-recommends ca-certificates curl build-essential pkg-config libevent-dev libssl-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-RUN curl -fsSLo pgbouncer.tgz "https://www.pgbouncer.org/downloads/files/${PGBOUNCER_VERSION}/pgbouncer-${PGBOUNCER_VERSION}.tar.gz" \
+# pgbouncer.org first, then the same tarball on upstream's GitHub release, for a network that can't reach the first
+# (2026-12-08). The pinned checksum decides either way: a file that doesn't match fails the build.
+RUN file="pgbouncer-${PGBOUNCER_VERSION}.tar.gz"; tag="pgbouncer_$(echo "${PGBOUNCER_VERSION}" | tr . _)"; \
+    fetch() { echo "fetching $1"; curl -fsSL --proto '=https' --connect-timeout 20 --max-time 180 -o pgbouncer.tgz "$1"; }; \
+    { fetch "https://www.pgbouncer.org/downloads/files/${PGBOUNCER_VERSION}/${file}" \
+      || fetch "https://github.com/pgbouncer/pgbouncer/releases/download/${tag}/${file}"; } \
  && echo "${PGBOUNCER_SHA256}  pgbouncer.tgz" | sha256sum -c - \
  && tar -xzf pgbouncer.tgz --strip-components=1 \
  && ./configure --prefix=/usr --without-cares --without-pam --without-ldap --without-systemd \
