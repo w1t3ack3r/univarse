@@ -391,6 +391,7 @@ jobs:
       - name: Inspect the images — user, labels, no shell, no UniVarse source/test/env files, ownership (spec 0013 CS1, CS2)
         run: |
           node --test tools/images/rules.test.mjs
+          node --test tools/images/dockerignore.test.mjs
           node --test tools/images/verify-release.test.mjs
           node --test tools/images/release-cleanup.test.mjs
           node --test tools/images/prune.test.mjs
