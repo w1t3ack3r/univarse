@@ -71,7 +71,11 @@ export const PASSPHRASE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{5}(?:-[0-9A-HJKMNP-TV-Z]{
 export function archiveFileName(fileId: string, originalName: string): string {
   // eslint-disable-next-line no-control-regex -- control characters are exactly what this replaces
   let name = originalName.normalize('NFC').replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '_').trim();
-  name = name.replace(/^\.+/, '').replace(/[. ]+$/, '');
+  // Trimmed by hand: `/[. ]+$/` takes quadratic time on a long run of spaces inside a name.
+  name = name.replace(/^\.+/, '');
+  let end = name.length;
+  while (end > 0 && '. '.includes(name.charAt(end - 1))) end -= 1;
+  name = name.slice(0, end);
   if (!name || /^_+$/.test(name)) name = 'file';
   if (name.length > 120) {
     const dot = name.lastIndexOf('.');

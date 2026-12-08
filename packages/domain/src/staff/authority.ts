@@ -81,6 +81,8 @@ export function intersect(a: Period, b: Period): Period | null {
 
 export interface OfficeRef {
   readonly scope: 'INSTITUTION' | 'UNIT';
+  /** Spec 0047 Q26: held on a programme, not in a unit (its stored scope is UNIT). */
+  readonly onProgramme: boolean;
   readonly singleHolder: boolean;
   readonly status: 'ACTIVE' | 'ARCHIVED';
   /** The unit type ids it may be held in (a unit office). */
@@ -103,13 +105,15 @@ export interface AppointmentInput extends Dated {
 export const MAX_DAYS_AHEAD = 366;
 
 /**
- * Q11, Q12: whether an appointment may be made. `others` are the office's other appointments at the same unit (or the
- * institution), not cancelled; `covered` is the appointment an acting one covers, with its holder's status class on the
+ * Q11, Q12: whether an appointment may be made. `others` are the office's other appointments at the same unit (or
+ * programme, or the institution), not cancelled; `covered` is the appointment an acting one covers, with its holder's status class on the
  * acting start (Q12: `AWAY` or `SUSPENDED` only).
  */
 export function appointmentProblem(i: {
   readonly office: OfficeRef;
   readonly unit: { readonly typeId: string | null; readonly state: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED' } | null;
+  /** Spec 0047 Q26: the programme a programme office is held on. */
+  readonly programme: { readonly status: 'PLANNED' | 'ACTIVE' | 'PHASING_OUT' | 'CLOSED' } | null;
   readonly staffClass: StatusClass;
   readonly self: boolean;
   readonly input: AppointmentInput;
@@ -124,7 +128,12 @@ export function appointmentProblem(i: {
   if (!isDay(input.startsOn) || (input.endsOn !== null && !isDay(input.endsOn))) return staffProblem('staff.appointment.date_invalid', 'Give the dates as calendar days.');
   if (input.endsOn !== null && input.endsOn < input.startsOn) return staffProblem('staff.appointment.ends_before_start', 'An appointment can’t end before it starts.');
   if (input.startsOn > addDays(i.today, MAX_DAYS_AHEAD)) return staffProblem('staff.appointment.too_far', 'An appointment starts within a year.');
-  if (office.scope === 'UNIT') {
+  if (!office.onProgramme && i.programme !== null) return staffProblem('staff.appointment.no_programme', 'This office isn’t held on a programme.');
+  if (office.onProgramme) {
+    if (unit !== null) return staffProblem('staff.appointment.programme_not_unit', 'This office is held on a programme, not in a unit.');
+    if (i.programme === null) return staffProblem('staff.appointment.programme_required', 'Choose the programme the office is held on.');
+    if (i.programme.status === 'CLOSED') return staffProblem('staff.appointment.programme_closed', 'That programme is closed.');
+  } else if (office.scope === 'UNIT') {
     if (unit === null) return staffProblem('staff.appointment.unit_required', 'Choose the unit the office is held in.');
     if (unit.state !== 'ACTIVE') return staffProblem('staff.appointment.unit_inactive', 'That unit isn’t active.');
     if (unit.typeId === null || !office.unitTypeIds.includes(unit.typeId)) {
@@ -213,15 +222,21 @@ export interface RoleRef {
 /** Q14: whether a role may be granted at a scope at all (the policy and the trigger hold the same rule). */
 export const grantableAt = (role: Pick<RoleRef, 'grantableAt'>, scope: GrantScope): boolean => role.grantableAt.includes(scope);
 
-/** Q14, Q15: whether an office of a scope may grant a role. */
-export function officeRoleProblem(officeScope: 'INSTITUTION' | 'UNIT', role: RoleRef): StaffProblem | null {
+/** Where an office is held: spec 0047 Q26 adds the programme. */
+export type HeldAt = 'INSTITUTION' | 'UNIT' | 'PROGRAMME';
+const GRANTED_AT: Readonly<Record<HeldAt, { readonly scope: GrantScope; readonly words: string }>> = Object.freeze({
+  INSTITUTION: { scope: 'INSTITUTION', words: 'That role can’t be given across the institution.' },
+  UNIT: { scope: 'ORG_UNIT', words: 'That role can’t be given on a unit.' },
+  PROGRAMME: { scope: 'PROGRAMME', words: 'That role can’t be given on a programme.' },
+});
+
+/** Q14, Q15: whether an office held there may grant a role. */
+export function officeRoleProblem(heldAt: HeldAt, role: RoleRef): StaffProblem | null {
   if (role.permissions.includes('identity.role.assign')) {
     return staffProblem('staff.office.role_grants_grants', 'No office may give the power to grant roles: give that role directly.');
   }
   if (NOT_STAFF_ROLES.has(role.key)) return staffProblem('staff.grant.not_staff_role', 'That role isn’t given to staff.');
-  if (!grantableAt(role, officeScope === 'UNIT' ? 'ORG_UNIT' : 'INSTITUTION')) {
-    return staffProblem('staff.office.role_scope', officeScope === 'UNIT' ? 'That role can’t be given on a unit.' : 'That role can’t be given across the institution.');
-  }
+  if (!grantableAt(role, GRANTED_AT[heldAt].scope)) return staffProblem('staff.office.role_scope', GRANTED_AT[heldAt].words);
   return null;
 }
 

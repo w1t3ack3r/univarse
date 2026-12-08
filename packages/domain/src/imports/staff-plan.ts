@@ -940,6 +940,7 @@ export function planStaffImport(
         const problem = appointmentProblem({
           office: o.office,
           unit: o.unit ? { typeId: o.unit.typeId, state: o.unit.state } : null,
+          programme: null, // a staff roll names no programme, so its offices leave the programme ones out (spec 0047)
           staffClass: cls,
           self: false,
           input: { startsOn, endsOn: null, acting: false, coversAppointmentId: null },

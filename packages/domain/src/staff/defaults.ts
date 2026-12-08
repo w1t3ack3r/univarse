@@ -33,7 +33,7 @@ export const FINAL_STATUS_KEYS: ReadonlySet<string> = new Set(['deceased']);
 /** A status the profile doesn't know (an institution's own, added before S3) is treated as in service. */
 export const statusClassFor = (key: string): StatusClass => STATUS_CLASS_BY_KEY[key] ?? 'IN_SERVICE';
 
-/** Q11, Q15: each office's defaults, by key. Programme offices aren't projected until S4 (Q1). */
+/** Q11, Q15: each office's defaults, by key. A programme office's are below. */
 export interface OfficeDefaults {
   readonly singleHolder: boolean;
   /** Unit type keys it may be held in; empty for an institution office. */
@@ -61,6 +61,14 @@ export const OFFICE_DEFAULTS: Readonly<Record<string, OfficeDefaults>> = Object.
   director: { singleHolder: true, unitTypes: ['directorate', 'administrative_department', 'institute', 'centre'], role: null },
   siwes_coordinator: { singleHolder: false, unitTypes: ['department', 'faculty', 'school'], role: null },
   teaching_practice_coordinator: { singleHolder: false, unitTypes: ['department', 'faculty', 'school'], role: null },
+});
+
+/**
+ * Spec 0047 Q26: the offices held on a programme, by key. Only these are projected: Level Coordinator and Course Adviser
+ * wait for Phase 4, which brings the COHORT scope (on a whole programme they'd gain every level's students, T41).
+ */
+export const PROGRAMME_OFFICE_DEFAULTS: Readonly<Record<string, { readonly singleHolder: boolean; readonly role: string | null }>> = Object.freeze({
+  programme_coordinator: { singleHolder: true, role: 'PROGRAMME_COORDINATOR' },
 });
 
 /** An office the profile names but these defaults don't: many holders, any unit type, no role. */

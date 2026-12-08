@@ -231,10 +231,10 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
   },
   {
     table: 'office',
-    columns: ['id', 'tenant_id', 'key', 'name', 'scope', 'single_holder', 'role_id', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    columns: ['id', 'tenant_id', 'key', 'name', 'scope', 'on_programme', 'single_holder', 'role_id', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
     excluded: {},
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
-      SELECT id::text, tenant_id::text, key, name, scope::text, single_holder, role_id::text, sort_order, status::text, created_at, updated_at, version
+      SELECT id::text, tenant_id::text, key, name, scope::text, on_programme, single_holder, role_id::text, sort_order, status::text, created_at, updated_at, version
       FROM office WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
@@ -247,10 +247,10 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
   },
   {
     table: 'appointment',
-    columns: ['id', 'tenant_id', 'office_id', 'staff_id', 'unit_id', 'starts_on', 'ends_on', 'ended_at', 'acting', 'covers_appointment_id', 'cancelled_at', 'reason', 'appointed_by_id', 'created_at', 'updated_at', 'version'],
+    columns: ['id', 'tenant_id', 'office_id', 'staff_id', 'unit_id', 'programme_id', 'starts_on', 'ends_on', 'ended_at', 'acting', 'covers_appointment_id', 'cancelled_at', 'reason', 'appointed_by_id', 'created_at', 'updated_at', 'version'],
     excluded: { creation_key: 'plumbing' },
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
-      SELECT id::text, tenant_id::text, office_id::text, staff_id::text, unit_id::text, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, ended_at, acting, covers_appointment_id::text, cancelled_at, reason, appointed_by_id::text, created_at, updated_at, version
+      SELECT id::text, tenant_id::text, office_id::text, staff_id::text, unit_id::text, programme_id::text, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, ended_at, acting, covers_appointment_id::text, cancelled_at, reason, appointed_by_id::text, created_at, updated_at, version
       FROM appointment WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
@@ -276,6 +276,119 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
       SELECT id::text, tenant_id::text, body_id::text, staff_id::text, unit_id::text, position::text, ex_officio, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, reason, added_by_id::text, recorded_at, ended_by_id::text, ended_at, end_reason
       FROM governance_membership WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  // Spec 0047: the institution's academic lists, its programmes with their history, and their accreditation.
+  {
+    table: 'qualification',
+    columns: ['id', 'tenant_id', 'key', 'abbreviation', 'name', 'family', 'award', 'regulators', 'offered', 'sort_order', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, abbreviation, name, family, award, regulators, offered, sort_order, created_at, updated_at, version
+      FROM qualification WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'qualification_level',
+    columns: ['id', 'tenant_id', 'qualification_id', 'position', 'label'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, qualification_id::text, position, label
+      FROM qualification_level WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'entry_mode',
+    columns: ['id', 'tenant_id', 'key', 'name', 'families', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, families, sort_order, status::text, created_at, updated_at, version
+      FROM entry_mode WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_level',
+    columns: ['id', 'tenant_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM course_level WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'course_tag',
+    columns: ['id', 'tenant_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM course_tag WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'teaching_subject',
+    columns: ['id', 'tenant_id', 'key', 'name', 'code', 'unit_id', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, code, unit_id::text, sort_order, status::text, created_at, updated_at, version
+      FROM teaching_subject WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme',
+    columns: ['id', 'tenant_id', 'code', 'name', 'description', 'qualification_id', 'study_mode', 'owner_id', 'normal_semesters', 'min_semesters', 'max_semesters', 'graduation_units', 'first_session', 'status', 'code_locked_at', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, code, name, description, qualification_id::text, study_mode::text, owner_id::text, normal_semesters, min_semesters, max_semesters, graduation_units, first_session, status::text, code_locked_at, created_at, updated_at, version
+      FROM programme WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme_code',
+    columns: ['id', 'tenant_id', 'code', 'programme_id', 'created_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, code, programme_id::text, created_at
+      FROM programme_code WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme_participant',
+    columns: ['id', 'tenant_id', 'programme_id', 'unit_id'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, programme_id::text, unit_id::text
+      FROM programme_participant WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme_entry_route',
+    columns: ['id', 'tenant_id', 'programme_id', 'entry_mode_id', 'entry_level', 'duration_semesters'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, programme_id::text, entry_mode_id::text, entry_level, duration_semesters
+      FROM programme_entry_route WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme_option',
+    columns: ['id', 'tenant_id', 'programme_id', 'name', 'code', 'first_subject_id', 'second_subject_id', 'double_major', 'sort_order', 'status', 'created_at', 'updated_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, programme_id::text, name, code, first_subject_id::text, second_subject_id::text, double_major, sort_order, status::text, created_at, updated_at
+      FROM programme_option WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme_progression',
+    columns: ['id', 'tenant_id', 'from_programme_id', 'to_programme_id', 'conditions'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, from_programme_id::text, to_programme_id::text, conditions
+      FROM programme_progression WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'programme_change',
+    columns: ['id', 'tenant_id', 'seq', 'programme_id', 'kinds', 'code', 'name', 'description', 'qualification_id', 'study_mode', 'owner_id', 'normal_semesters', 'min_semesters', 'max_semesters', 'graduation_units', 'first_session', 'status', 'parts', 'effective_from', 'actor_id', 'reason', 'created_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, seq, programme_id::text, kinds::text[] AS kinds, code, name, description, qualification_id::text, study_mode::text, owner_id::text, normal_semesters, min_semesters, max_semesters, graduation_units, first_session, status::text, parts, to_char(effective_from, 'YYYY-MM-DD') AS effective_from, actor_id::text, reason, created_at
+      FROM programme_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'accreditation_record',
+    columns: ['id', 'tenant_id', 'programme_id', 'regulator', 'decision', 'decided_on', 'reference', 'valid_from', 'valid_to', 'review_on', 'conditions', 'recorded_by_id', 'created_at', 'voided_at', 'voided_by_id', 'void_reason'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, programme_id::text, regulator, decision::text, to_char(decided_on, 'YYYY-MM-DD') AS decided_on, reference, to_char(valid_from, 'YYYY-MM-DD') AS valid_from, to_char(valid_to, 'YYYY-MM-DD') AS valid_to, to_char(review_on, 'YYYY-MM-DD') AS review_on, conditions, recorded_by_id::text, created_at, voided_at, voided_by_id::text, void_reason
+      FROM accreditation_record WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.

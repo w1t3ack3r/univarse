@@ -25,7 +25,7 @@ import { Outbox } from '../../shared/outbox/outbox.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
-import { holds, holdsSomewhere, INSTITUTION, orgUnit, scopeRoots } from '../identity/policy.js';
+import { holds, holdsSomewhere, orgUnit, scopeRoots } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { StaffAuthority, type Ctx } from './authority.js';
 import { StaffDirectory, type LoadedStaff } from './directory.js';
@@ -38,7 +38,9 @@ import {
   notFound,
   notifyHolder,
   placeHold,
+  placeOf,
   problem,
+  PROGRAMME_BRIEF,
   refuse,
   requireStepUp,
   serviceState,
@@ -259,9 +261,9 @@ export class StaffService {
         const day = calendarDay(t);
         const ending = await tx.appointment.findMany({
           where: { cancelledAt: null, endedAt: null, startsOn: { lte: day }, endsOn: { gte: day, lte: calendarDay(addDays(t, DESK_ENDING_DAYS)) } },
-          select: { unit: { select: { path: true } } },
+          select: { unit: { select: { path: true } }, programme: { select: PROGRAMME_BRIEF } },
         });
-        termsEnding = ending.filter((a) => holds(actor, 'staff.appointment.manage', a.unit ? orgUnit(a.unit) : INSTITUTION)).length;
+        termsEnding = ending.filter((a) => holds(actor, 'staff.appointment.manage', placeOf(a))).length;
       }
       return { emailChanges, termsEnding, notInvited };
     });
@@ -283,7 +285,7 @@ export class StaffService {
     const appointments = await tx.appointment.findMany({
       where: { staffId: s.id, cancelledAt: null, endedAt: null, startsOn: { lte: t }, OR: [{ endsOn: null }, { endsOn: { gte: t } }], ...(appointer ? {} : { coversAppointmentId: null }) },
       orderBy: { startsOn: 'asc' },
-      select: { id: true, acting: true, startsOn: true, endsOn: true, office: { select: { id: true, name: true } }, unit: { select: { id: true, name: true, code: true } } },
+      select: { id: true, acting: true, startsOn: true, endsOn: true, office: { select: { id: true, name: true } }, unit: { select: { id: true, name: true, code: true } }, programme: { select: { id: true, code: true, name: true } } },
     });
     const memberships = await tx.governanceMembership.findMany({
       where: { staffId: s.id, endedAt: null, startsOn: { lte: t }, OR: [{ endsOn: null }, { endsOn: { gte: t } }] },
@@ -302,7 +304,7 @@ export class StaffService {
       cadre: p.cadre,
       rank: p.rank,
       serviceState: serviceState(p.status.statusClass),
-      offices: appointments.map((a) => ({ appointmentId: a.id, office: a.office, unit: a.unit, acting: a.acting, startsOn: dayOf(a.startsOn), endsOn: a.endsOn === null ? null : dayOf(a.endsOn) })),
+      offices: appointments.map((a) => ({ appointmentId: a.id, office: a.office, unit: a.unit, programme: a.programme, acting: a.acting, startsOn: dayOf(a.startsOn), endsOn: a.endsOn === null ? null : dayOf(a.endsOn) })),
       memberships: memberships.map((m) => ({ membershipId: m.id, body: m.body, unit: m.unit, position: m.position, startsOn: dayOf(m.startsOn), endsOn: m.endsOn === null ? null : dayOf(m.endsOn) })),
     };
     const extra = manager ? this.managerFields(p, (await this.openHolds(tx, [p.userId])).get(p.userId) ?? [], (await this.heldChanges(tx, [p.id])).has(p.id)) : {};

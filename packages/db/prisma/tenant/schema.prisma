@@ -55,6 +55,9 @@ model OrgUnit {
   staffUnits   StaffUnit[]            @relation("StaffUnits")
   appointments Appointment[]          @relation("AppointmentUnit")
   memberships  GovernanceMembership[] @relation("MembershipUnit")
+  programmes   Programme[]            @relation("ProgrammeOwner")
+  participates ProgrammeParticipant[] @relation("ProgrammeParticipant")
+  subjects     TeachingSubject[]      @relation("SubjectUnit")
   unitType     UnitType?              @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([tenantId, id])
@@ -800,6 +803,8 @@ model Office {
   key          String
   name         String
   scope        OfficeScope
+  /// Spec 0047 Q26: held on a programme. Its scope stays UNIT, with no unit types, so an earlier release can read it.
+  onProgramme  Boolean      @default(false) @map("on_programme")
   singleHolder Boolean      @map("single_holder")
   roleId       String?      @map("role_id") @db.Uuid
   sortOrder    Int          @map("sort_order")
@@ -840,6 +845,8 @@ model Appointment {
   officeId            String    @map("office_id") @db.Uuid
   staffId             String    @map("staff_id") @db.Uuid
   unitId              String?   @map("unit_id") @db.Uuid
+  /// Spec 0047 Q26: the programme a programme office is held on (no unit then).
+  programmeId         String?   @map("programme_id") @db.Uuid
   startsOn            DateTime  @map("starts_on") @db.Date
   endsOn              DateTime? @map("ends_on") @db.Date
   endedAt             DateTime? @map("ended_at") @db.Timestamptz(3)
@@ -856,6 +863,7 @@ model Appointment {
   office    Office              @relation(fields: [tenantId, officeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   staff     StaffProfile        @relation(fields: [tenantId, staffId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
   unit      OrgUnit?            @relation("AppointmentUnit", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  programme Programme?          @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   covers    Appointment?        @relation("Covers", fields: [tenantId, coversAppointmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   coveredBy Appointment[]       @relation("Covers")
   changes   AppointmentChange[]
@@ -864,6 +872,7 @@ model Appointment {
   @@unique([tenantId, id])
   @@unique([tenantId, creationKey])
   @@index([tenantId, officeId, unitId])
+  @@index([tenantId, programmeId])
   @@index([tenantId, staffId])
   @@map("appointment")
 }
@@ -964,6 +973,377 @@ model GovernanceMembership {
   @@index([tenantId, bodyId])
   @@index([tenantId, staffId])
   @@map("governance_membership")
+}
+
+// ───────────────────────────── Spec 0047 (P2-S4): the catalogue (ADR-041: Core)
+
+/// Q3: an award the institution may give, projected from its profile. `family` and `award` are the profile's own keys
+/// (text with a CHECK, so a later family never breaks an earlier release); a family is fixed once a programme uses it.
+model Qualification {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  key          String
+  abbreviation String
+  name         String
+  family       String
+  award        String
+  regulators   String[]
+  /// Configuration only: never a claim that anything is approved or accredited (spec 0041 Q9).
+  offered      Boolean
+  sortOrder    Int      @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int      @default(1)
+
+  levels     QualificationLevel[]
+  programmes Programme[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("qualification")
+}
+
+/// Q3, Q8: a qualification's level labels, in order from 1. A programme uses the first of them, one per year.
+model QualificationLevel {
+  id              String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String @map("tenant_id") @db.Uuid
+  qualificationId String @map("qualification_id") @db.Uuid
+  position        Int
+  label           String
+
+  qualification Qualification @relation(fields: [tenantId, qualificationId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, qualificationId, position])
+  @@unique([tenantId, qualificationId, label])
+  @@map("qualification_level")
+}
+
+/// Q4: how a student enters a programme. Used only by programmes of its families.
+model EntryMode {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  families  String[]
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  routes ProgrammeEntryRoute[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("entry_mode")
+}
+
+/// Q4: a course's level, which isn't always a student's ("800 Level" for a master's student in Year 1).
+model CourseLevel {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("course_level")
+}
+
+/// Q16: what kind of course it is. Never core or elective: those are a curriculum's.
+model CourseTag {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("course_tag")
+}
+
+/// Q12: a subject an NCE combination is made of, with the unit that teaches it.
+model TeachingSubject {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  code      String?
+  unitId    String       @map("unit_id") @db.Uuid
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  unit     OrgUnit           @relation("SubjectUnit", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  firstIn  ProgrammeOption[] @relation("FirstSubject")
+  secondIn ProgrammeOption[] @relation("SecondSubject")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@unique([tenantId, code])
+  @@index([tenantId, unitId])
+  @@map("teaching_subject")
+}
+
+enum StudyMode {
+  FULL_TIME
+  PART_TIME
+  SANDWICH
+  DISTANCE
+}
+
+/// Q10: PLANNED isn't running; ACTIVE runs and may admit; PHASING_OUT admits no one; CLOSED is over, and kept.
+enum ProgrammeStatus {
+  PLANNED
+  ACTIVE
+  PHASING_OUT
+  CLOSED
+}
+
+/// Q5: one award, in one discipline, studied one way. Never deleted. A partial unique index (in the migration) keeps two
+/// that aren't closed from sharing a qualification, name and study mode.
+model Programme {
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  /// Q6: null until assigned. Unique among every code the institution has used (`programme_code`).
+  code            String?
+  name            String
+  description     String?
+  qualificationId String          @map("qualification_id") @db.Uuid
+  studyMode       StudyMode       @map("study_mode")
+  ownerId         String          @map("owner_id") @db.Uuid
+  /// Q8: whole semesters.
+  normalSemesters Int             @map("normal_semesters")
+  minSemesters    Int             @map("min_semesters")
+  maxSemesters    Int             @map("max_semesters")
+  /// Q5: the fewest credit units to graduate; optional until a curriculum is published (S5).
+  graduationUnits Int?            @map("graduation_units")
+  /// Q21: `2025/2026`, until S6 makes sessions.
+  firstSession    String?         @map("first_session")
+  status          ProgrammeStatus @default(PLANNED)
+  /// Q6: set when an issued identifier first carries the code; never cleared (a trigger).
+  codeLockedAt    DateTime?       @map("code_locked_at") @db.Timestamptz(3)
+  creationKey     String?         @map("creation_key") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int             @default(0)
+
+  qualification Qualification          @relation(fields: [tenantId, qualificationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner         OrgUnit                @relation("ProgrammeOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  codes         ProgrammeCode[]
+  participants  ProgrammeParticipant[]
+  routes        ProgrammeEntryRoute[]
+  options       ProgrammeOption[]
+  leadsTo       ProgrammeProgression[] @relation("ProgressionFrom")
+  ledFrom       ProgrammeProgression[] @relation("ProgressionTo")
+  changes       ProgrammeChange[]
+  accreditation AccreditationRecord[]
+  appointments  Appointment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, ownerId])
+  @@index([tenantId, qualificationId])
+  @@map("programme")
+}
+
+/// Q6: every code a programme has used, so none comes to mean another. An unlocked code that's corrected is released.
+model ProgrammeCode {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  code        String
+  programmeId String   @map("programme_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  programme Programme @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@unique([tenantId, programmeId, code])
+  @@map("programme_code")
+}
+
+/// Q7: a unit that takes part. It gives no authority over the programme.
+model ProgrammeParticipant {
+  id          String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String @map("tenant_id") @db.Uuid
+  programmeId String @map("programme_id") @db.Uuid
+  unitId      String @map("unit_id") @db.Uuid
+
+  programme Programme @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  unit      OrgUnit   @relation("ProgrammeParticipant", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, programmeId, unitId])
+  @@index([tenantId, unitId])
+  @@map("programme_participant")
+}
+
+/// Q9: one way in: the mode, the level entered (1 is the first), and the normal duration from there.
+model ProgrammeEntryRoute {
+  id                String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String @map("tenant_id") @db.Uuid
+  programmeId       String @map("programme_id") @db.Uuid
+  entryModeId       String @map("entry_mode_id") @db.Uuid
+  entryLevel        Int    @map("entry_level")
+  durationSemesters Int    @map("duration_semesters")
+
+  programme Programme @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  entryMode EntryMode @relation(fields: [tenantId, entryModeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, programmeId, entryModeId, entryLevel])
+  @@index([tenantId, entryModeId])
+  @@map("programme_entry_route")
+}
+
+/// Q12: an option (a name), or an NCE subject combination (a first subject with a second, or as a double major). Which,
+/// a CHECK holds. Archived, never deleted.
+model ProgrammeOption {
+  id              String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String       @map("tenant_id") @db.Uuid
+  programmeId     String       @map("programme_id") @db.Uuid
+  name            String?
+  code            String?
+  firstSubjectId  String?      @map("first_subject_id") @db.Uuid
+  secondSubjectId String?      @map("second_subject_id") @db.Uuid
+  doubleMajor     Boolean      @default(false) @map("double_major")
+  sortOrder       Int          @map("sort_order")
+  status          RecordStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  programme     Programme        @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  firstSubject  TeachingSubject? @relation("FirstSubject", fields: [tenantId, firstSubjectId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  secondSubject TeachingSubject? @relation("SecondSubject", fields: [tenantId, secondSubjectId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, programmeId])
+  @@index([tenantId, firstSubjectId])
+  @@index([tenantId, secondSubjectId])
+  @@map("programme_option")
+}
+
+/// Q13: an ND programme that may lead to an HND one. The conditions are for staff to read; nothing evaluates them.
+model ProgrammeProgression {
+  id              String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String  @map("tenant_id") @db.Uuid
+  fromProgrammeId String  @map("from_programme_id") @db.Uuid
+  toProgrammeId   String  @map("to_programme_id") @db.Uuid
+  conditions      String?
+
+  from Programme @relation("ProgressionFrom", fields: [tenantId, fromProgrammeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  to   Programme @relation("ProgressionTo", fields: [tenantId, toProgrammeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, fromProgrammeId, toProgrammeId])
+  @@index([tenantId, toProgrammeId])
+  @@map("programme_progression")
+}
+
+enum ProgrammeChangeKind {
+  CREATED
+  RENAMED
+  DESCRIBED
+  AWARD_CORRECTED
+  DURATIONS_CHANGED
+  GRADUATION_UNITS_CHANGED
+  FIRST_SESSION_CHANGED
+  CODE_CORRECTED
+  CODE_CHANGED
+  OWNER_CHANGED
+  PARTICIPANTS_CHANGED
+  ENTRY_ROUTES_CHANGED
+  OPTIONS_CHANGED
+  PROGRESSIONS_CHANGED
+  ACTIVATED
+  PHASED_OUT
+  CLOSED
+  REOPENED
+}
+
+/// Q11: one row per change, with the whole programme as it was after it, so it reads as at any day. Append-only.
+model ProgrammeChange {
+  id              String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String                @map("tenant_id") @db.Uuid
+  seq             BigInt                @default(autoincrement())
+  programmeId     String                @map("programme_id") @db.Uuid
+  kinds           ProgrammeChangeKind[]
+  code            String?
+  name            String
+  description     String?
+  qualificationId String                @map("qualification_id") @db.Uuid
+  studyMode       StudyMode             @map("study_mode")
+  ownerId         String                @map("owner_id") @db.Uuid
+  normalSemesters Int                   @map("normal_semesters")
+  minSemesters    Int                   @map("min_semesters")
+  maxSemesters    Int                   @map("max_semesters")
+  graduationUnits Int?                  @map("graduation_units")
+  firstSession    String?               @map("first_session")
+  status          ProgrammeStatus
+  /// The participants, routes, options and links, as they were.
+  parts           Json
+  effectiveFrom   DateTime              @map("effective_from") @db.Date
+  actorId         String?               @map("actor_id") @db.Uuid
+  reason          String?
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  programme Programme @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, programmeId, effectiveFrom, seq])
+  @@map("programme_change")
+}
+
+enum AccreditationDecision {
+  APPROVED_TO_RUN
+  FULL
+  INTERIM
+  DENIED
+  WITHDRAWN
+}
+
+/// Q14 (T47): what a regulator decided, for a programme or (no programme) the institution. Never edited: voided once, with
+/// a reason, and entered again. Whether anything is accredited today is worked out, never stored.
+model AccreditationRecord {
+  id           String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String                @map("tenant_id") @db.Uuid
+  programmeId  String?               @map("programme_id") @db.Uuid
+  regulator    String
+  decision     AccreditationDecision
+  decidedOn    DateTime              @map("decided_on") @db.Date
+  reference    String?
+  validFrom    DateTime?             @map("valid_from") @db.Date
+  validTo      DateTime?             @map("valid_to") @db.Date
+  reviewOn     DateTime?             @map("review_on") @db.Date
+  conditions   String?
+  creationKey  String?               @map("creation_key") @db.Uuid
+  recordedById String?               @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt     DateTime?             @map("voided_at") @db.Timestamptz(3)
+  voidedById   String?               @map("voided_by_id") @db.Uuid
+  voidReason   String?               @map("void_reason")
+
+  programme Programme? @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, programmeId, regulator])
+  @@map("accreditation_record")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────

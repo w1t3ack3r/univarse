@@ -91,16 +91,16 @@ Planned in [spec 0040](specs/0040-phase-2-institution-setup.md), for universitie
 | **Product enablement** by the IT Admin within the institution's plan | M | Only products in the plan can be enabled. Enabling or disabling is audited and takes effect on the next request |
 | **IT Admin guardrails** ([01 §5.4](01-product-brief.md)) | M | Tests prove IT Admins can't read secrets, edit/disable audit, weaken platform security baselines (e.g. MFA for privileged roles) or reach other tenants |
 | Setup checklist/wizard (go-live readiness) | S | |
-| Accreditation records (NUC, NBTE, NCCE): status, reference, dates, review dates | S | Basic records; full accreditation management later. Internal and regulatory approval are separate |
+| Accreditation records (NUC, NBTE, NCCE): decision, reference, dates, review dates | S | **The API is built** (P2-S4 PR A, [spec 0047](specs/0047-programmes-and-courses.md) Q14): a record is never edited, only voided; the standing is worked out for the day. Basic records; full accreditation management later. Internal and regulatory approval are separate |
 
 ## 4. Curriculum — `[PHASE 2]`
 
 | Feature | Pri | AC |
 |---------|-----|----|
-| Qualifications per institution (B.Sc. … Ph.D.; ND, HND, NID; NCE, B.Ed., PGDE), with their level labels | M | A dual-mandate college holds NCE and degree qualifications side by side. Never every qualification for every institution |
-| Programmes (qualification, primary owning department and participating ones, coordinator, normal/minimum/maximum duration, entry modes, min units, study mode, status, effective session) | M | Durations are per programme, never assumed. HND admission is its own entry route |
-| Programme options and NCE subject combinations | M | |
-| ND → HND progression relationship | M | A formal link with its own conditions; never an automatic promotion |
+| Qualifications per institution (B.Sc. … Ph.D.; ND, HND, NID; NCE, B.Ed., PGDE), with their level labels | M | A dual-mandate college holds NCE and degree qualifications side by side. Never every qualification for every institution. **The API is built** (P2-S4 PR A, [spec 0047](specs/0047-programmes-and-courses.md) Q3, Q4), with the entry modes, course levels, course tags and teaching subjects |
+| Programmes (qualification, primary owning department and participating ones, coordinator, normal/minimum/maximum duration, entry modes, min units, study mode, status, effective session) | M | Durations are per programme, never assumed. HND admission is its own entry route. **The API is built** (PR A, Q5 to Q11): dated history and "as at"; the coordinator is an appointment (Q26). The importer is PR C's, and the screens PR D's |
+| Programme options and NCE subject combinations | M | Only an NCE programme takes combinations, built from the teaching subjects. **The API is built** (PR A, Q12) |
+| ND → HND progression relationship | M | A formal link with its own conditions; never an automatic promotion. **The API is built** (PR A, Q13) |
 | Course catalog (import): code, title, units, level, owning department, tags, contact hours by component, status | M | Course code unique per tenant. Classifications are tags, not one category |
 | Course equivalences (one-to-one, one-to-many, many-to-one), approved, dated, with a reason | M | Explicit decisions only; never inferred from names |
 | Curriculum versions per programme and admission cohort: levels × periods, items, elective groups with rules, prerequisite rules | M | An approved version is read-only. Edits create a new draft version. Students stay on their cohort's version |

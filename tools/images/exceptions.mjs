@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import yaml from 'js-yaml';
 
 const MAX_DAYS = 30;
 const rootArg = process.argv.indexOf('--root');
@@ -14,52 +15,28 @@ const repo = rootArg >= 0 ? pathToFileURL(`${resolve(process.argv[rootArg + 1])}
 const todayArg = process.argv.indexOf('--today');
 const today = todayArg >= 0 ? process.argv[todayArg + 1] : new Date().toISOString().slice(0, 10);
 
-/** Reads the small YAML subset the exception file uses: three lists of flat maps with scalar or list values. */
+/** The file's three lists. */
+const SECTIONS = ['vulnerabilities', 'secrets', 'misconfigurations'];
+const isMap = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * The exception file, read by a YAML parser as Trivy reads it, so the gate and the scanner can't see two different files.
+ * Dates stay text (the JSON schema has none). Anything that isn't the three lists of maps is refused, never skipped.
+ */
 export function parseExceptions(text) {
+  const doc = yaml.load(text, { schema: yaml.JSON_SCHEMA }) ?? {};
+  if (!isMap(doc)) throw new Error('the exception file is not a map of lists');
   const out = { vulnerabilities: [], secrets: [], misconfigurations: [] };
-  let section = null;
-  let entry = null;
-  let listKey = null;
-  let entryIndent = 0;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/\s+#.*$/, '').replace(/^#.*$/, '');
-    if (!line.trim()) continue;
-    let m;
-    if ((m = /^([a-z]+):\s*(\[\])?\s*$/.exec(line))) {
-      if (!(m[1] in out)) throw new Error(`unknown section "${m[1]}"`);
-      section = m[1];
-      entry = null;
-      continue;
+  for (const [section, list] of Object.entries(doc)) {
+    if (!SECTIONS.includes(section)) throw new Error(`unknown section "${section}"`);
+    if (list !== null && !Array.isArray(list)) throw new Error(`"${section}" is not a list`);
+    for (const e of list ?? []) {
+      if (!isMap(e)) throw new Error(`"${section}" has an entry that is not a map`);
+      out[section].push(e);
     }
-    if (!section) throw new Error(`entry outside a section: ${raw}`);
-    const indent = line.length - line.trimStart().length;
-    // A list value under the current key is indented deeper than the entry's own dash.
-    if (listKey && entry && indent > entryIndent && (m = /^\s+-\s+(.+)$/.exec(line))) {
-      entry[listKey] = [...(Array.isArray(entry[listKey]) ? entry[listKey] : []), unquote(m[1])];
-      continue;
-    }
-    if ((m = /^\s*-\s+([a-z_]+):\s*(.*)$/.exec(line))) {
-      entryIndent = indent;
-      entry = {};
-      out[section].push(entry);
-      listKey = null;
-      setValue(entry, m[1], m[2]);
-      if (m[2] === '') listKey = m[1];
-      continue;
-    }
-    if ((m = /^\s+([a-z_]+):\s*(.*)$/.exec(line)) && entry) {
-      setValue(entry, m[1], m[2]);
-      listKey = m[2] === '' ? m[1] : null;
-      continue;
-    }
-    throw new Error(`can't read line: ${raw}`);
   }
   return out;
 }
-function setValue(entry, key, value) {
-  entry[key] = value === '' ? [] : /^\[.*\]$/.test(value) ? value.slice(1, -1).split(',').map((v) => unquote(v.trim())).filter(Boolean) : unquote(value);
-}
-const unquote = (v) => v.replace(/^['"]|['"]$/g, '');
 
 /** Problems with the exception entries, given today's date (YYYY-MM-DD). */
 export function exceptionProblems(parsed, todayIso) {

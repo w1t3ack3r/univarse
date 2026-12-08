@@ -13,7 +13,7 @@ import type { Actor } from '../identity/actor.js';
 import { INSTITUTION, orgUnit } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { StaffDirectory } from './directory.js';
-import { notFound, notifyHolder, problem, refuse, startOf, today, UNIT_BRIEF, unitRef, UUID } from './staff-support.js';
+import { holdStaff, notFound, notifyHolder, problem, programmeRef, refuse, startOf, today, UNIT_BRIEF, unitRef, UUID } from './staff-support.js';
 
 const GRANT_SELECT = {
   id: true,
@@ -69,6 +69,7 @@ export class StaffGrantsService {
     now = new Date(),
   ) {
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      await holdStaff(tx, [id]);
       const s = await this.directory.load(tx, id, now);
       enforceOn(actor, 'identity.role.assign', s.context);
       if (!UUID.test(body.roleId)) throw notFound('staff.role_not_found');
@@ -166,6 +167,8 @@ export class StaffGrantsService {
   private async toRows(tx: TenantTx, rows: { id: string; scopeType: string; scopeId: string | null; validFrom: Date; validTo: Date | null; appointmentId: string | null; reason: string | null; revokedAt: Date | null; revokedEffectiveAt: Date | null; revokeReason: string | null; role: { id: string; key: string; name: string } }[]) {
     const unitIds = [...new Set(rows.flatMap((r) => (r.scopeType === 'ORG_UNIT' && r.scopeId ? [r.scopeId] : [])))];
     const units = new Map((await tx.orgUnit.findMany({ where: { id: { in: unitIds } }, select: UNIT_BRIEF })).map((u) => [u.id, u]));
+    const programmeIds = [...new Set(rows.flatMap((r) => (r.scopeType === 'PROGRAMME' && r.scopeId ? [r.scopeId] : [])))];
+    const programmes = new Map((await tx.programme.findMany({ where: { id: { in: programmeIds } }, select: { id: true, code: true, name: true } })).map((p) => [p.id, p]));
     return rows.map((r) => ({
       id: r.id,
       role: r.role,
@@ -173,6 +176,10 @@ export class StaffGrantsService {
       unit: (() => {
         const u = r.scopeId === null ? undefined : units.get(r.scopeId);
         return u ? unitRef(u) : null;
+      })(),
+      programme: (() => {
+        const p = r.scopeId === null ? undefined : programmes.get(r.scopeId);
+        return p ? programmeRef(p) : null;
       })(),
       validFrom: r.validFrom.toISOString(),
       validTo: r.validTo?.toISOString() ?? null,

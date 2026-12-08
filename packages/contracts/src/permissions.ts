@@ -41,6 +41,17 @@ export const PERMISSIONS = {
   'staff.appointment.manage': { description: 'Appoint staff to offices, and end, extend or cancel appointments', privileged: true, stepUp: true },
   'staff.catalogue.manage': { description: 'Edit the staff catalogues and offices', privileged: true, stepUp: true },
   'governance.body.manage': { description: 'Edit governance bodies and their members', privileged: true, stepUp: true },
+  // Spec 0047 Q23: the catalogue, one permission per boundary. Reading isn't limited by scope (Q24). Step-up on
+  // programme.manage is per action (a new owner, a status, a locked code), so it isn't a flag here.
+  'catalogue.programme.view': { description: 'See every programme, with its history' },
+  'catalogue.programme.manage': { description: 'Set up and change programmes in scope: their owners, entry routes, options and statuses', privileged: true },
+  'catalogue.accreditation.view': { description: 'See accreditation records in scope' },
+  'catalogue.accreditation.manage': { description: 'Record a regulator’s decision, and void one entered by mistake', privileged: true, stepUp: true },
+  'catalogue.course.view': { description: 'See every course, with its history and approved equivalences' },
+  'catalogue.course.manage': { description: 'Add, change, retire and bring back courses in scope', privileged: true },
+  'catalogue.equivalence.propose': { description: 'Propose that courses stand for one another, or that an equivalence ends' },
+  'catalogue.equivalence.approve': { description: 'Decide a proposed course equivalence, never one’s own', privileged: true, stepUp: true },
+  'catalogue.settings.manage': { description: 'Edit the qualifications, entry modes, course levels, course tags and teaching subjects', privileged: true, stepUp: true },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -64,6 +75,7 @@ export const SYSTEM_ROLES: readonly (readonly [key: string, name: string])[] = [
   ['DEAN', 'Dean'],
   ['HOD', 'Head of Department'],
   ['LEVEL_ADVISER', 'Level Adviser'],
+  ['PROGRAMME_COORDINATOR', 'Programme Coordinator'],
   ['LECTURER', 'Lecturer'],
   ['STUDENT_AFFAIRS_OFFICER', 'Student Affairs Officer'],
   ['HOSTEL_OFFICER', 'Hostel Officer'],
@@ -91,6 +103,15 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'staff.appointment.manage',
     'staff.catalogue.manage',
     'governance.body.manage',
+    // Spec 0047 Q25: all but deciding an equivalence, which is an academic decision.
+    'catalogue.programme.view',
+    'catalogue.programme.manage',
+    'catalogue.accreditation.view',
+    'catalogue.accreditation.manage',
+    'catalogue.course.view',
+    'catalogue.course.manage',
+    'catalogue.equivalence.propose',
+    'catalogue.settings.manage',
     'settings.tenant.view',
     'settings.tenant.manage',
     'settings.product.manage',
@@ -113,16 +134,29 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'staff.appointment.manage',
     'staff.catalogue.manage',
     'governance.body.manage',
+    // Spec 0047 Q25: the whole catalogue.
+    'catalogue.programme.view',
+    'catalogue.programme.manage',
+    'catalogue.accreditation.view',
+    'catalogue.accreditation.manage',
+    'catalogue.course.view',
+    'catalogue.course.manage',
+    'catalogue.equivalence.propose',
+    'catalogue.equivalence.approve',
+    'catalogue.settings.manage',
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',
   ],
   // Spec 0044 Q19: a Dean's or HOD's scoped management stays deferred, by name, to S5 and S7.
-  DEAN: ['org.unit.view', 'staff.profile.view'],
-  HOD: ['org.unit.view', 'staff.profile.view'],
-  LECTURER: ['org.unit.view'],
+  // Spec 0047 Q25: they read the catalogue, see their unit's accreditation, and propose equivalences.
+  DEAN: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose'],
+  HOD: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose'],
+  // Spec 0047 Q26: held on one programme, through the office. It reaches no unit, staff member or course (Q22).
+  PROGRAMME_COORDINATOR: ['catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view'],
+  LECTURER: ['org.unit.view', 'catalogue.programme.view', 'catalogue.course.view'],
   // Spec 0042 Q12: read-only, with the structure's history. Spec 0044 Q19: and the staff, at the institution.
-  MANAGEMENT_VIEWER: ['org.unit.view', 'staff.profile.view'],
+  MANAGEMENT_VIEWER: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view'],
 };
 
 /** Spec 0044 Q14: the scopes a role may be granted at (the `ScopeType` values). */
@@ -142,11 +176,13 @@ const INSTITUTION_ONLY: RoleGrantRules = { grantableAt: ['INSTITUTION'], directG
 const EITHER: RoleGrantRules = { grantableAt: ['INSTITUTION', 'ORG_UNIT'], directGrant: true, grantableUnitKinds: [] };
 const WHERE_TAUGHT: RoleGrantRules = { grantableAt: ['ORG_UNIT'], directGrant: true, grantableUnitKinds: ['ACADEMIC', 'RESEARCH'] };
 const OFFICE_ONLY: RoleGrantRules = { grantableAt: ['ORG_UNIT'], directGrant: false, grantableUnitKinds: [] };
+/** Spec 0047 Q26: on a programme, and only through its office. */
+const PROGRAMME_OFFICE_ONLY: RoleGrantRules = { grantableAt: ['PROGRAMME'], directGrant: false, grantableUnitKinds: [] };
 
 /**
  * Spec 0044 Q14, Q16: where each seeded system role may be granted, and whether directly. STUDENT and APPLICANT keep
- * the institution, which their own phases use; the staff routes never grant them. S4 adds PROGRAMME to a role's list
- * as data. The tenant migration 20261204120000_staff says the same for institutions already live.
+ * the institution, which their own phases use; the staff routes never grant them. The tenant migrations
+ * 20261204120000_staff and 20261208120000_catalogue say the same for institutions already live.
  */
 export const SYSTEM_ROLE_GRANT_RULES: Readonly<Record<string, RoleGrantRules>> = {
   INSTITUTION_ADMIN: INSTITUTION_ONLY,
@@ -157,6 +193,7 @@ export const SYSTEM_ROLE_GRANT_RULES: Readonly<Record<string, RoleGrantRules>> =
   BURSARY_OFFICER: INSTITUTION_ONLY,
   DEAN: OFFICE_ONLY,
   HOD: OFFICE_ONLY,
+  PROGRAMME_COORDINATOR: PROGRAMME_OFFICE_ONLY,
   LEVEL_ADVISER: WHERE_TAUGHT,
   LECTURER: WHERE_TAUGHT,
   STUDENT_AFFAIRS_OFFICER: EITHER,

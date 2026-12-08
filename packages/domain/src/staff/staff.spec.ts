@@ -89,7 +89,7 @@ describe('Q5: account holds', () => {
   });
 });
 
-const office = (over: Partial<OfficeRef> = {}): OfficeRef => ({ scope: 'UNIT', singleHolder: true, status: 'ACTIVE', unitTypeIds: ['dept'], ...over });
+const office = (over: Partial<OfficeRef> = {}): OfficeRef => ({ scope: 'UNIT', onProgramme: false, singleHolder: true, status: 'ACTIVE', unitTypeIds: ['dept'], ...over });
 const appt = (id: string, startsOn: string, endsOn: string | null, over: Partial<AppointmentRef> = {}): AppointmentRef => ({
   id,
   startsOn,
@@ -103,6 +103,7 @@ const appt = (id: string, startsOn: string, endsOn: string | null, over: Partial
 const base = {
   office: office(),
   unit: { typeId: 'dept', state: 'ACTIVE' as const },
+  programme: null,
   staffClass: 'IN_SERVICE' as const,
   self: false,
   today: '2026-12-04',
@@ -215,6 +216,7 @@ describe('Q12: acting authority never outlives its reason', () => {
 const RULES: Record<string, { grantableAt: GrantScope[]; directGrant: boolean; unitKinds: UnitKindKey[] }> = {
   DEAN: { grantableAt: ['ORG_UNIT'], directGrant: false, unitKinds: [] },
   HOD: { grantableAt: ['ORG_UNIT'], directGrant: false, unitKinds: [] },
+  PROGRAMME_COORDINATOR: { grantableAt: ['PROGRAMME'], directGrant: false, unitKinds: [] },
   LECTURER: { grantableAt: ['ORG_UNIT'], directGrant: true, unitKinds: ['ACADEMIC', 'RESEARCH'] },
   LEVEL_ADVISER: { grantableAt: ['ORG_UNIT'], directGrant: true, unitKinds: ['ACADEMIC', 'RESEARCH'] },
 };
@@ -225,6 +227,25 @@ const role = (key: string, over: Partial<RoleRef> = {}): RoleRef => ({
   ...over,
 });
 
+describe('spec 0047 Q26: an office held on a programme', () => {
+  const coordinator = office({ onProgramme: true, unitTypeIds: [] });
+  const input = { startsOn: '2026-12-10', endsOn: null, acting: false, coversAppointmentId: null };
+  const on = { ...base, input, office: coordinator, unit: null, programme: { status: 'ACTIVE' as const } };
+
+  it('is held on a programme that isn’t closed, never in a unit; no other office is', () => {
+    expect(appointmentProblem(on)).toBeNull();
+    expect(appointmentProblem({ ...on, programme: { status: 'PLANNED' } })).toBeNull();
+    expect(appointmentProblem({ ...on, programme: { status: 'CLOSED' } })?.code).toBe('staff.appointment.programme_closed');
+    expect(appointmentProblem({ ...on, programme: null })?.code).toBe('staff.appointment.programme_required');
+    expect(appointmentProblem({ ...on, unit: base.unit })?.code).toBe('staff.appointment.programme_not_unit');
+    expect(appointmentProblem({ ...base, input, programme: { status: 'ACTIVE' } })?.code).toBe('staff.appointment.no_programme');
+  });
+
+  it('has one holder at a time, as any single-holder office', () => {
+    expect(appointmentProblem({ ...on, others: [appt('a', '2026-01-01', null)] })?.code).toBe('staff.appointment.office_held');
+  });
+});
+
 describe('Q14 to Q16: grants', () => {
   it('no office grants the power to grant, or a role outside its scope', () => {
     expect(officeRoleProblem('INSTITUTION', role('INSTITUTION_ADMIN', { permissions: ['identity.role.assign'] }))?.code).toBe('staff.office.role_grants_grants');
@@ -232,6 +253,9 @@ describe('Q14 to Q16: grants', () => {
     expect(officeRoleProblem('INSTITUTION', role('HOD'))?.code).toBe('staff.office.role_scope');
     expect(officeRoleProblem('UNIT', role('HOD'))).toBeNull();
     expect(officeRoleProblem('INSTITUTION', role('MANAGEMENT_VIEWER'))).toBeNull();
+    expect(officeRoleProblem('PROGRAMME', role('PROGRAMME_COORDINATOR'))).toBeNull();
+    expect(officeRoleProblem('PROGRAMME', role('HOD'))?.code).toBe('staff.office.role_scope');
+    expect(officeRoleProblem('UNIT', role('PROGRAMME_COORDINATOR'))?.code).toBe('staff.office.role_scope');
   });
 
   const unit = { id: 'csc', isRoot: false, kind: 'ACADEMIC' as const };

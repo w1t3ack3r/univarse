@@ -19,7 +19,7 @@ function keyFor(name: string, taken: ReadonlySet<string>): string {
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
+      .replace(/^_|_$/g, '')
       .slice(0, 32) || 'type';
   const start = /^[a-z]/.test(base) ? base : `type_${base}`.slice(0, 32);
   let key = start.length >= 2 ? start : `${start}_type`;

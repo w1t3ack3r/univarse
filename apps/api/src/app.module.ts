@@ -41,6 +41,12 @@ import {
 } from './modules/settings/settings.service.js';
 import { TenantProfileController } from './modules/tenant-profile/tenant-profile.controller.js';
 import { AppointmentsService } from './modules/staff/appointments.service.js';
+import { AccreditationService } from './modules/catalogue/accreditation.service.js';
+import { CatalogueController } from './modules/catalogue/catalogue.controller.js';
+import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
+import { ProgrammesService } from './modules/catalogue/programmes.service.js';
+import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
+import { UnitUses } from './modules/org/unit-uses.js';
 import { StaffAuthority } from './modules/staff/authority.js';
 import { StaffCatalogueService } from './modules/staff/catalogue.service.js';
 import { StaffDirectory } from './modules/staff/directory.js';
@@ -87,6 +93,7 @@ export const API_CONTROLLERS = [
   OrgController,
   ImportsController,
   StaffController,
+  CatalogueController,
 ] as const;
 
 export interface AppOverrides {
@@ -155,12 +162,20 @@ export class AppModule {
         FileStorage,
         FilesService,
         ExportsService,
+        UnitUses,
         OrgUnitService,
         UnitTypeService,
         // Spec 0043: the import framework, and the importers the modules define (Q17).
         ImporterRegistry,
         OrgUnitsImporter,
         ImportsService,
+        // Spec 0047: programmes, their lists and accreditation. The org module asks about a unit's uses through UnitUses,
+        // and the staff module ends a closing programme's appointments through ProgrammeClosing.
+        ProgrammeDirectory,
+        ProgrammeClosing,
+        CatalogueSettingsService,
+        ProgrammesService,
+        AccreditationService,
         // Spec 0044: staff, appointments, grants, catalogues and offices, governance bodies.
         StaffDirectory,
         StaffAuthority,

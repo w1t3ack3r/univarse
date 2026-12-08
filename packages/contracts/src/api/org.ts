@@ -248,7 +248,7 @@ export const OrgOps = defineOperations({
     response: OrgUnitView,
     etag: true,
     ifMatch: true,
-    errors: { 422: [...DATES, 'org.unit.root_fixed', 'org.unit.already_archived', 'org.unit.has_open_children'] },
+    errors: { 422: [...DATES, 'org.unit.root_fixed', 'org.unit.already_archived', 'org.unit.has_open_children', 'org.unit.in_use'] },
   },
   reactivateOrgUnit: {
     operationId: 'reactivateOrgUnit',

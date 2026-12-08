@@ -28,8 +28,9 @@ describe('[S1] step-up window', () => {
 describe('[S9] permission-flagged step-up', () => {
   it('flags exactly the catalog permissions marked stepUp', () => {
     const flagged = (Object.keys(PERMISSIONS) as Permission[]).filter(requiresStepUp).sort();
-    // Spec 0044: appointments, the staff catalogues and offices, and governance bodies.
-    expect(flagged).toEqual(['data.export.request', 'governance.body.manage', 'identity.role.assign', 'identity.user.contact.manage', 'org.unit.restructure', 'org.unit_type.manage', 'settings.product.manage', 'settings.registration.manage', 'settings.tenant.manage', 'staff.appointment.manage', 'staff.catalogue.manage']);
+    // Spec 0044: appointments, the staff catalogues and offices, and governance bodies. Spec 0047 Q23: accreditation, an
+    // equivalence's approval, and the academic lists.
+    expect(flagged).toEqual(['catalogue.accreditation.manage', 'catalogue.equivalence.approve', 'catalogue.settings.manage', 'data.export.request', 'governance.body.manage', 'identity.role.assign', 'identity.user.contact.manage', 'org.unit.restructure', 'org.unit_type.manage', 'settings.product.manage', 'settings.registration.manage', 'settings.tenant.manage', 'staff.appointment.manage', 'staff.catalogue.manage']);
   });
 
   it('does not flag ordinary permissions', () => {

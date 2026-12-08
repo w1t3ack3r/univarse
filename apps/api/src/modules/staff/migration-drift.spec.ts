@@ -11,6 +11,8 @@ const SQL = readFileSync(new URL('../../../../../packages/db/prisma/tenant/migra
 
 /** D3: a status only `@3` has; those institutions keep `@2`'s `on_retirement` (spec 0041 Q7). */
 const STATUSES_SINCE = ['pre_retirement_leave'];
+/** Spec 0047 Q26: added by 20261208120000_catalogue, whose own test reads it. */
+const ROLES_SINCE = ['PROGRAMME_COORDINATOR'];
 /** D1: the roles the migration gave the deputies; 20261206140000_deputy_office_roles takes them back. */
 const DEPUTY_ROLES_THEN: Readonly<Record<string, string>> = { deputy_dean: 'DEAN', deputy_department_head: 'HOD' };
 
@@ -55,7 +57,7 @@ describe('the staff migration says what the code says', () => {
     const rows = [...block('UPDATE "role" r SET "grantable_at"', 'WHERE r."key" = g.key').matchAll(/\('([A-Z_]+)', (ARRAY\[[^\]]*\]), (true|false), (ARRAY\[[^\]]*\](?:::text\[\])?)\)/g)];
     const sql = Object.fromEntries(rows.map((m) => [m[1], { grantableAt: list(m[2] ?? ''), directGrant: m[3] === 'true', grantableUnitKinds: list(m[4] ?? '') }]));
     // The columns' defaults (the institution, directly, any unit kind) stand for every role the UPDATE leaves alone.
-    const differs = Object.entries(SYSTEM_ROLE_GRANT_RULES).filter(([, r]) => r.grantableAt.join() !== 'INSTITUTION' || !r.directGrant || r.grantableUnitKinds.length > 0);
+    const differs = Object.entries(SYSTEM_ROLE_GRANT_RULES).filter(([k, r]) => !ROLES_SINCE.includes(k) && (r.grantableAt.join() !== 'INSTITUTION' || !r.directGrant || r.grantableUnitKinds.length > 0));
     expect(sql).toEqual(Object.fromEntries(differs.map(([k, r]) => [k, { grantableAt: [...r.grantableAt], directGrant: r.directGrant, grantableUnitKinds: [...r.grantableUnitKinds] }])));
     expect(SQL).toMatch(/"grantable_at" "ScopeType"\[\] DEFAULT ARRAY\['INSTITUTION'\]/);
 

@@ -4,8 +4,8 @@
  * `pnpm db:seed` (scripts/seed.ts) and by the migrate image (spec 0019), compiled.
  */
 import type { ProductKey } from '@univarse/contracts';
-import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type PlatformClient, type TenantTx } from '@univarse/db';
-import { canonicalJson, childPath, staffProjection, TEMPLATES, templateForType, type InstitutionTemplate } from '@univarse/domain';
+import { createPlatformClient, createTenantShardClient, lagosDay, profileContentHash, projectCatalogue, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx, type PlatformClient, type TenantTx } from '@univarse/db';
+import { canonicalJson, childPath, catalogueProjection, staffProjection, TEMPLATES, templateForType, type InstitutionTemplate } from '@univarse/domain';
 import { TENANTS } from './seed-tenants.js';
 
 /** The development domain; the stack seeds `stack.univarse.localhost` (spec 0019 D6). */
@@ -177,6 +177,8 @@ export async function seed({ platformUrl, tenantUrl, domain = DEV_DOMAIN, log = 
       await projectUnitTypes(tx, tenant.id, template.profile.unitTypes);
       // Spec 0044 Q2: and its staff groups, as the pass would.
       await projectStaff(tx, tenant.id, staffProjection(template.profile));
+      // Spec 0047 Q3, Q4: and its academic lists.
+      await projectCatalogue(tx, tenant.id, catalogueProjection(template.profile));
       await seedTree(tx, tenant.id, DEMO_TREES[t.slug]);
 
       // Demo accounts: NO passwords. Activate via /api/v1/auth/activation/* (code arrives in Mailpit).

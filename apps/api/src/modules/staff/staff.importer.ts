@@ -31,6 +31,7 @@ import {
 } from '../imports/importer.js';
 import { XLSX_STYLE, type XlsxCell, type XlsxSheet } from '../imports/xlsx-write.js';
 import { AppointmentsService } from './appointments.service.js';
+import { holdSeats } from './staff-support.js';
 import { StaffService } from './staff.service.js';
 
 type Layout = z.infer<typeof StaffImportLayout>;
@@ -281,13 +282,16 @@ export class StaffImporter implements Importer<Layout, StaffPlan>, OnModuleInit 
       tx.employmentStatus.findMany({
         select: { id: true, key: true, name: true, status: true, statusClass: true },
       }),
+      // Spec 0047 Q26: an office held on a programme isn't in a staff roll, which names no programme.
       tx.office.findMany({
+        where: { onProgramme: false },
         select: {
           id: true,
           key: true,
           name: true,
           status: true,
           scope: true,
+          onProgramme: true,
           singleHolder: true,
           unitTypes: { select: { unitTypeId: true } },
         },
@@ -400,6 +404,8 @@ export class StaffImporter implements Importer<Layout, StaffPlan>, OnModuleInit 
   ): Promise<ReadonlyMap<number, readonly string[]>> {
     const created = new Map<number, string[]>();
     const add = (n: number, id: string) => created.set(n, [...(created.get(n) ?? []), id]);
+    // Every seat this batch fills, in one order, so two imports never wait for each other.
+    await holdSeats(ctx.tx, ctx.tenantId, plan.creates.flatMap((c) => c.appointments.map((a) => ({ officeId: a.officeId, unitId: a.unitId, programmeId: null }))));
     for (const c of plan.creates) {
       const staffId = await this.staff.createWithin(
         ctx.tx,
@@ -497,7 +503,7 @@ export class StaffImporter implements Importer<Layout, StaffPlan>, OnModuleInit 
         select: { name: true },
       }),
       tx.office.findMany({
-        ...active,
+        where: { ...active.where, onProgramme: false },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         select: { name: true },
       }),

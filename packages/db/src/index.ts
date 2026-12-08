@@ -4,6 +4,7 @@ export { createPlatformClient } from './platform.js';
 export { ensureRoot, seedTenantBase } from './tenant-base.js';
 export { calendarDay, lagosDay, projectUnitTypes } from './org-units.js';
 export { projectStaff, type ProjectableStaff, type StaffGroup } from './staff.js';
+export { projectCatalogue, type CatalogueGroup, type ProjectableCatalogue } from './catalogue.js';
 export type { ProjectableUnitType } from './org-units.js';
 export { profileContentHash, ProfileHashMismatch, recordProfileSnapshot } from './tenant-profile.js';
 export type { ProfileSnapshot, ProfileSourceName } from './tenant-profile.js';

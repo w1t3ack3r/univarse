@@ -7,69 +7,20 @@
  * is held. Then the migrations since: the deputies' default roles go (D1) where no one has edited or held the office, and
  * stay where someone has. The database is dropped at the end.
  */
-import { spawnSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { profileContentHash } from '@univarse/db';
 import { canonicalJson, staffProjection, TEMPLATES, type InstitutionProfile } from '@univarse/domain';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ScratchDatabase } from '../../testing/scratch-database.js';
 
 const rootEnv = new URL('../../../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const STAFF = '20261204120000_staff';
-const TENANT_PRISMA = fileURLToPath(new URL('../../../../../packages/db/prisma/tenant', import.meta.url));
-const PRISMA_CLI = createRequire(join(TENANT_PRISMA, '..', '..', 'package.json')).resolve('prisma/build/index.js');
-const POOL_MIGRATOR = process.env.TENANT_POOL_01_MIGRATOR_URL ?? '';
-const at = (database: string) => POOL_MIGRATOR.replace(/\/univarse_pool_01(?=$|\?)/, `/${database}`);
-
-let dir = '';
-let config = '';
-const database = `univarse_t_${randomBytes(6).toString('hex')}`;
-let created = false;
-
-async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(url: string, text: string, values: unknown[] = []): Promise<T[]> {
-  const c = new pg.Client({ connectionString: url });
-  await c.connect();
-  try {
-    return (await c.query<T>(text, values)).rows;
-  } finally {
-    await c.end();
-  }
-}
-
-/** Statements under one institution's context, as the migrator (RLS is forced on the owner too). */
-async function asTenant<T extends pg.QueryResultRow = pg.QueryResultRow>(tenantId: string, text: string, values: unknown[] = []): Promise<T[]> {
-  const c = new pg.Client({ connectionString: at(database) });
-  await c.connect();
-  try {
-    await c.query('BEGIN');
-    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
-    const rows = (await c.query<T>(text, values)).rows;
-    await c.query('COMMIT');
-    return rows;
-  } finally {
-    await c.end();
-  }
-}
-
-function deploy(): void {
-  const r = spawnSync(process.execPath, [PRISMA_CLI, 'migrate', 'deploy', '--config', config], {
-    env: { ...process.env, TENANT_MIGRATE_URL: at(database), CHECKPOINT_DISABLE: '1', PRISMA_HIDE_UPDATE_MESSAGE: '1' },
-    encoding: 'utf8',
-  });
-  if (r.status !== 0) throw new Error(`migrate deploy failed: ${r.stdout}\n${r.stderr}`);
-}
-
-/** Copies the migrations `which` picks into the scratch directory, in the order the releases had them. */
-const add = (which: (name: string) => boolean) => {
-  for (const name of readdirSync(join(TENANT_PRISMA, 'migrations')).filter(which)) cpSync(join(TENANT_PRISMA, 'migrations', name), join(dir, 'migrations', name), { recursive: true });
-};
+const db = new ScratchDatabase(process.env.TENANT_POOL_01_MIGRATOR_URL ?? '');
+const asTenant = <T extends pg.QueryResultRow = pg.QueryResultRow>(tenantId: string, text: string, values: unknown[] = []) => db.asTenant<T>(tenantId, text, values);
 
 /** `@2`, which these institutions were given: `@3` with its one change undone (D3). Its pinned hash is checked below. */
 const v2 = (p: InstitutionProfile): InstitutionProfile =>
@@ -83,18 +34,8 @@ const [EDITED, ADDED] = [randomUUID(), randomUUID()];
 const ids = { lecturer: '', disabled: '', grant: '', revokedBefore: '' };
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'uv-staff-migration-'));
-  const migrations = join(dir, 'migrations');
-  // The release before: every migration older than the staff one (and Prisma's lock file).
-  add((name) => name < STAFF || name.endsWith('.toml'));
-  config = join(dir, 'tenant.config.mjs');
-  writeFileSync(
-    config,
-    `export default { schema: ${JSON.stringify(join(TENANT_PRISMA, 'schema.prisma'))}, migrations: { path: ${JSON.stringify(migrations)} }, datasource: { url: process.env.TENANT_MIGRATE_URL } };\n`,
-  );
-  await sql(POOL_MIGRATOR, `CREATE DATABASE ${database} TEMPLATE template0`);
-  created = true;
-  deploy();
+  // The release before: every migration older than the staff one.
+  await db.create((name) => name < STAFF);
 
   // An institution as the release before left it.
   for (const [t, template, profile] of [[T, 'university', UNIVERSITY_2], [EDITED, 'university', UNIVERSITY_2], [ADDED, 'polytechnic', POLYTECHNIC_2]] as const) {
@@ -127,31 +68,10 @@ beforeAll(async () => {
   ids.revokedBefore = await grant('LIBRARIAN', 'INSTITUTION', true);
 
   // The staff migration, as the release deploys it.
-  add((name) => name === STAFF);
-  deploy();
+  db.deploy((name) => name === STAFF);
 }, 300_000);
 
-/**
- * Drops the scratch database. Not `WITH (FORCE)`: that ends every other session in it, and the migrator (no superuser)
- * may not end one it doesn't own, such as an autovacuum worker started by the migration's writes (42501 in CI). A plain
- * DROP has autovacuum stop by itself, and refuses (55006) only while another session is still connected: retried.
- */
-async function dropScratch(): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await sql(POOL_MIGRATOR, `DROP DATABASE IF EXISTS ${database}`);
-      return;
-    } catch (e) {
-      if ((e as { code?: string }).code !== '55006' || attempt === 10) throw e;
-      await new Promise((r) => setTimeout(r, 1_000));
-    }
-  }
-}
-
-afterAll(async () => {
-  if (created) await dropScratch();
-  if (dir) rmSync(dir, { recursive: true, force: true });
-});
+afterAll(() => db.drop());
 
 describe('[1, 7] the staff migration on an institution already live', () => {
   it('starts from `@2` as it was published', () => {
@@ -160,7 +80,9 @@ describe('[1, 7] the staff migration on an institution already live', () => {
   });
 
   it('gives the institution its profile’s five groups, with the defaults by key', async () => {
-    const p = staffProjection(UNIVERSITY_2);
+    // The programme offices came with spec 0047's migration, which tests its own.
+    const all = staffProjection(UNIVERSITY_2);
+    const p = { ...all, offices: all.offices.filter((o) => !o.onProgramme) };
     const count = async (table: string) => Number((await asTenant<{ n: number }>(T, `SELECT count(*)::int AS n FROM ${table}`))[0]?.n);
     expect(await count('staff_category')).toBe(p.categories.length);
     expect(await count('staff_cadre')).toBe(p.cadres.length);
@@ -204,8 +126,7 @@ describe('[1, 7] the staff migration on an institution already live', () => {
   });
 
   it('leaves row-level security forced on every table it touched', async () => {
-    const rows = await sql<{ relname: string; forced: boolean }>(
-      at(database),
+    const rows = await db.sql<{ relname: string; forced: boolean }>(
       `SELECT relname, relforcerowsecurity AS forced FROM pg_class WHERE relname = ANY($1)`,
       [['institution_profile', 'role', 'role_assignment', 'user_account', 'org_unit_type', 'staff_profile', 'appointment', 'account_hold']],
     );
@@ -240,8 +161,7 @@ describe('[D1] the migrations since, on the same institutions', () => {
       `INSERT INTO office (tenant_id, key, name, scope, single_holder, role_id, sort_order, updated_at) SELECT $1, 'deputy_department_head', 'Deputy Head', 'UNIT', false, id, 99, now() FROM role WHERE key = 'HOD'`,
       [ADDED],
     );
-    add((name) => name > STAFF && !name.endsWith('.toml'));
-    deploy();
+    db.deploy((name) => name > STAFF && !name.endsWith('.toml'));
   }, 300_000);
 
   it('a deputy office no one has edited or held grants no role; the heads keep theirs', async () => {
@@ -259,7 +179,7 @@ describe('[D1] the migrations since, on the same institutions', () => {
   });
 
   it('leaves row-level security forced on every table', async () => {
-    const rows = await sql<{ relname: string }>(at(database), `SELECT relname FROM pg_class WHERE relname = ANY($1) AND relforcerowsecurity`, [['office', 'appointment', 'role', 'institution_profile']]);
+    const rows = await db.sql<{ relname: string }>(`SELECT relname FROM pg_class WHERE relname = ANY($1) AND relforcerowsecurity`, [['office', 'appointment', 'role', 'institution_profile']]);
     expect(rows).toHaveLength(4);
   });
 });

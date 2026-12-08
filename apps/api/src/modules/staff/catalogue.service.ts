@@ -166,7 +166,10 @@ export class StaffCatalogueService {
       const existing = await tx.office.findUnique({ where: { tenantId_key: { tenantId: tenant.tenantId, key } }, select: OFFICE_SELECT });
       if ((existing?.version ?? 0) !== expected) throw stale();
       if (existing && existing.scope !== body.scope) throw problem(422, 'staff.office.scope_fixed', 'An office’s scope can’t change once it’s made.');
+      // Spec 0047 Q26: where a programme office is held comes with it, and never from a request.
+      const onProgramme = existing?.onProgramme ?? false;
       const unitTypes = await tx.unitType.findMany({ where: { key: { in: body.unitTypes } }, select: { id: true, key: true } });
+      if (onProgramme && body.unitTypes.length > 0) throw problem(422, 'staff.office.unknown_unit_type', 'An office held on a programme is held in no unit.');
       if (unitTypes.length !== new Set(body.unitTypes).size || (body.scope === 'INSTITUTION' && body.unitTypes.length > 0)) {
         throw problem(422, 'staff.office.unknown_unit_type', body.scope === 'INSTITUTION' ? 'An institution office is held in no unit.' : 'One of those unit types doesn’t exist.');
       }
@@ -176,7 +179,7 @@ export class StaffCatalogueService {
       if (body.roleKey !== null) {
         const r = await tx.role.findUnique({ where: { tenantId_key: { tenantId: tenant.tenantId, key: body.roleKey } }, select: { id: true, key: true, permissions: true, grantableAt: true, directGrant: true, grantableUnitKinds: true } });
         if (!r) throw notFound('staff.role_not_found');
-        const p = officeRoleProblem(body.scope, { key: r.key, grantableAt: r.grantableAt, directGrant: r.directGrant, unitKinds: r.grantableUnitKinds, permissions: r.permissions });
+        const p = officeRoleProblem(onProgramme ? 'PROGRAMME' : body.scope, { key: r.key, grantableAt: r.grantableAt, directGrant: r.directGrant, unitKinds: r.grantableUnitKinds, permissions: r.permissions });
         if (p) throw refuse(p);
         role = r;
       }
@@ -187,7 +190,7 @@ export class StaffCatalogueService {
       }
       const t = calendarDay(today(now));
       if (existing && body.singleHolder && !existing.singleHolder) {
-        const live = await tx.appointment.groupBy({ by: ['unitId'], where: { officeId: existing.id, acting: false, cancelledAt: null, endedAt: null, OR: [{ endsOn: null }, { endsOn: { gte: t } }] }, _count: { _all: true } });
+        const live = await tx.appointment.groupBy({ by: ['unitId', 'programmeId'], where: { officeId: existing.id, acting: false, cancelledAt: null, endedAt: null, OR: [{ endsOn: null }, { endsOn: { gte: t } }] }, _count: { _all: true } });
         if (live.some((g) => g._count._all > 1)) throw problem(422, 'staff.office.held', 'More than one person holds it somewhere: end the extra appointments first.');
       }
       const data = { name: body.name, singleHolder: body.singleHolder, roleId: role?.id ?? null, status: body.status, ...(body.sortOrder === undefined ? {} : { sortOrder: body.sortOrder }) };
@@ -243,6 +246,7 @@ const OFFICE_SELECT = {
   key: true,
   name: true,
   scope: true,
+  onProgramme: true,
   singleHolder: true,
   sortOrder: true,
   status: true,
@@ -251,11 +255,12 @@ const OFFICE_SELECT = {
   unitTypes: { select: { unitType: { select: { key: true } } } },
 } as const;
 
-const toOffice = (o: { id: string; key: string; name: string; scope: 'INSTITUTION' | 'UNIT'; singleHolder: boolean; sortOrder: number; status: 'ACTIVE' | 'ARCHIVED'; version: number; role: { id: string; key: string; name: string } | null; unitTypes: { unitType: { key: string } }[] }) => ({
+const toOffice = (o: { id: string; key: string; name: string; scope: 'INSTITUTION' | 'UNIT'; onProgramme: boolean; singleHolder: boolean; sortOrder: number; status: 'ACTIVE' | 'ARCHIVED'; version: number; role: { id: string; key: string; name: string } | null; unitTypes: { unitType: { key: string } }[] }) => ({
   id: o.id,
   key: o.key,
   name: o.name,
   scope: o.scope,
+  onProgramme: o.onProgramme,
   singleHolder: o.singleHolder,
   role: o.role,
   unitTypes: o.unitTypes.map((u) => u.unitType.key).sort(),

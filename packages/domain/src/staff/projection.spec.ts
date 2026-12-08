@@ -3,10 +3,14 @@ import { PROFILES } from '../platform/profiles.js';
 import { staffProjection } from './projection.js';
 
 describe('Q2: the staff projection, with the defaults by key', () => {
-  it('projects no programme office (Q1)', () => {
+  it('projects the Programme Coordinator on a programme, and no level office (spec 0047 Q26)', () => {
     for (const p of Object.values(PROFILES)) {
-      const keys = staffProjection(p).offices.map((o) => o.key);
-      expect(keys).not.toContain('programme_coordinator');
+      const offices = staffProjection(p).offices;
+      const keys = offices.map((o) => o.key);
+      // Stored as a unit office of no unit type, so no existing enum gains a value.
+      expect(offices.filter((o) => o.onProgramme)).toEqual([
+        { key: 'programme_coordinator', name: 'Programme Coordinator', scope: 'UNIT', onProgramme: true, singleHolder: true, unitTypes: [], role: 'PROGRAMME_COORDINATOR' },
+      ]);
       expect(keys).not.toContain('level_coordinator');
       expect(keys).not.toContain('course_adviser');
       expect(keys).toContain('department_head');

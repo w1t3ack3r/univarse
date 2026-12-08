@@ -39,6 +39,21 @@ const TENANT_TABLES = [
   'staff_grade',
   'employment_type',
   'employment_status',
+  // Spec 0047: the catalogue (a programme's code reservations go with it).
+  'accreditation_record',
+  'programme_change',
+  'programme_progression',
+  'programme_option',
+  'programme_entry_route',
+  'programme_participant',
+  'programme',
+  'programme_code',
+  'teaching_subject',
+  'qualification_level',
+  'qualification',
+  'entry_mode',
+  'course_level',
+  'course_tag',
   'file_object',
   'outbox_event',
   'setting',
@@ -60,10 +75,10 @@ export interface CleanupUrls {
 
 /**
  * Removes the test institutions whose slug starts with `prefix`. A prefix is required and must look like a test's
- * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`, `stf-`, `sim-`): nothing else is ever pruned. Returns how many were removed.
+ * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`, `stf-`, `sim-`, `cat-`): nothing else is ever pruned. Returns how many were removed.
  */
 export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promise<number> {
-  if (!/^(e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf|sim)-[a-z0-9-]*$/.test(prefix))
+  if (!/^(e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf|sim|cat)-[a-z0-9-]*$/.test(prefix))
     throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
   if (!urls.platformMigratorUrl || !urls.tenantMigratorUrl) return 0;
   const platform = createPlatformClient(urls.platformMigratorUrl);

@@ -54,7 +54,7 @@ const office = (
   scope: 'INSTITUTION' | 'UNIT',
   singleHolder: boolean,
   unitTypeIds: string[],
-) => ({ id, key, name, status: ACTIVE, scope, singleHolder, unitTypeIds });
+) => ({ id, key, name, status: ACTIVE, scope, onProgramme: false, singleHolder, unitTypeIds });
 const OFFICES = [
   office('o-vc', 'institution_head', 'Vice-Chancellor', 'INSTITUTION', true, []),
   office('o-dean', 'dean', 'Dean', 'UNIT', true, ['t-fac']),

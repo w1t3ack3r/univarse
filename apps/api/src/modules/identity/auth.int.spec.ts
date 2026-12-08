@@ -325,9 +325,9 @@ describe('authorization', () => {
     const res = await call('GET', DEMO, '/api/v1/users', { cookie });
     expect(res.statusCode).toBe(403);
     expect(res.json().code).toBe('auth.forbidden');
-    // Their grant is on a department (spec 0044 Q14): nothing institution-wide, and the unit's permission reported apart.
+    // Their grant is on a department (spec 0044 Q14): nothing institution-wide, and the unit's permissions reported apart (with the catalogue's views, spec 0047 Q25).
     const me = (await call('GET', DEMO, '/api/v1/auth/me', { cookie })).json();
-    expect([me.permissions, me.unitPermissions]).toEqual([[], ['files.file.delete', 'files.file.read', 'files.file.upload', 'org.unit.view']]);
+    expect([me.permissions, me.unitPermissions]).toEqual([[], ['catalogue.course.view', 'catalogue.programme.view', 'files.file.delete', 'files.file.read', 'files.file.upload', 'org.unit.view']]);
     // Their own documents (spec 0010 D2, every role's) still work with a grant on a unit.
     expect((await call('GET', DEMO, '/api/v1/files', { cookie })).statusCode).toBe(200);
   });

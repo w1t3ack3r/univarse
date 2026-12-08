@@ -138,7 +138,9 @@ export const StaffRow = z
   .strict();
 export const StaffList = paged(StaffRow);
 
-const OfficeHeld = z.object({ appointmentId: Uuid, office: Ref, unit: UnitRef.nullable(), acting: z.boolean(), startsOn: Day, endsOn: Day.nullable() }).strict();
+/** Spec 0047 Q26: the programme a programme office is held on. */
+const ProgrammeRef = z.object({ id: Uuid, code: z.string().nullable(), name: z.string() }).strict();
+const OfficeHeld = z.object({ appointmentId: Uuid, office: Ref, unit: UnitRef.nullable(), programme: ProgrammeRef.nullable(), acting: z.boolean(), startsOn: Day, endsOn: Day.nullable() }).strict();
 const MembershipHeld = z.object({ membershipId: Uuid, body: Ref, unit: UnitRef.nullable(), position: z.enum(['CHAIR', 'SECRETARY', 'MEMBER']), startsOn: Day, endsOn: Day.nullable() }).strict();
 
 export const StaffView = z
@@ -219,6 +221,7 @@ export const GrantRow = z
     role: z.object({ id: Uuid, key: z.string(), name: z.string() }).strict(),
     scope: z.enum(['INSTITUTION', 'ORG_UNIT', 'PROGRAMME', 'COHORT', 'COURSE_OFFERING', 'HOSTEL']),
     unit: UnitRef.nullable(),
+    programme: ProgrammeRef.nullable(),
     validFrom: Instant,
     validTo: Instant.nullable(),
     source: z.enum(['DIRECT', 'APPOINTMENT']),
@@ -262,6 +265,7 @@ export const AppointmentsQuery = z
   .object({
     officeId: Uuid.optional(),
     unitId: Uuid.optional(),
+    programmeId: Uuid.optional(),
     staffId: Uuid.optional(),
     current: Bool.optional().meta({ description: 'Only appointments running today (default true).' }),
     endingWithin: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number).optional().meta({ description: 'Running, and ending within this many days.' }),
@@ -274,6 +278,7 @@ export const MakeAppointmentBody = z
     officeId: Uuid,
     staffId: Uuid,
     unitId: Uuid.nullable().optional(),
+    programmeId: Uuid.nullable().optional().meta({ description: 'For an office held on a programme (spec 0047 Q26).' }),
     startsOn: Day,
     endsOn: Day.nullable().optional(),
     acting: z.boolean().optional(),
@@ -293,6 +298,7 @@ export const AppointmentRow = z
     office: z.object({ id: Uuid, key: z.string(), name: z.string() }).strict(),
     staff: z.object({ id: Uuid, staffNumber: z.string(), name: z.string() }).strict(),
     unit: UnitRef.nullable(),
+    programme: ProgrammeRef.nullable(),
     startsOn: Day,
     endsOn: Day.nullable(),
     acting: z.boolean(),
@@ -358,6 +364,8 @@ export const OfficeRow = z
     key: z.string(),
     name: z.string(),
     scope: z.enum(['INSTITUTION', 'UNIT']),
+    /** Spec 0047 Q26: held on a programme, not in a unit. Fixed. */
+    onProgramme: z.boolean(),
     singleHolder: z.boolean(),
     role: z.object({ id: Uuid, key: z.string(), name: z.string() }).strict().nullable(),
     unitTypes: z.array(z.string()),
@@ -453,6 +461,10 @@ const APPOINTMENT = [
   'staff.appointment.ends_before_start',
   'staff.appointment.too_far',
   'staff.appointment.unit_required',
+  'staff.appointment.programme_required',
+  'staff.appointment.programme_not_unit',
+  'staff.appointment.programme_closed',
+  'staff.appointment.no_programme',
   'staff.appointment.unit_inactive',
   'staff.appointment.unit_type',
   'staff.appointment.no_unit',
@@ -613,7 +625,7 @@ export const StaffOps = defineOperations({
     body: MakeAppointmentBody,
     success: 201,
     response: AppointmentRow,
-    errors: { 404: ['staff.office_not_found', 'staff.unit_not_found', 'staff.not_found'], 409: ['staff.key_reused'], 422: [...APPOINTMENT] },
+    errors: { 404: ['staff.office_not_found', 'staff.unit_not_found', 'staff.programme_not_found', 'staff.not_found'], 409: ['staff.key_reused'], 422: [...APPOINTMENT] },
   },
   endAppointment: {
     operationId: 'endAppointment',

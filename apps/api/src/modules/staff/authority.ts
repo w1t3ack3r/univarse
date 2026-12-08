@@ -22,6 +22,7 @@ const APPOINTMENT_SELECT = {
   officeId: true,
   staffId: true,
   unitId: true,
+  programmeId: true,
   startsOn: true,
   endsOn: true,
   endedAt: true,
@@ -100,14 +101,14 @@ export class StaffAuthority {
     event:
       | { readonly kind: 'holder_returned'; readonly coveredIds: readonly string[]; readonly returnOn: string }
       | { readonly kind: 'appointment_ended'; readonly coveredId: string; readonly lastDay: string; readonly endedAt?: Date | null }
-      | { readonly kind: 'vacancy_filled'; readonly officeId: string; readonly unitId: string | null; readonly startsOn: string },
+      | { readonly kind: 'vacancy_filled'; readonly officeId: string; readonly unitId: string | null; readonly programmeId: string | null; readonly startsOn: string },
   ): Promise<number> {
     const where =
       event.kind === 'holder_returned'
         ? { coversAppointmentId: { in: [...event.coveredIds] } }
         : event.kind === 'appointment_ended'
           ? { coversAppointmentId: event.coveredId }
-          : { officeId: event.officeId, unitId: event.unitId, coversAppointmentId: null };
+          : { officeId: event.officeId, unitId: event.unitId, programmeId: event.programmeId, coversAppointmentId: null };
     const acting = await tx.appointment.findMany({ where: { ...where, acting: true, cancelledAt: null }, select: APPOINTMENT_SELECT });
     const domainEvent = event.kind === 'vacancy_filled' ? { kind: event.kind, startsOn: event.startsOn } : event;
     const ends = coversToEnd(domainEvent, acting.map(asRef));
@@ -177,6 +178,25 @@ export class StaffAuthority {
       where: { staffId, endedAt: null, OR: [{ endsOn: null }, { endsOn: { gte: calendarDay(day) } }] },
       data: { endsOn: calendarDay(lastDay), endedAt: c.now, endedById: c.actorId, endReason: 'separated' },
     });
+  }
+
+  /**
+   * Spec 0047 Q26: a programme closes from `day`: every current and future appointment on it ends the day before (one not
+   * yet started is cancelled), as a separation's do. The holders go first, taking their covers with them; what's still
+   * running after that (someone acting in a vacancy) is read again, so nothing is ended twice.
+   */
+  async closeProgramme(tx: TenantTx, c: Ctx, programmeId: string, day: string): Promise<void> {
+    for (const acting of [false, true]) {
+      const appointments = await tx.appointment.findMany({
+        where: { programmeId, acting, cancelledAt: null, endedAt: null, OR: [{ endsOn: null }, { endsOn: { gte: calendarDay(day) } }] },
+        orderBy: { id: 'asc' },
+        select: { id: true, startsOn: true },
+      });
+      for (const a of appointments) {
+        if (dayOf(a.startsOn) >= day) await this.cancel(tx, c, a.id, 'programme_closed', 'programme_closed');
+        else await this.end(tx, c, a.id, { lastDay: dayBefore(day), endedAt: null }, 'programme_closed', 'programme_closed');
+      }
+    }
   }
 
   /** Q16: a person leaves a unit: their direct grants on it are revoked from that day (or now, if it's still to come). */

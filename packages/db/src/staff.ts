@@ -18,6 +18,7 @@ export interface ProjectableStaff {
     readonly key: string;
     readonly name: string;
     readonly scope: 'INSTITUTION' | 'UNIT';
+    readonly onProgramme: boolean;
     readonly singleHolder: boolean;
     readonly unitTypes: readonly string[];
     readonly role: string | null;
@@ -75,7 +76,7 @@ export async function projectStaff(tx: TenantTx, tenantId: string, p: Projectabl
     const types = new Map((await tx.unitType.findMany({ where: { key: { in: typeKeys } }, select: { id: true, key: true } })).map((t) => [t.key, t.id]));
     for (const [i, o] of p.offices.entries()) {
       const office = await tx.office.create({
-        data: { tenantId, key: o.key, name: o.name, scope: o.scope, singleHolder: o.singleHolder, roleId: o.role === null ? null : (roles.get(o.role) ?? null), sortOrder: i },
+        data: { tenantId, key: o.key, name: o.name, scope: o.scope, onProgramme: o.onProgramme, singleHolder: o.singleHolder, roleId: o.role === null ? null : (roles.get(o.role) ?? null), sortOrder: i },
         select: { id: true },
       });
       const links = o.unitTypes.flatMap((k) => {

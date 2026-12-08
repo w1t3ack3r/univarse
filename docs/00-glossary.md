@@ -12,7 +12,8 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **ND / HND / NID** | National Diploma / Higher National Diploma / National Innovation Diploma: polytechnic qualifications. ND and HND are separate programmes; HND admission is its own route, never a promotion from ND | `qualification` |
 | **NCE** | Nigeria Certificate in Education: a college of education's three-year qualification, taken in a subject combination | `qualification` |
 | **Dual mandate** | NCCE's 2026 framework: a college of education may run NCE and approved degree programmes side by side | — |
-| **Subject combination** | An NCE student's approved pair of teaching subjects (a major and a minor) | `ProgrammeOption` |
+| **Subject combination** | An NCE student's approved teaching subjects: a first and a second, whose order counts, or one as a double major ([spec 0047](specs/0047-programmes-and-courses.md) Q12) | `ProgrammeOption` |
+| **Teaching subject** | A subject an NCE combination is built from, and the unit that teaches it (spec 0047 Q12) | `TeachingSubject` |
 | **SIWES** | Students Industrial Work Experience Scheme: supervised industrial training, a curriculum requirement (polytechnics above all) | `requirementType = SIWES` |
 | **Teaching Practice** | Supervised classroom teaching, a college of education's curriculum requirement | `requirementType = TEACHING_PRACTICE` |
 | **Rector / Provost** | Chief executive of a polytechnic / college of education (a university's is the Vice-Chancellor) | office |
@@ -100,6 +101,13 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **Status class** | What an employment status does: in service, away, suspended or separated. Chosen when the status is made and never changed once used (spec 0044 Q5) | `EmploymentStatus.statusClass` |
 | **Account hold** | A reason an account is disabled (a suspension, a separation, an administrative hold), kept until lifted; the account comes back as it was only when the last is lifted (spec 0044 Q5) | `AccountHold` (`account_hold`) |
 | **Bearing authority** | Holding a current or future appointment, direct grant or membership. An email change on such an unactivated account waits for a second person (spec 0044 Q10) | — |
+| **Qualification / family** | An award the institution may offer (B.Sc., ND, NCE) / the kind of award it is, which is what a rule reads, never the institution's type ([spec 0047](specs/0047-programmes-and-courses.md) Q3) | `Qualification`, `QualificationFamily` |
+| **Programme** | One award, in one discipline, studied one way. A part-time version is its own programme, and so are the ND and the HND in one discipline (spec 0047 Q5) | `Programme` |
+| **Owner / participant** | The academic or research unit a programme belongs to, whose head has authority over it / a unit that helps teach it, with no authority over it (spec 0047 Q7) | `Programme.ownerId`, `ProgrammeParticipant` |
+| **Entry mode / entry route** | A way into a programme (UTME, Direct Entry, HND Admission) / that mode on one programme, with the level it enters at and the duration from there (spec 0047 Q4, Q9) | `EntryMode`, `ProgrammeEntryRoute` |
+| **Phasing out** | A programme that admits no one while its students finish; closed afterwards, and kept (spec 0047 Q10) | `ProgrammeStatus` |
+| **Accreditation record / standing** | What a regulator decided, as the institution entered it: never edited, voided once if it was a mistake / where the records leave a programme on a day, worked out and never stored (spec 0047 Q14, T47) | `AccreditationRecord`, `standingOn` |
+| **Programme Coordinator** | The first office held on a programme. Its role covers that programme only (spec 0047 Q22, Q26) | `PROGRAMME_COORDINATOR` |
 | **Curriculum version** | A programme's curriculum for an admission cohort: immutable once published; a change is a new version | `CurriculumVersion` |
 | **Equivalence** | An approved, dated declaration that courses count for one another (one-to-one, one-to-many, many-to-one); never inferred from names | `CourseEquivalence` |
 | **Window override** | A calendar window's dates for one faculty or school, department or programme. The most specific one wins | `CalendarWindowOverride` |
