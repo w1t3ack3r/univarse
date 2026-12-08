@@ -80,10 +80,10 @@ UniVarse is organised as **products** that an institution enables and that work 
 
 | Product | Covers |
 |---|---|
-| **Core** (always on) | Identity, roles and MFA · institution structure · academic calendar (sessions, semesters, carryovers, spillovers) · audit · notifications · settings |
+| **Core** (always on) | Identity, roles and MFA · institution structure · programmes and the course catalogue · academic calendar (sessions, semesters, carryovers, spillovers) · audit · notifications · settings |
 | **Admissions** | Cycles, applicant portal, screening, merit lists, offers, CAPS export, enrolment |
 | **Bursary** | Fee schedules, invoices, gateway payments, waivers, reconciliation |
-| **Academics** | Programmes, curriculum, student records, course registration, exam timetable & dockets, score entry & result workflow, GPA/CGPA & standing, clearance, graduation, transcripts, NYSC export |
+| **Academics** | Curriculum, student records, course registration, exam timetable & dockets, score entry & result workflow, GPA/CGPA & standing, clearance, graduation, transcripts, NYSC export |
 | **Teaching & Learning** | Course spaces, materials, announcements, **live lecture engagement** (attendance check-in, polls, Q&A), **assignments** (submission, marking, feedback) |
 | **Assessment (CA CBT)** | Question banks, **continuous-assessment tests** (timed, randomised, integrity-logged, auto-marked where objective), scores flowing into score sheets as CA components. **Examinations are excluded** (§5.5) |
 | **Student Affairs** | Hostel, disciplinary cases, clearance steps |

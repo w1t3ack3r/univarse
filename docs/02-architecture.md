@@ -135,10 +135,11 @@ univarse/
 | `files` | Core | file objects, scanning, presigned URLs | — |
 | `comms` | Helpdesk & Comms | templates, notifications, announcements, outbound email/SMS (via outbox) | everyone (consumer of events) |
 | `helpdesk` | Helpdesk & Comms | tenant-internal tickets, escalation to platform support | identity |
-| `admissions` | Admissions | cycles, applications, O'level, screening, merit lists, offers | curriculum, finance, identity, records |
+| `admissions` | Admissions | cycles, applications, O'level, screening, merit lists, offers | catalogue, finance, identity, records |
 | `finance` | Bursary | fee items, schedules, invoices, ledger, payments, waivers, refunds, reconciliation | records, admissions |
-| `curriculum` | Academics | programmes, courses, curriculum versions, prerequisites | org |
-| `records` | Academics | students, status history, transfers, matric numbers | curriculum, identity |
+| `catalogue` | Core | qualifications, programmes and their options, accreditation records, courses, equivalences ([ADR-041](19-decision-log.md), [spec 0047](specs/0047-programmes-and-courses.md)) | org |
+| `curriculum` | Academics | curriculum versions, elective and prerequisite rules, approvals | catalogue, org |
+| `records` | Academics | students, status history, transfers, matric numbers | catalogue, curriculum, identity |
 | `registration` | Academics | course offerings, course registrations, add/drop, adviser approval | curriculum, calendar, records, finance |
 | `exams` | Academics | exam periods, venues, timetable, invigilation, eligibility, dockets, malpractice | registration |
 | `results` | Academics | assessment schemes, score sheets, workflow, published results, GPA snapshots, amendments | registration, records, domain engines, **assessment (CA scores via event)** |
