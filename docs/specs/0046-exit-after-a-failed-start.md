@@ -1,6 +1,6 @@
 # Spec 0046: a process that can't start always exits
 
-**Status:** **Asked for by the owner on 2026-12-07,** before the next release. Decisions X1 to X6 for approval with the PR.
+**Status:** **Asked for by the owner on 2026-12-07,** before the next release. Decisions X1 to X6 approved by the owner on 2026-12-07; merged in [#225](https://github.com/w1t3ack3r/univarse/pull/225).
 **Phase:** reliability of the API image's three processes: the API, the worker and the platform API ([spec 0013](0013-container-images-scan-sign.md), [spec 0019](0019-local-production-stack.md), [spec 0027](0027-console-shell.md)).
 
 ## Why

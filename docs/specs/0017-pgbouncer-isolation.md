@@ -43,7 +43,7 @@ A survey of the code (2026-10-13) found:
 The owner supports D1–D4 and D6 (review of revision 1); D5 is decided as two profiles.
 
 - **D1, where PgBouncer comes from (revision 4): PgBouncer built from verified upstream source, on distroless.**
-  - **Source:** PgBouncer **1.26.1** (revision 5; revision 4 pinned 1.26.0), from the upstream tarball, checked against its published SHA-256 (`00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9`). The hash is pinned in the Dockerfile; upstream publishes no signature.
+  - **Source:** PgBouncer **1.26.1** (revision 5; revision 4 pinned 1.26.0), from the upstream tarball, checked against its published SHA-256 (`00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9`). The hash is pinned in the Dockerfile; upstream publishes no signature. **Two places to fetch it (2026-12-08):** pgbouncer.org, then, if that download fails, the same file on upstream's GitHub release. The pinned hash is checked whichever served it, and a mismatch fails the build.
   - **Build:** a pinned Debian 13 builder (`debian:trixie-slim` by digest), configured `--without-cares --without-pam --without-ldap --without-systemd`, building only the `pgbouncer` binary.
     - **DNS goes through libevent** (`adns: evdns2`), so c-ares and its three unfixed HIGH findings aren't present.
   - **Runtime:** `gcr.io/distroless/base-debian13:nonroot`, pinned by digest, the same distroless Debian 13 family as the app images.

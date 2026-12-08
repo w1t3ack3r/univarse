@@ -60,7 +60,7 @@ flowchart TB
 
 **PgBouncer** ([spec 0017](specs/0017-pgbouncer-isolation.md)) isn't in compose. `tools/pgbouncer/run.mjs` runs it, the same script CI uses:
 
-- **The image:** `infra/docker/pgbouncer.Dockerfile`, PgBouncer built from the verified upstream source on distroless. It is gated by Trivy, a CPE inventory and Grype (CI job `pgbouncer-image`, [09 §2.3](09-container-security.md)).
+- **The image:** `infra/docker/pgbouncer.Dockerfile`, PgBouncer built from the verified upstream source on distroless (from pgbouncer.org, or upstream's GitHub release if that download fails; one pinned checksum for both). It is gated by Trivy, a CPE inventory and Grype (CI job `pgbouncer-image`, [09 §2.3](09-container-security.md)).
 - **Its configuration:** `pnpm db:setup` writes the git-ignored `.pgbouncer/`:
   - the owner-only auth file;
   - two profiles that differ only in `default_pool_size`: **probe**, 2 (sharing and saturation made certain), and **suite**, 10 (matching each client's pool, [ADR-026](19-decision-log.md));

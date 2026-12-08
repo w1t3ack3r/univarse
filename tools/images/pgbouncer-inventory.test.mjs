@@ -2,6 +2,7 @@
 // for its intended reason; the clean case is the control. Run: node --test tools/images/pgbouncer-inventory.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   buildInventory,
@@ -9,6 +10,7 @@ import {
   checkInventory,
   debianUpstream,
   debPurl,
+  DOCKERFILE,
   LIBEVENT_PKG,
   parseControl,
   parseVersionOutput,
@@ -387,4 +389,17 @@ test('[PB10] archive: an unowned link whose target hides a fake `path=` record i
     checkFacts(facts, base, pins),
     /etc\/unowned-link is a link in the image that is neither the base's nor an expected addition/,
   );
+});
+
+test('[D1] the source comes from pgbouncer.org or its GitHub release, and one pinned checksum guards both', () => {
+  const text = readFileSync(new URL(`../../${DOCKERFILE}`, import.meta.url), 'utf8');
+  const order = [
+    'fetch "https://www.pgbouncer.org/downloads/files/',
+    '|| fetch "https://github.com/pgbouncer/pgbouncer/releases/download/',
+    '&& echo "${PGBOUNCER_SHA256}  pgbouncer.tgz" | sha256sum -c -',
+    '&& tar -xzf pgbouncer.tgz',
+  ].map((part) => text.indexOf(part));
+  assert.ok(order.every((at) => at > 0), `a step is missing: ${order.join(', ')}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the checksum must come after both downloads');
+  assert.equal(text.match(/curl /g).length, 2, 'one apt package and one curl call, inside fetch()');
 });
