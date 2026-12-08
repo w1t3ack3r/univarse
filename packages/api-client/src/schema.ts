@@ -534,6 +534,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Courses by code, a page at a time; every course in the institution */
+        get: operations["listCourses"];
+        put?: never;
+        /** Add a course (Idempotency-Key required; a replay answers with the same one) */
+        post: operations["createCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One course, today or as it was on a day */
+        get: operations["getCourse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a course’s facts or its owner, or correct a code no record depends on */
+        patch: operations["updateCourse"];
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A course’s changes, newest first; who and why only for those who may change it */
+        get: operations["getCourseHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a retired course back, under an active owner */
+        post: operations["reactivateCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a course: it stays readable and keeps its code */
+        post: operations["retireCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equivalences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course equivalences, newest first: approved ones for everyone, proposals where your permission covers a course */
+        get: operations["listEquivalences"];
+        put?: never;
+        /** Propose an equivalence for someone else to decide (Idempotency-Key required; a replay answers with the same one) */
+        post: operations["proposeEquivalence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equivalences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One equivalence */
+        get: operations["getEquivalence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equivalences/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the academic body’s approval of what waits: the equivalence, or its end. Never your own proposal */
+        post: operations["approveEquivalence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equivalences/{id}/propose-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose ending an approved equivalence from a session, for someone else to decide */
+        post: operations["proposeEquivalenceEnd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equivalences/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn down what waits, with a reason. Never your own proposal */
+        post: operations["rejectEquivalence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/equivalences/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back your own proposal while it waits */
+        post: operations["withdrawEquivalence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exports": {
         parameters: {
             query?: never;
@@ -7850,6 +8040,3466 @@ export interface operations {
                         status?: 428;
                         /** @enum {unknown} */
                         code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listCourses: {
+        parameters: {
+            query?: {
+                /** @description Courses whose title or code contains this; `csc101` finds CSC 101. */
+                q?: string;
+                /** @description Owned by this unit or one under it. */
+                unitId?: string;
+                levelId?: string;
+                tagId?: string;
+                /** @description Its usual semester. */
+                semester?: "1" | "2" | "3";
+                /** @description Left out: active courses. */
+                status?: "ACTIVE" | "RETIRED";
+                /** @description Opaque: the `nextCursor` of the previous page. */
+                cursor?: string;
+                /** @description Rows per page, 1–200. Default 50. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            level: {
+                                /** Format: uuid */
+                                id: string;
+                                key: string;
+                                name: string;
+                            } | null;
+                            usualSemester: number | null;
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                            tags: {
+                                /** Format: uuid */
+                                id: string;
+                                key: string;
+                                name: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                        }[];
+                        page: {
+                            nextCursor: string | null;
+                            limit: number;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description However it’s written: `csc-101` and `CSC101` are CSC 101. */
+                    code: string;
+                    title: string;
+                    description?: string | null;
+                    /** @description A whole number from 0 to 60. */
+                    creditUnits: number;
+                    levelId?: string | null;
+                    usualSemester?: number | null;
+                    /**
+                     * Format: uuid
+                     * @description Any active unit except the institution itself.
+                     */
+                    ownerId: string;
+                    tagIds?: string[];
+                    contactHours?: {
+                        /** @enum {string} */
+                        component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                        /** @description Above 0, with one decimal place at most: `1.5`. */
+                        hours: string;
+                        /** @enum {string} */
+                        per: "WEEK" | "SEMESTER";
+                    }[];
+                    /** @description Today in Africa/Lagos if left out; never in the future. */
+                    effectiveFrom?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        title: string;
+                        description: string | null;
+                        creditUnits: number;
+                        level: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        } | null;
+                        usualSemester: number | null;
+                        owner: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                        };
+                        tags: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        }[];
+                        contactHours: {
+                            /** @enum {string} */
+                            component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                            hours: string;
+                            /** @enum {string} */
+                            per: "WEEK" | "SEMESTER";
+                        }[];
+                        /** @enum {string} */
+                        status: "ACTIVE" | "RETIRED";
+                        asAt: string | null;
+                        codeLocked: boolean;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        createdOn: string;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        lastChangedOn: string;
+                        version: number;
+                        can: {
+                            manage: boolean;
+                            proposeEquivalence: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.level_not_found, catalogue.tag_not_found, catalogue.unit_not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "catalogue.level_not_found" | "catalogue.tag_not_found" | "catalogue.unit_not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.code_taken, catalogue.key_reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.code_taken" | "catalogue.key_reused";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.code_invalid, catalogue.course.hours_invalid, catalogue.course.hours_repeated, catalogue.course.level_archived, catalogue.course.limit_reached, catalogue.course.owner_inactive, catalogue.course.owner_root, catalogue.course.semester_invalid, catalogue.course.tag_archived, catalogue.course.units_invalid, catalogue.effective_date_future, catalogue.effective_date_invalid, catalogue.effective_date_out_of_order */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.code_invalid" | "catalogue.course.hours_invalid" | "catalogue.course.hours_repeated" | "catalogue.course.level_archived" | "catalogue.course.limit_reached" | "catalogue.course.owner_inactive" | "catalogue.course.owner_root" | "catalogue.course.semester_invalid" | "catalogue.course.tag_archived" | "catalogue.course.units_invalid" | "catalogue.effective_date_future" | "catalogue.effective_date_invalid" | "catalogue.effective_date_out_of_order";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCourse: {
+        parameters: {
+            query?: {
+                /** @description The course as it was on this day (Q18). */
+                asAt?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The course’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        title: string;
+                        description: string | null;
+                        creditUnits: number;
+                        level: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        } | null;
+                        usualSemester: number | null;
+                        owner: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                        };
+                        tags: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        }[];
+                        contactHours: {
+                            /** @enum {string} */
+                            component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                            hours: string;
+                            /** @enum {string} */
+                            per: "WEEK" | "SEMESTER";
+                        }[];
+                        /** @enum {string} */
+                        status: "ACTIVE" | "RETIRED";
+                        asAt: string | null;
+                        codeLocked: boolean;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        createdOn: string;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        lastChangedOn: string;
+                        version: number;
+                        can: {
+                            manage: boolean;
+                            proposeEquivalence: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.not_yet, resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.not_yet" | "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.effective_date_future, catalogue.effective_date_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.effective_date_future" | "catalogue.effective_date_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateCourse: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The course’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A correction, until a record depends on the code. */
+                    code?: string;
+                    title?: string;
+                    description?: string | null;
+                    /** @description A whole number from 0 to 60. */
+                    creditUnits?: number;
+                    levelId?: string | null;
+                    usualSemester?: number | null;
+                    /**
+                     * Format: uuid
+                     * @description Another owner needs your permission on both units.
+                     */
+                    ownerId?: string;
+                    /** @description All of them: what isn’t listed is taken off. */
+                    tagIds?: string[];
+                    /** @description All of them: what isn’t listed is taken off. */
+                    contactHours?: {
+                        /** @enum {string} */
+                        component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                        /** @description Above 0, with one decimal place at most: `1.5`. */
+                        hours: string;
+                        /** @enum {string} */
+                        per: "WEEK" | "SEMESTER";
+                    }[];
+                    /** @description Today in Africa/Lagos if left out; never in the future. */
+                    effectiveFrom?: string;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        title: string;
+                        description: string | null;
+                        creditUnits: number;
+                        level: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        } | null;
+                        usualSemester: number | null;
+                        owner: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                        };
+                        tags: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        }[];
+                        contactHours: {
+                            /** @enum {string} */
+                            component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                            hours: string;
+                            /** @enum {string} */
+                            per: "WEEK" | "SEMESTER";
+                        }[];
+                        /** @enum {string} */
+                        status: "ACTIVE" | "RETIRED";
+                        asAt: string | null;
+                        codeLocked: boolean;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        createdOn: string;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        lastChangedOn: string;
+                        version: number;
+                        can: {
+                            manage: boolean;
+                            proposeEquivalence: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.level_not_found, catalogue.tag_not_found, catalogue.unit_not_found, resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "catalogue.level_not_found" | "catalogue.tag_not_found" | "catalogue.unit_not_found" | "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.code_locked, catalogue.course.code_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.code_locked" | "catalogue.course.code_taken";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.code_invalid, catalogue.course.hours_invalid, catalogue.course.hours_repeated, catalogue.course.level_archived, catalogue.course.owner_inactive, catalogue.course.owner_root, catalogue.course.retired, catalogue.course.semester_invalid, catalogue.course.tag_archived, catalogue.course.units_invalid, catalogue.effective_date_future, catalogue.effective_date_invalid, catalogue.effective_date_out_of_order */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.code_invalid" | "catalogue.course.hours_invalid" | "catalogue.course.hours_repeated" | "catalogue.course.level_archived" | "catalogue.course.owner_inactive" | "catalogue.course.owner_root" | "catalogue.course.retired" | "catalogue.course.semester_invalid" | "catalogue.course.tag_archived" | "catalogue.course.units_invalid" | "catalogue.effective_date_future" | "catalogue.effective_date_invalid" | "catalogue.effective_date_out_of_order";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCourseHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The course’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            kinds: ("CREATED" | "RETITLED" | "DESCRIBED" | "UNITS_CHANGED" | "LEVEL_CHANGED" | "SEMESTER_CHANGED" | "CODE_CORRECTED" | "OWNER_CHANGED" | "TAGS_CHANGED" | "CONTACT_HOURS_CHANGED" | "RETIRED" | "REACTIVATED")[];
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            effectiveFrom: string;
+                            /** Format: date-time */
+                            recordedAt: string;
+                            state: {
+                                code: string;
+                                title: string;
+                                description: string | null;
+                                creditUnits: number;
+                                level: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    key: string;
+                                    name: string;
+                                } | null;
+                                usualSemester: number | null;
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    code: string | null;
+                                };
+                                tags: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    key: string;
+                                    name: string;
+                                }[];
+                                contactHours: {
+                                    /** @enum {string} */
+                                    component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                                    hours: string;
+                                    /** @enum {string} */
+                                    per: "WEEK" | "SEMESTER";
+                                }[];
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            actor: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            reason: string | null;
+                        }[];
+                        detailed: boolean;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reactivateCourse: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The course’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description A new owner, when the one it had isn’t active.
+                     */
+                    ownerId?: string;
+                    /** @description Today in Africa/Lagos if left out; never in the future. */
+                    effectiveFrom?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        title: string;
+                        description: string | null;
+                        creditUnits: number;
+                        level: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        } | null;
+                        usualSemester: number | null;
+                        owner: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                        };
+                        tags: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        }[];
+                        contactHours: {
+                            /** @enum {string} */
+                            component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                            hours: string;
+                            /** @enum {string} */
+                            per: "WEEK" | "SEMESTER";
+                        }[];
+                        /** @enum {string} */
+                        status: "ACTIVE" | "RETIRED";
+                        asAt: string | null;
+                        codeLocked: boolean;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        createdOn: string;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        lastChangedOn: string;
+                        version: number;
+                        can: {
+                            manage: boolean;
+                            proposeEquivalence: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.unit_not_found, resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "catalogue.unit_not_found" | "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.not_retired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.not_retired";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.owner_inactive, catalogue.course.owner_root, catalogue.effective_date_future, catalogue.effective_date_invalid, catalogue.effective_date_out_of_order */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.owner_inactive" | "catalogue.course.owner_root" | "catalogue.effective_date_future" | "catalogue.effective_date_invalid" | "catalogue.effective_date_out_of_order";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    retireCourse: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The course’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Today in Africa/Lagos if left out; never in the future. */
+                    effectiveFrom?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        title: string;
+                        description: string | null;
+                        creditUnits: number;
+                        level: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        } | null;
+                        usualSemester: number | null;
+                        owner: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                        };
+                        tags: {
+                            /** Format: uuid */
+                            id: string;
+                            key: string;
+                            name: string;
+                        }[];
+                        contactHours: {
+                            /** @enum {string} */
+                            component: "THEORY" | "TUTORIAL" | "PRACTICAL" | "WORKSHOP" | "LABORATORY" | "STUDIO" | "FIELDWORK";
+                            hours: string;
+                            /** @enum {string} */
+                            per: "WEEK" | "SEMESTER";
+                        }[];
+                        /** @enum {string} */
+                        status: "ACTIVE" | "RETIRED";
+                        asAt: string | null;
+                        codeLocked: boolean;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        createdOn: string;
+                        /** @description A calendar day, YYYY-MM-DD. */
+                        lastChangedOn: string;
+                        version: number;
+                        can: {
+                            manage: boolean;
+                            proposeEquivalence: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course.already_retired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course.already_retired";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.effective_date_future, catalogue.effective_date_invalid, catalogue.effective_date_out_of_order */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.effective_date_future" | "catalogue.effective_date_invalid" | "catalogue.effective_date_out_of_order";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listEquivalences: {
+        parameters: {
+            query?: {
+                /** @description Those with this course on either side. */
+                courseId?: string;
+                /** @description Waiting for a decision; approved and not ended; ended from a session; rejected or withdrawn. Left out: all but the last. */
+                show?: "WAITING" | "APPROVED" | "ENDED" | "TURNED_DOWN";
+                /** @description Opaque: the `nextCursor` of the previous page. */
+                cursor?: string;
+                /** @description Rows per page, 1–200. Default 50. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            passed: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                creditUnits: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    code: string | null;
+                                };
+                            }[];
+                            countsAs: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                creditUnits: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    code: string | null;
+                                };
+                            }[];
+                            oneWay: boolean;
+                            passedUnits: number;
+                            countsAsUnits: number;
+                            appliesFrom: string;
+                            endsFrom: string | null;
+                            programmes: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string | null;
+                                name: string;
+                            }[];
+                            approval: {
+                                body: string;
+                                /** @description A calendar day, YYYY-MM-DD. */
+                                decidedOn: string;
+                                reference: string | null;
+                            } | null;
+                            end: {
+                                body: string;
+                                /** @description A calendar day, YYYY-MM-DD. */
+                                decidedOn: string;
+                                reference: string | null;
+                            } | null;
+                            detailed: boolean;
+                            proposals: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "APPROVAL" | "END";
+                                /** @enum {string} */
+                                status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                                endsFrom: string | null;
+                                reason: string;
+                                proposedBy: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                } | null;
+                                /** Format: date-time */
+                                proposedAt: string;
+                                decidedBy: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                } | null;
+                                decidedAt: string | null;
+                                rejectionReason: string | null;
+                            }[];
+                            version: number;
+                            can: {
+                                withdraw: boolean;
+                                proposeEnd: boolean;
+                                decide: boolean;
+                            };
+                        }[];
+                        page: {
+                            nextCursor: string | null;
+                            limit: number;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    proposeEquivalence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    passed: string[];
+                    countsAs: string[];
+                    oneWay: boolean;
+                    /** @description Two years in a row: 2025/2026. */
+                    appliesFrom: string;
+                    /** @description Only for these programmes. Left out or empty: every programme. */
+                    programmeIds?: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                        passed: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        countsAs: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        oneWay: boolean;
+                        passedUnits: number;
+                        countsAsUnits: number;
+                        appliesFrom: string;
+                        endsFrom: string | null;
+                        programmes: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string | null;
+                            name: string;
+                        }[];
+                        approval: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        end: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        detailed: boolean;
+                        proposals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "APPROVAL" | "END";
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            endsFrom: string | null;
+                            reason: string;
+                            proposedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: date-time */
+                            proposedAt: string;
+                            decidedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            decidedAt: string | null;
+                            rejectionReason: string | null;
+                        }[];
+                        version: number;
+                        can: {
+                            withdraw: boolean;
+                            proposeEnd: boolean;
+                            decide: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.course_not_found, catalogue.programme_not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "catalogue.course_not_found" | "catalogue.programme_not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.duplicate, catalogue.key_reused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.duplicate" | "catalogue.key_reused";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.course_repeated, catalogue.equivalence.programme_repeated, catalogue.equivalence.several_to_several, catalogue.session_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.course_repeated" | "catalogue.equivalence.programme_repeated" | "catalogue.equivalence.several_to_several" | "catalogue.session_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getEquivalence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The equivalence’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                        passed: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        countsAs: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        oneWay: boolean;
+                        passedUnits: number;
+                        countsAsUnits: number;
+                        appliesFrom: string;
+                        endsFrom: string | null;
+                        programmes: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string | null;
+                            name: string;
+                        }[];
+                        approval: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        end: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        detailed: boolean;
+                        proposals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "APPROVAL" | "END";
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            endsFrom: string | null;
+                            reason: string;
+                            proposedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: date-time */
+                            proposedAt: string;
+                            decidedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            decidedAt: string | null;
+                            rejectionReason: string | null;
+                        }[];
+                        version: number;
+                        can: {
+                            withdraw: boolean;
+                            proposeEnd: boolean;
+                            decide: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approveEquivalence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The equivalence’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The academic body that decided, such as Senate. */
+                    body: string;
+                    /** @description A calendar day, YYYY-MM-DD. */
+                    decidedOn: string;
+                    reference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                        passed: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        countsAs: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        oneWay: boolean;
+                        passedUnits: number;
+                        countsAsUnits: number;
+                        appliesFrom: string;
+                        endsFrom: string | null;
+                        programmes: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string | null;
+                            name: string;
+                        }[];
+                        approval: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        end: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        detailed: boolean;
+                        proposals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "APPROVAL" | "END";
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            endsFrom: string | null;
+                            reason: string;
+                            proposedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: date-time */
+                            proposedAt: string;
+                            decidedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            decidedAt: string | null;
+                            rejectionReason: string | null;
+                        }[];
+                        version: number;
+                        can: {
+                            withdraw: boolean;
+                            proposeEnd: boolean;
+                            decide: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.not_waiting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.not_waiting";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.decided_future, catalogue.equivalence.decided_invalid, catalogue.equivalence.own_proposal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.decided_future" | "catalogue.equivalence.decided_invalid" | "catalogue.equivalence.own_proposal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    proposeEquivalenceEnd: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The equivalence’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The first session it no longer applies in: 2027/2028. */
+                    endsFrom: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                        passed: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        countsAs: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        oneWay: boolean;
+                        passedUnits: number;
+                        countsAsUnits: number;
+                        appliesFrom: string;
+                        endsFrom: string | null;
+                        programmes: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string | null;
+                            name: string;
+                        }[];
+                        approval: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        end: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        detailed: boolean;
+                        proposals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "APPROVAL" | "END";
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            endsFrom: string | null;
+                            reason: string;
+                            proposedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: date-time */
+                            proposedAt: string;
+                            decidedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            decidedAt: string | null;
+                            rejectionReason: string | null;
+                        }[];
+                        version: number;
+                        can: {
+                            withdraw: boolean;
+                            proposeEnd: boolean;
+                            decide: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.end_waiting, catalogue.equivalence.ended, catalogue.equivalence.not_approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.end_waiting" | "catalogue.equivalence.ended" | "catalogue.equivalence.not_approved";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.end_before_start, catalogue.session_invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.end_before_start" | "catalogue.session_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rejectEquivalence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The equivalence’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                        passed: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        countsAs: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        oneWay: boolean;
+                        passedUnits: number;
+                        countsAsUnits: number;
+                        appliesFrom: string;
+                        endsFrom: string | null;
+                        programmes: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string | null;
+                            name: string;
+                        }[];
+                        approval: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        end: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        detailed: boolean;
+                        proposals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "APPROVAL" | "END";
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            endsFrom: string | null;
+                            reason: string;
+                            proposedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: date-time */
+                            proposedAt: string;
+                            decidedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            decidedAt: string | null;
+                            rejectionReason: string | null;
+                        }[];
+                        version: number;
+                        can: {
+                            withdraw: boolean;
+                            proposeEnd: boolean;
+                            decide: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.not_waiting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.not_waiting";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.own_proposal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.own_proposal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    withdrawEquivalence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The equivalence’s id. A malformed id, an unknown one, or one you may not act on is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                        passed: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        countsAs: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            title: string;
+                            creditUnits: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "RETIRED";
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                code: string | null;
+                            };
+                        }[];
+                        oneWay: boolean;
+                        passedUnits: number;
+                        countsAsUnits: number;
+                        appliesFrom: string;
+                        endsFrom: string | null;
+                        programmes: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string | null;
+                            name: string;
+                        }[];
+                        approval: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        end: {
+                            body: string;
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                        } | null;
+                        detailed: boolean;
+                        proposals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "APPROVAL" | "END";
+                            /** @enum {string} */
+                            status: "PROPOSED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+                            endsFrom: string | null;
+                            reason: string;
+                            proposedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: date-time */
+                            proposedAt: string;
+                            decidedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            decidedAt: string | null;
+                            rejectionReason: string | null;
+                        }[];
+                        version: number;
+                        can: {
+                            withdraw: boolean;
+                            proposeEnd: boolean;
+                            decide: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.not_waiting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.not_waiting";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description catalogue.equivalence.not_proposer */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "catalogue.equivalence.not_proposer";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
                     } & components["schemas"]["Problem"];
                 };
             };

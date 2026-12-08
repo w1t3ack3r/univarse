@@ -78,7 +78,7 @@ export class CatalogueSettingsService implements OnModuleInit {
     private readonly unitUses: UnitUses,
   ) {}
 
-  /** Q27: a unit that teaches a subject, or owns or takes part in a programme that isn't closed, isn't archived. */
+  /** Q27: a unit that teaches a subject, or owns or takes part in a programme that isn't closed, or owns an active course, isn't archived. */
   onModuleInit(): void {
     this.unitUses.register({
       module: 'catalogue',
@@ -89,6 +89,7 @@ export class CatalogueSettingsService implements OnModuleInit {
           one: 'programme it takes part in',
           many: 'programmes it takes part in',
         },
+        { count: await tx.course.count({ where: { ownerId: unitId, status: 'ACTIVE' } }), one: 'course', many: 'courses' },
         { count: await tx.teachingSubject.count({ where: { unitId, status: 'ACTIVE' } }), one: 'teaching subject', many: 'teaching subjects' },
       ],
     });

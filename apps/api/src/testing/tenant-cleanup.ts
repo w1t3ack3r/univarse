@@ -40,6 +40,14 @@ const TENANT_TABLES = [
   'employment_type',
   'employment_status',
   // Spec 0047: the catalogue (a programme's code reservations go with it).
+  'course_equivalence_decision',
+  'course_equivalence_programme',
+  'course_equivalence_course',
+  'course_equivalence',
+  'course_change',
+  'course_contact_hours',
+  'course_tag_link',
+  'course',
   'accreditation_record',
   'programme_change',
   'programme_progression',
@@ -75,12 +83,12 @@ export interface CleanupUrls {
 
 /**
  * Removes the test institutions whose slug starts with `prefix`. A prefix is required and must look like a test's
- * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`, `stf-`, `sim-`, `cat-`,
+ * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`, `stf-`, `sim-`, `cat-`, `crs-`,
  * `key-`, `iso-`, `cache-`, `bk-`), or be a test drill's whole slug, whose year is in the 9000s: nothing else is ever pruned, a
  * drill someone ran least of all. Returns how many were removed.
  */
 export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promise<number> {
-  if (!/^((e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf|sim|cat|key|iso|cache|bk)-[a-z0-9-]*|shred-drill-9\d{7})$/.test(prefix))
+  if (!/^((e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf|sim|cat|crs|key|iso|cache|bk)-[a-z0-9-]*|shred-drill-9\d{7})$/.test(prefix))
     throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
   if (!urls.platformMigratorUrl || !urls.tenantMigratorUrl) return 0;
   const platform = createPlatformClient(urls.platformMigratorUrl);

@@ -3,181 +3,13 @@
  * Programme Coordinator and a unit's uses, against the real database through the tenant API. Every response is checked
  * against the OpenAPI document. Institutions here are their own (slug `cat-…`), removed at the end as the migrator.
  */
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { keyProviderFrom, provisionTenantKey } from '@univarse/crypto';
-import {
-  createPlatformClient,
-  createTenantShardClient,
-  forTenant,
-  projectCatalogue,
-  projectStaff,
-  projectUnitTypes,
-  seedTenantBase,
-  withTenantTx,
-  type PlatformClient,
-  type TenantShardClient,
-} from '@univarse/db';
-import { addDays, catalogueProjection, lagosToday, staffProjection, TEMPLATES, type TemplateId } from '@univarse/domain';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { projectCatalogue, withTenantTx } from '@univarse/db';
+import { catalogueProjection, TEMPLATES } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../../bootstrap.js';
-import { loadConfig } from '../../config/config.js';
-import { attachConformance } from '../../testing/conformance.js';
-import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-helpers.js';
-import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
-import { hashPassword } from '../identity/password.js';
+import { app, appShard, call, daysAgo, daysAhead, db, ids, institution, key, ok, person, poolId, refused, shard, signIn, staff, startCatalogueTests, stopCatalogueTests, today, unit, type Inst, type Res } from '../../testing/catalogue-harness.js';
 import { loadGrants } from '../identity/session.service.js';
 import { AccreditationService } from './accreditation.service.js';
-
-const rootEnv = new URL('../../../../../.env', import.meta.url);
-if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
-
-const PREFIX = 'cat-';
-const PASSWORD = 'Correct-Horse-Battery-9';
-
-let app: NestFastifyApplication;
-let migrator: PlatformClient;
-/** The tenant pool as the migrator (fixtures), and as the app's own role. */
-let shard: TenantShardClient;
-let appShard: TenantShardClient;
-let poolId: string;
-
-const today = () => lagosToday(new Date());
-const daysAgo = (n: number) => addDays(today(), -n);
-const daysAhead = (n: number) => addDays(today(), n);
-
-interface Res {
-  status: number;
-  headers: Record<string, string | string[] | number | undefined>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test convenience: responses are read field by field
-  body: any;
-  setCookie: string[];
-}
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
-
-async function call(host: string, method: Method, url: string, opts: { cookie?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<Res> {
-  const res = await app
-    .getHttpAdapter()
-    .getInstance()
-    .inject({
-      method,
-      url,
-      remoteAddress: `127.${String(randomInt(1, 255))}.${String(randomInt(0, 255))}.${String(randomInt(1, 255))}`,
-      headers: {
-        host,
-        ...(method === 'GET' ? {} : { 'sec-fetch-site': 'same-origin' }),
-        ...(opts.cookie ? { cookie: opts.cookie } : {}),
-        ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}),
-        ...opts.headers,
-      },
-      ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
-    });
-  const set = res.headers['set-cookie'];
-  return { status: res.statusCode, headers: res.headers, body: res.body ? JSON.parse(res.body) : {}, setCookie: Array.isArray(set) ? set : set ? [set] : [] };
-}
-const cookie = (r: Res, name: string) => (r.setCookie.find((c) => c.startsWith(`${name}=`) && c.length > name.length + 10) ?? '').split(';')[0] ?? '';
-
-interface Inst {
-  id: string;
-  host: string;
-  root: string;
-  types: Map<string, string>;
-  roles: Map<string, string>;
-  qualifications: Map<string, string>;
-  modes: Map<string, string>;
-  office: string;
-  /** The IT Admin's session, stepped up. */
-  admin: string;
-  adminId: string;
-  units: Record<string, string>;
-}
-const db = (i: { id: string }) => forTenant(shard, i.id);
-const ids = (rows: readonly { id: string; key: string }[]) => new Map(rows.map((r) => [r.key, r.id]));
-
-async function institution(template: TemplateId = 'university'): Promise<Inst> {
-  const slug = `${PREFIX}${randomBytes(4).toString('hex')}`;
-  const host = `${slug}.univarse.localhost`;
-  const type = TEMPLATES[template].forType;
-  const t = await migrator.tenant.create({ data: { slug, legalName: `Catalogue Test ${slug}`, shortName: 'CTI', type, ownership: 'PRIVATE', status: 'ACTIVE', shardId: poolId }, select: { id: true } });
-  await migrator.tenantDomain.create({ data: { tenantId: t.id, hostname: host, kind: 'SUBDOMAIN', verifiedAt: new Date() } });
-  await provisionTenantKey(migrator, keyProviderFrom(loadConfig({ ...process.env, NODE_ENV: 'test' })), t.id);
-  const { profile } = TEMPLATES[template];
-  const roles = await withTenantTx(shard, t.id, async (tx) => {
-    const r = await seedTenantBase(tx, t.id, `Catalogue Test ${slug}`);
-    await projectUnitTypes(tx, t.id, profile.unitTypes);
-    await projectStaff(tx, t.id, staffProjection(profile));
-    await projectCatalogue(tx, t.id, catalogueProjection(profile));
-    return r;
-  });
-  const d = db(t);
-  const key = { select: { id: true, key: true } } as const;
-  const i: Inst = {
-    id: t.id,
-    host,
-    root: (await d.orgUnit.findFirstOrThrow({ where: { parentId: null }, select: { id: true } })).id,
-    types: ids(await d.unitType.findMany(key)),
-    roles,
-    qualifications: ids(await d.qualification.findMany(key)),
-    modes: ids(await d.entryMode.findMany(key)),
-    office: (await d.office.findUniqueOrThrow({ where: { tenantId_key: { tenantId: t.id, key: 'programme_coordinator' } }, select: { id: true } })).id,
-    admin: '',
-    adminId: '',
-    units: {},
-  };
-  const admin = await person(i, 'INSTITUTION_ADMIN');
-  i.adminId = admin.id;
-  i.admin = admin.session;
-  const group = i.types.has('faculty') ? 'faculty' : 'school';
-  i.units.sci = await unit(i, i.root, group, 'Science', 'SCI');
-  i.units.csc = await unit(i, i.units.sci, 'department', 'Computer Science', 'CSC');
-  i.units.phy = await unit(i, i.units.sci, 'department', 'Physics', 'PHY');
-  i.units.arts = await unit(i, i.root, group, 'Arts', 'ART');
-  i.units.eng = await unit(i, i.units.arts, 'department', 'English', 'ENG');
-  i.units.reg = await unit(i, i.root, 'directorate', 'Registry', 'REG');
-  return i;
-}
-
-const key = () => ({ 'idempotency-key': randomUUID() });
-const ok = (r: Res, status = 200): Res => {
-  expect(r.status, JSON.stringify(r.body)).toBe(status);
-  return r;
-};
-const refused = (r: Res, status: number, code: string) => expect([r.status, r.body.code], JSON.stringify(r.body)).toEqual([status, code]);
-
-async function unit(i: Inst, parentId: string, type: string, name: string, code: string): Promise<string> {
-  return ok(await call(i.host, 'POST', '/api/v1/org/units', { cookie: i.admin, headers: key(), body: { parentId, typeId: i.types.get(type), name, code } }), 201).body.id as string;
-}
-
-/** Someone with a role at the institution, or on a unit, signed in and stepped up. */
-async function person(i: Pick<Inst, 'id' | 'host' | 'roles'>, role: string | null, unitId?: string): Promise<{ id: string; session: string }> {
-  const username = `CP-${randomBytes(3).toString('hex').toUpperCase()}`;
-  const u = await db(i).userAccount.create({
-    data: { tenantId: i.id, username, displayName: `Person ${username}`, status: 'ACTIVE', email: `${username.toLowerCase()}@test.local`, passwordHash: await hashPassword(PASSWORD) },
-    select: { id: true },
-  });
-  if (role) await db(i).roleAssignment.create({ data: { tenantId: i.id, userId: u.id, roleId: i.roles.get(role) ?? '', ...(unitId ? { scopeType: 'ORG_UNIT', scopeId: unitId } : { scopeType: 'INSTITUTION' }) } });
-  return { id: u.id, session: await signIn(i, u.id, username) };
-}
-
-async function signIn(i: Pick<Inst, 'id' | 'host'>, userId: string, username: string, stepUp = true): Promise<string> {
-  const secret = await enrolTestTotp(shard, i.id, userId);
-  const login = ok(await call(i.host, 'POST', '/api/v1/auth/login', { body: { username, password: PASSWORD } }));
-  await resetReplayGuard(shard, i.id, userId);
-  const v = ok(await call(i.host, 'POST', '/api/v1/auth/mfa/verify', { cookie: cookie(login, '__Host-uv_mfa'), body: { code: totpCode(secret) } }));
-  if (!stepUp) return cookie(v, '__Host-uv_sid');
-  await resetReplayGuard(shard, i.id, userId);
-  return cookie(ok(await call(i.host, 'POST', '/api/v1/auth/step-up', { cookie: cookie(v, '__Host-uv_sid'), body: { password: PASSWORD, code: totpCode(secret) } })), '__Host-uv_sid');
-}
-
-/** A staff member in `unitId`, whose account is activated. */
-async function staff(i: Inst, unitId: string): Promise<{ id: string; userId: string; username: string }> {
-  const staffNumber = `CT/${randomBytes(4).toString('hex').toUpperCase()}`;
-  const r = ok(await call(i.host, 'POST', '/api/v1/staff', { cookie: i.admin, headers: key(), body: { staffNumber, surname: 'Test', firstName: 'Ada', primaryUnitId: unitId, email: `${randomBytes(4).toString('hex')}@staff.test` } }), 201);
-  const { userId } = await db(i).staffProfile.findUniqueOrThrow({ where: { id: r.body.id as string }, select: { userId: true } });
-  const { username } = await db(i).userAccount.update({ where: { id: userId }, data: { passwordHash: await hashPassword(PASSWORD), status: 'ACTIVE' }, select: { username: true } });
-  return { id: r.body.id as string, userId, username };
-}
 
 let named = 0;
 type Body = Record<string, unknown>;
@@ -212,22 +44,13 @@ let poly: Inst;
 let coe: Inst;
 
 beforeAll(async () => {
-  migrator = createPlatformClient(process.env.PLATFORM_MIGRATOR_URL!);
-  shard = createTenantShardClient(process.env.TENANT_POOL_01_MIGRATOR_URL!);
-  appShard = createTenantShardClient(process.env.TENANT_POOL_01_DATABASE_URL!);
-  poolId = (await migrator.shard.findUniqueOrThrow({ where: { name: 'pool-01' }, select: { id: true } })).id;
-  app = await createApp(loadConfig({ ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'silent' }));
-  attachConformance(app.getHttpAdapter().getInstance());
+  await startCatalogueTests('cat-');
   uni = await institution('university');
   poly = await institution('polytechnic');
   coe = await institution('college-of-education');
 }, 180_000);
 
-afterAll(async () => {
-  await Promise.all([shard.$disconnect(), appShard.$disconnect(), migrator.$disconnect()]);
-  await pruneTestTenants({ platformMigratorUrl: process.env.PLATFORM_MIGRATOR_URL, tenantMigratorUrl: process.env.TENANT_POOL_01_MIGRATOR_URL }, PREFIX);
-  await app.close();
-});
+afterAll(stopCatalogueTests);
 
 describe('[1] the lists (Q3, Q4)', () => {
   it('are projected once, and an edit is kept', async () => {
@@ -346,12 +169,15 @@ describe('[2] programme rules (Q5 to Q10)', () => {
   });
 
   it('two at once with one key make one programme', async () => {
-    const headers = key();
-    const body = facts(uni);
-    const both = await Promise.all([1, 2].map(() => call(uni.host, 'POST', '/api/v1/programmes', { cookie: uni.admin, headers, body })));
-    expect(both.map((r) => r.status)).toEqual([201, 201]);
-    expect(both[0]?.body.id).toBe(both[1]?.body.id);
-    expect(await db(uni).programme.count({ where: { name: body.name as string } })).toBe(1);
+    // With a code too: the second may meet the first's code before its key.
+    for (const over of [{}, { code: `TW${randomBytes(3).toString('hex')}` }, { code: `TW${randomBytes(3).toString('hex')}` }]) {
+      const headers = key();
+      const body = facts(uni, over);
+      const both = await Promise.all([1, 2].map(() => call(uni.host, 'POST', '/api/v1/programmes', { cookie: uni.admin, headers, body })));
+      expect(both.map((r) => r.status)).toEqual([201, 201]);
+      expect(both[0]?.body.id).toBe(both[1]?.body.id);
+      expect(await db(uni).programme.count({ where: { name: body.name as string } })).toBe(1);
+    }
   });
 
   it('[Q5] one open programme of a qualification, name and study mode', async () => {

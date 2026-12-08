@@ -2,6 +2,7 @@
 // programme reads the same today and as at any day. Names are today's; what it was is in the ids.
 import type { TenantTx } from '@univarse/db';
 import { combinationLabel, levelsNeeded, type ProgrammeStatus, type QualificationFamily, type StudyMode } from '@univarse/domain';
+import { by, differenceBy, named } from './state-support.js';
 
 export interface ProgrammeParts {
   readonly participants: readonly string[];
@@ -70,11 +71,6 @@ export type LoadedProgramme = NonNullable<Awaited<ReturnType<typeof loadProgramm
 
 export const CHANGE_SELECT = { id: true, seq: true, kinds: true, ...SCALARS, parts: true, effectiveFrom: true, createdAt: true, actorId: true, reason: true } as const;
 
-const by =
-  <T>(key: (t: T) => string) =>
-  (a: T, b: T) =>
-    key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-
 const scalars = (p: ProgrammeScalars): ProgrammeScalars => ({
   code: p.code,
   name: p.name,
@@ -132,7 +128,7 @@ export type ProgrammeChangeKind =
   | 'REOPENED';
 
 const STATUS_KIND: Readonly<Record<ProgrammeStatus, ProgrammeChangeKind>> = { ACTIVE: 'ACTIVATED', PHASING_OUT: 'PHASED_OUT', CLOSED: 'CLOSED', PLANNED: 'REOPENED' };
-const KIND_OF: Readonly<Record<keyof ProgrammeState, (after: ProgrammeState, codeLocked: boolean) => ProgrammeChangeKind>> = {
+const kindsOf = (after: ProgrammeState, codeLocked: boolean): Readonly<Record<keyof ProgrammeState, () => ProgrammeChangeKind>> => ({
   name: () => 'RENAMED',
   description: () => 'DESCRIBED',
   qualificationId: () => 'AWARD_CORRECTED',
@@ -142,50 +138,19 @@ const KIND_OF: Readonly<Record<keyof ProgrammeState, (after: ProgrammeState, cod
   maxSemesters: () => 'DURATIONS_CHANGED',
   graduationUnits: () => 'GRADUATION_UNITS_CHANGED',
   firstSession: () => 'FIRST_SESSION_CHANGED',
-  code: (_, locked) => (locked ? 'CODE_CHANGED' : 'CODE_CORRECTED'),
+  code: () => (codeLocked ? 'CODE_CHANGED' : 'CODE_CORRECTED'),
   ownerId: () => 'OWNER_CHANGED',
   participants: () => 'PARTICIPANTS_CHANGED',
   entryRoutes: () => 'ENTRY_ROUTES_CHANGED',
   options: () => 'OPTIONS_CHANGED',
   leadsTo: () => 'PROGRESSIONS_CHANGED',
-  status: (after) => STATUS_KIND[after.status],
-};
+  status: () => STATUS_KIND[after.status],
+});
 
 /** What differs between two states: the kinds of change, and the changed values before and after for the audit. */
-export function difference(before: ProgrammeState, after: ProgrammeState, codeLocked: boolean) {
-  const kinds = new Set<ProgrammeChangeKind>();
-  const was: Record<string, unknown> = {};
-  const now: Record<string, unknown> = {};
-  for (const key of Object.keys(KIND_OF) as (keyof ProgrammeState)[]) {
-    if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
-    kinds.add(KIND_OF[key](after, codeLocked));
-    was[key] = before[key];
-    now[key] = after[key];
-  }
-  return { kinds: [...kinds], before: forAudit(was), after: forAudit(now) };
-}
-
-/** The redaction blanks any key naming a code (spec 0002 A6), so the audit calls a code the identifier. */
-export function forAudit(values: object): Record<string, unknown> {
-  const rename = (v: unknown): unknown => {
-    if (Array.isArray(v)) return v.map(rename);
-    if (typeof v !== 'object' || v === null) return v;
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k === 'code' ? 'identifier' : k, rename(x)]));
-  };
-  return rename(values) as Record<string, unknown>;
-}
+export const difference = (before: ProgrammeState, after: ProgrammeState, codeLocked: boolean) => differenceBy(before, after, kindsOf(after, codeLocked));
 
 // ─── Views
-
-/** Every id a state names still exists (nothing in the catalogue or the tree is deleted): a miss is a fault. */
-function named<T extends { id: string }>(rows: readonly T[]): (id: string) => T {
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return (id) => {
-    const row = byId.get(id);
-    if (!row) throw new Error(`a programme names ${id}, which isn't there`);
-    return row;
-  };
-}
 
 /** The states with their ids named, in one query per kind of thing. */
 export async function factsOf(tx: TenantTx, states: readonly ProgrammeState[]) {

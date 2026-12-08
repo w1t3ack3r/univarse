@@ -58,6 +58,7 @@ model OrgUnit {
   programmes   Programme[]            @relation("ProgrammeOwner")
   participates ProgrammeParticipant[] @relation("ProgrammeParticipant")
   subjects     TeachingSubject[]      @relation("SubjectUnit")
+  courses      Course[]               @relation("CourseOwner")
   unitType     UnitType?              @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([tenantId, id])
@@ -1051,6 +1052,8 @@ model CourseLevel {
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   version   Int          @default(1)
 
+  courses Course[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, key])
   @@map("course_level")
@@ -1067,6 +1070,8 @@ model CourseTag {
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   version   Int          @default(1)
+
+  courses CourseTagLink[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, key])
@@ -1141,17 +1146,18 @@ model Programme {
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   version         Int             @default(0)
 
-  qualification Qualification          @relation(fields: [tenantId, qualificationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  owner         OrgUnit                @relation("ProgrammeOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  qualification Qualification                @relation(fields: [tenantId, qualificationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner         OrgUnit                      @relation("ProgrammeOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   codes         ProgrammeCode[]
   participants  ProgrammeParticipant[]
   routes        ProgrammeEntryRoute[]
   options       ProgrammeOption[]
-  leadsTo       ProgrammeProgression[] @relation("ProgressionFrom")
-  ledFrom       ProgrammeProgression[] @relation("ProgressionTo")
+  leadsTo       ProgrammeProgression[]       @relation("ProgressionFrom")
+  ledFrom       ProgrammeProgression[]       @relation("ProgressionTo")
   changes       ProgrammeChange[]
   accreditation AccreditationRecord[]
   appointments  Appointment[]
+  equivalences  CourseEquivalenceProgramme[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1344,6 +1350,239 @@ model AccreditationRecord {
   @@unique([tenantId, creationKey])
   @@index([tenantId, programmeId, regulator])
   @@map("accreditation_record")
+}
+
+// ─── Courses and equivalences (spec 0047 Q15 to Q21)
+
+enum CourseStatus {
+  ACTIVE
+  RETIRED
+}
+
+enum CourseChangeKind {
+  CREATED
+  RETITLED
+  DESCRIBED
+  UNITS_CHANGED
+  LEVEL_CHANGED
+  SEMESTER_CHANGED
+  CODE_CORRECTED
+  OWNER_CHANGED
+  TAGS_CHANGED
+  CONTACT_HOURS_CHANGED
+  RETIRED
+  REACTIVATED
+}
+
+enum ContactComponent {
+  THEORY
+  TUTORIAL
+  PRACTICAL
+  WORKSHOP
+  LABORATORY
+  STUDIO
+  FIELDWORK
+}
+
+enum ContactPeriod {
+  WEEK
+  SEMESTER
+}
+
+/// Q15: one course, one code, one record, whoever uses it. Never deleted, so its code is never free again.
+model Course {
+  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  /// In its one form, `CSC 101`.
+  code          String
+  title         String
+  description   String?
+  creditUnits   Int          @map("credit_units")
+  levelId       String?      @map("level_id") @db.Uuid
+  usualSemester Int?         @map("usual_semester")
+  ownerId       String       @map("owner_id") @db.Uuid
+  status        CourseStatus @default(ACTIVE)
+  /// Set when a record first depends on the code; from then neither it nor the code changes (a trigger).
+  codeLockedAt  DateTime?    @map("code_locked_at") @db.Timestamptz(3)
+  creationKey   String?      @map("creation_key") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version       Int          @default(0)
+
+  level        CourseLevel?              @relation(fields: [tenantId, levelId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner        OrgUnit                   @relation("CourseOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  tags         CourseTagLink[]
+  contactHours CourseContactHours[]
+  changes      CourseChange[]
+  equivalences CourseEquivalenceCourse[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, ownerId])
+  @@index([tenantId, levelId])
+  @@map("course")
+}
+
+model CourseTagLink {
+  id       String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  tagId    String @map("tag_id") @db.Uuid
+
+  course Course    @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  tag    CourseTag @relation(fields: [tenantId, tagId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, courseId, tagId])
+  @@index([tenantId, tagId])
+  @@map("course_tag_link")
+}
+
+/// Q17: as the institution's document states it, per week or per semester; never converted.
+model CourseContactHours {
+  id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  courseId  String           @map("course_id") @db.Uuid
+  component ContactComponent
+  hours     Decimal          @db.Decimal(5, 1)
+  per       ContactPeriod
+
+  course Course @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, courseId, component])
+  @@map("course_contact_hours")
+}
+
+/// Q18: append-only: one row per change, with the whole state after it.
+model CourseChange {
+  id            String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
+  seq           BigInt             @default(autoincrement())
+  courseId      String             @map("course_id") @db.Uuid
+  kinds         CourseChangeKind[]
+  code          String
+  title         String
+  description   String?
+  creditUnits   Int                @map("credit_units")
+  levelId       String?            @map("level_id") @db.Uuid
+  usualSemester Int?               @map("usual_semester")
+  ownerId       String             @map("owner_id") @db.Uuid
+  status        CourseStatus
+  /// The tags and the contact hours, as they were.
+  parts         Json
+  effectiveFrom DateTime           @map("effective_from") @db.Date
+  actorId       String?            @map("actor_id") @db.Uuid
+  reason        String?
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  course Course @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, courseId, effectiveFrom, seq])
+  @@map("course_change")
+}
+
+/// Q20: of an equivalence, and of each decision about it.
+enum EquivalenceStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum EquivalenceSide {
+  PASSED
+  COUNTS_AS
+}
+
+enum EquivalenceDecisionKind {
+  APPROVAL
+  END
+}
+
+/// Q19, Q20: two sides that stand for the same learning. Its terms never change; it's decided once and ended once (triggers).
+model CourseEquivalence {
+  id          String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  status      EquivalenceStatus @default(PROPOSED)
+  oneWay      Boolean           @map("one_way")
+  /// Q21: `2025/2026`, until S6 makes sessions.
+  appliesFrom String            @map("applies_from")
+  /// The first session it no longer applies in.
+  endsFrom    String?           @map("ends_from")
+  creationKey String?           @map("creation_key") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int               @default(0)
+
+  courses    CourseEquivalenceCourse[]
+  programmes CourseEquivalenceProgramme[]
+  decisions  CourseEquivalenceDecision[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@map("course_equivalence")
+}
+
+model CourseEquivalenceCourse {
+  id            String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String          @map("tenant_id") @db.Uuid
+  equivalenceId String          @map("equivalence_id") @db.Uuid
+  courseId      String          @map("course_id") @db.Uuid
+  side          EquivalenceSide
+
+  equivalence CourseEquivalence @relation(fields: [tenantId, equivalenceId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  course      Course            @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, equivalenceId, courseId])
+  @@index([tenantId, courseId])
+  @@map("course_equivalence_course")
+}
+
+/// The programmes it's limited to; none means every programme.
+model CourseEquivalenceProgramme {
+  id            String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String @map("tenant_id") @db.Uuid
+  equivalenceId String @map("equivalence_id") @db.Uuid
+  programmeId   String @map("programme_id") @db.Uuid
+
+  equivalence CourseEquivalence @relation(fields: [tenantId, equivalenceId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  programme   Programme         @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, equivalenceId, programmeId])
+  @@index([tenantId, programmeId])
+  @@map("course_equivalence_programme")
+}
+
+/// Q20: one proposal and its decision, by two people: to approve the equivalence, or to end it.
+model CourseEquivalenceDecision {
+  id              String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId        String                  @map("tenant_id") @db.Uuid
+  equivalenceId   String                  @map("equivalence_id") @db.Uuid
+  kind            EquivalenceDecisionKind
+  status          EquivalenceStatus       @default(PROPOSED)
+  /// For an end: the session it ends from.
+  endsFrom        String?                 @map("ends_from")
+  reason          String
+  proposedById    String                  @map("proposed_by_id") @db.Uuid
+  proposedAt      DateTime                @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedById     String?                 @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?               @map("decided_at") @db.Timestamptz(3)
+  /// The academic body that decided, when, and its reference.
+  body            String?
+  decidedOn       DateTime?               @map("decided_on") @db.Date
+  reference       String?
+  rejectionReason String?                 @map("rejection_reason")
+
+  equivalence CourseEquivalence @relation(fields: [tenantId, equivalenceId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, equivalenceId, proposedAt])
+  @@map("course_equivalence_decision")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────
