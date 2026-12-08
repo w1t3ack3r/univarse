@@ -218,6 +218,7 @@ export class ImportsService {
           held: TenantModels.Prisma.DbNull,
           valueSummary: TenantModels.Prisma.DbNull,
           batches: null,
+          attempts: 0,
           updatedAt: now,
           version: { increment: 1 },
         },

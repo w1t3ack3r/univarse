@@ -131,8 +131,8 @@ const schema = z.object({
   IMPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(2_000),
   /**
    * Spec 0044 Q24, B12: about how many rows a batched commit writes in one transaction (whole groups, so a batch may run over).
-   * A person takes about 20 ms and a transaction has 10 seconds (a batch may encrypt, so it keeps that limit: spec 0020 D15).
-   * The institution's other audited writes wait for a batch to end, so keep it short.
+   * A batch has a transaction's 10 seconds (it may encrypt, so it keeps that limit: spec 0020 D15), and the institution's other
+   * audited writes wait for it to end. A person took about 20 ms on a development PC; a faster server can take a larger batch.
    */
   IMPORT_BATCH_ROWS: z.coerce.number().int().min(1).max(1_000).default(100),
   /** Spec 0037 Q10: how often the worker queues notices' deliveries still to fan out to IT Admins. */

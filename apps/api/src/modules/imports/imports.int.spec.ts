@@ -537,6 +537,30 @@ describe('[Q2, Q4, Q5] a read or a check in several transactions', () => {
     expect((await job(b.i, b.id)).state).toBe('CANCELLED');
     expect(await outcomes(b.i, b.id)).toEqual([]);
   });
+
+  it('each step has three tries of its own, however often the import was checked before', async () => {
+    const { i, sid, id } = await waiting();
+    const stopped = () => Promise.reject(new Error('the worker stopped'));
+    const map = async () => {
+      const m = await call(i.host, 'PUT', `/api/v1/imports/${id}/mapping`, { cookie: sid, body: { sheet: 0, headerRow: 3, layout: levels(i) }, headers: { 'if-match': await etag(i, sid, id) } });
+      expect(m.status, m.text).toBe(202);
+    };
+    await stepWith(i, id, 2, stopped);
+    await stepWith(i, id, 2, stopped);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'MAPPING', attempts: 0 });
+    for (let k = 0; k < 2; k++) {
+      await map();
+      await stepWith(i, id, 2, stopped);
+      await stepWith(i, id, 2, stopped);
+      expect((await job(i, id)).state).toBe('VALIDATING');
+      await step(i, id);
+      expect((await job(i, id)).state).toBe('PREVIEW_READY');
+    }
+    await map();
+    for (let k = 0; k < 3; k++) await stepWith(i, id, 2, stopped);
+    expect(await job(i, id)).toMatchObject({ state: 'FAILED', failure: 'import.failed' });
+  });
 });
 
 describe('[Q14, Q15] what’s kept, and where values never go', () => {

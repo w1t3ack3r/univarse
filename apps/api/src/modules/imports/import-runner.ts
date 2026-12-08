@@ -24,7 +24,7 @@ import type { Actor } from '../identity/actor.js';
 import { holdsSomewhere } from '../identity/policy.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
-import { ImporterRegistry, MappingProblem, type CheckedRow, type Importer } from './importer.js';
+import { ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
 import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS, templateSheet } from './imports.service.js';
 import { readCsv } from './read/csv.js';
 import { ReadError, type ReadBook } from './read/sheet.js';
@@ -237,7 +237,7 @@ export class ImportRunner {
           : null;
       await tx.importJob.update({
         where: { id: job.id },
-        data: { state: mapping ? 'VALIDATING' : 'MAPPING', sheets, ...(mapping ? { mapping } : {}), leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
+        data: { state: mapping ? 'VALIDATING' : 'MAPPING', sheets, ...(mapping ? { mapping } : {}), attempts: 0, leaseToken: null, leaseUntil: null, updatedAt: now, version: { increment: 1 } },
       });
       await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.read', entityType: 'import_job', entityId: job.id, after: { importer: job.importer, sheets: sheets.length, rows: rows.length, template: mapping !== null } });
     });
@@ -326,10 +326,7 @@ export class ImportRunner {
           existing: c.existing,
           skipped: c.skipped,
           errors: c.errors,
-          held: this.heldJson(checked.held),
-          valueSummary: checked.values
-            ? (checked.values as TenantModels.Prisma.InputJsonValue)
-            : TenantModels.Prisma.DbNull,
+          ...this.toMap(checked),
           leaseToken: null,
           leaseUntil: null,
           updatedAt: now,
@@ -637,7 +634,10 @@ export class ImportRunner {
     const { fresh, problem, newErrors } = found;
     if (!(await this.inParts(t, job.id, token, now, fresh.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some)))) return false;
     if (problem !== null) {
-      await this.underLease(t, job.id, token, now, (tx) => this.returnToPreview(tx, t, job.id, sheet, problem, now, { newErrors }));
+      await this.underLease(t, job.id, token, now, (tx) =>
+        // A retry can't tell which errors are new: the first try's outcomes have replaced the ones the person saw.
+        this.returnToPreview(tx, t, job.id, sheet, problem, now, job.commitProblem === null ? { newErrors } : {}, fresh),
+      );
       return false;
     }
 
@@ -777,7 +777,7 @@ export class ImportRunner {
     });
   }
 
-  /** Back to the preview with a problem, the counts read again from the rows. The next commit's plan clears this one's marks. */
+  /** Back to the preview with a problem, the counts read again from the rows, and what a whole check found to map. The next commit's plan clears this one's marks. */
   private async returnToPreview(
     tx: TenantTx,
     t: Tenant,
@@ -786,6 +786,7 @@ export class ImportRunner {
     problem: string,
     now: Date,
     after: Record<string, unknown>,
+    checked?: Pick<Checked<unknown>, 'held' | 'values'>,
   ): Promise<void> {
     const job = await tx.importJob.findUniqueOrThrow({
       where: { id },
@@ -811,6 +812,7 @@ export class ImportRunner {
         state: 'PREVIEW_READY',
         commitProblem: problem,
         ...c,
+        ...(checked ? this.toMap(checked) : {}),
         batches: null,
         leaseToken: null,
         leaseUntil: null,
@@ -845,8 +847,12 @@ export class ImportRunner {
     return new Map(rows.map((r) => [r.n, r.confirmed]));
   }
 
-  private heldJson(held: { values: number; names: number } | undefined) {
-    return held && (held.values > 0 || held.names > 0) ? held : TenantModels.Prisma.DbNull;
+  /** Spec 0044 Q23: what a check of every row found that holds the commit, and the values the bridge lists. */
+  private toMap({ held, values }: Pick<Checked<unknown>, 'held' | 'values'>) {
+    return {
+      held: held && (held.values > 0 || held.names > 0) ? { ...held } : TenantModels.Prisma.DbNull,
+      valueSummary: values ? (values as TenantModels.Prisma.InputJsonValue) : TenantModels.Prisma.DbNull,
+    };
   }
 
   /** Q14: an unfinished import past its 7 days. */

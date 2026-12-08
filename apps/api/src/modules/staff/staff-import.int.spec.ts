@@ -800,11 +800,33 @@ describe('[14] the batched commit', () => {
     await step(i, id);
     expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.data_changed', toCreate: 2, errors: 1, batches: null });
     expect(await staffNumbers(i)).toEqual([]);
+    // Its audit gives the reason, and no count it can't know.
+    const audit = await db(i).auditEvent.findFirstOrThrow({ where: { action: 'import.commit.returned', entityId: id }, select: { after: true } });
+    expect(audit.after).toEqual({ importer: 'staff.profiles', problem: 'import.data_changed' });
     // Seen now, and skipped.
     expect((await commit(i, sid, id, true)).status).toBe(202);
     await step(i, id);
     expect(await job(i, id)).toMatchObject({ state: 'DONE', createdCount: 2, errors: 1, commitProblem: null });
     expect(await staffNumbers(i)).toEqual(['S1', 'S3']);
+  });
+
+  it('a department renamed before the commit is shown to be mapped, and holds the next one', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('V1'), line('V2', 'Department of Cybersecurity')));
+    expect(await job(i, id)).toMatchObject({ toCreate: 2, held: null });
+    expect((await commit(i, sid, id, true)).status).toBe(202);
+    await db(i).orgUnit.update({ where: { id: i.units.CYB ?? '' }, data: { name: 'Department of Cyber Defence' } });
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.data_changed', toCreate: 1, errors: 1, held: { values: 1, names: 0 } });
+    const values = (await call(i.host, 'GET', `/api/v1/imports/${id}/values`, { cookie: sid })).body.data as { field: string; value: string; status: string }[];
+    expect(values.filter((v) => v.field === 'unit').map((v) => [v.value, v.status])).toEqual([['CSC', 'exact'], ['Department of Cybersecurity', 'unknown']]);
+    const again = await commit(i, sid, id, true);
+    expect([again.status, again.body.code]).toEqual([422, 'import.values_unmapped']);
+    const audit = await db(i).auditEvent.findFirstOrThrow({ where: { action: 'import.commit.returned', entityId: id }, select: { after: true } });
+    expect(audit.after).toMatchObject({ problem: 'import.data_changed', newErrors: 1 });
+    expect(await staffNumbers(i)).toEqual([]);
   });
 
   it('cancelled while it’s planned, it writes nobody', async () => {
