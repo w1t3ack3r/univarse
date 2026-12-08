@@ -346,12 +346,15 @@ describe('[2] programme rules (Q5 to Q10)', () => {
   });
 
   it('two at once with one key make one programme', async () => {
-    const headers = key();
-    const body = facts(uni);
-    const both = await Promise.all([1, 2].map(() => call(uni.host, 'POST', '/api/v1/programmes', { cookie: uni.admin, headers, body })));
-    expect(both.map((r) => r.status)).toEqual([201, 201]);
-    expect(both[0]?.body.id).toBe(both[1]?.body.id);
-    expect(await db(uni).programme.count({ where: { name: body.name as string } })).toBe(1);
+    // The second may meet the first's name or code before its key, whichever moment it arrives.
+    for (let round = 0; round < 10; round += 1) {
+      const headers = key();
+      const body = facts(uni, round % 2 === 0 ? {} : { code: `TW${randomBytes(3).toString('hex')}` });
+      const both = await Promise.all([1, 2].map(() => call(uni.host, 'POST', '/api/v1/programmes', { cookie: uni.admin, headers, body })));
+      expect(both.map((r) => r.status)).toEqual([201, 201]);
+      expect(both[0]?.body.id).toBe(both[1]?.body.id);
+      expect(await db(uni).programme.count({ where: { name: body.name as string } })).toBe(1);
+    }
   });
 
   it('[Q5] one open programme of a qualification, name and study mode', async () => {

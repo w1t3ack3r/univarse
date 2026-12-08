@@ -239,8 +239,8 @@ export class ProgrammesService {
       try {
         id = await this.shards.tx(tenant.shardId, tenant.tenantId, (tx) => this.createWithin(tx, tenant, actor, body, { creationKey, meta, now }));
       } catch (err) {
-        // Another request with the same key won the race: answer with its programme.
-        if (brokenIndex(err) === 'programme_tenant_id_creation_key_key') id = await made();
+        // Another request with the same key won the race, seen as its key, its code or its name: answer with its programme.
+        id = await made();
         if (id === null) throw conflict(err);
         return { view: await this.view(tenant, actor, id, null, now), replayed: true };
       }
