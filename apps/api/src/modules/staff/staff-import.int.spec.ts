@@ -745,8 +745,8 @@ describe('[14] the batched commit', () => {
   });
 
   /**
-   * One step, with `act` run just before its nth transaction. A plan's: 1 claims it, 2 checks, 3 writes the outcomes; then 4
-   * goes back to the preview, or 4 clears old marks, 5 marks the batches and 6 makes the plan.
+   * One step, with `act` run just before its nth transaction. A plan's: 1 claims it, 2 checks, 3 writes the outcomes and the
+   * batches, and 4 makes the plan or goes back to the preview.
    */
   async function stepWith(i: Inst, id: string, nth: number, act: () => Promise<void>): Promise<void> {
     const shards = worker.get(ShardRegistry);
@@ -771,7 +771,7 @@ describe('[14] the batched commit', () => {
     const sid = await signIn(i, reg);
     const id = await previewed(i, reg, sid, csv(line('R1'), line('R2'), line('R3'), line('R4')));
     expect((await commit(i, sid, id)).status).toBe(202);
-    await stepWith(i, id, 6, stopped);
+    await stepWith(i, id, 4, stopped);
     expect(await job(i, id)).toMatchObject({ state: 'COMMITTING', batches: null, batchesDone: 0, commitProblem: null });
     expect((await rowsOf(i, id)).map((r) => r.batch)).toEqual([1, 1, 1, 2]);
     expect(await staffNumbers(i)).toEqual([]);
@@ -782,6 +782,29 @@ describe('[14] the batched commit', () => {
     expect((await rowsOf(i, id)).map((r) => [r.outcome, r.batch])).toEqual([['CREATE', 1], ['EXISTS', null], ['CREATE', 1], ['CREATE', 1]]);
     expect(await job(i, id)).toMatchObject({ state: 'DONE', batches: 1, createdCount: 3, existing: 1 });
     expect(await staffNumbers(i)).toEqual(['R1', 'R2', 'R3', 'R4']);
+  });
+
+  it('a row that becomes a heading after a commit went back is in no batch of the next', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('H1'), line('H2'), line('H3'), line('H4')));
+    expect((await commit(i, sid, id)).status).toBe(202);
+    // H3 is added by someone else once the plan is made: the first batch writes nobody, and the import goes back.
+    await stepWith(i, id, 5, async () => {
+      const added = await call(i.host, 'POST', '/api/v1/staff', { cookie: sid, body: { staffNumber: 'H3', surname: 'ELSEWHERE', firstName: 'Someone', primaryUnitId: i.units.CYB }, headers: { 'idempotency-key': randomUUID() } });
+      expect(added.status, added.text).toBe(201);
+    });
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', commitProblem: 'import.data_changed', batchesDone: 0 });
+    expect((await rowsOf(i, id)).map((r) => r.batch)).toEqual([1, 1, null, 2]);
+    const m = await call(i.host, 'PUT', `/api/v1/imports/${id}/mapping`, { cookie: sid, body: { sheet: 0, headerRow: 2, layout: LAYOUT }, headers: { 'if-match': await etag(i, sid, id) } });
+    expect(m.status, m.text).toBe(202);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', rows: 3, toCreate: 2, existing: 1 });
+    expect((await commit(i, sid, id)).status).toBe(202);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', createdCount: 2 });
+    expect(await staffNumbers(i)).toEqual(['H2', 'H3', 'H4']);
   });
 
   it('rows in error since the preview are shown before anything is written, even when the worker stops while going back', async () => {
@@ -833,7 +856,7 @@ describe('[14] the batched commit', () => {
     const i = await institution();
     const reg = await person(i, 'REGISTRAR');
     const sid = await signIn(i, reg);
-    for (const nth of [3, 5, 6]) {
+    for (const nth of [3, 4]) {
       const id = await previewed(i, reg, sid, csv(line(`T${String(nth)}`)));
       expect((await commit(i, sid, id)).status).toBe(202);
       await stepWith(i, id, nth, async () => {

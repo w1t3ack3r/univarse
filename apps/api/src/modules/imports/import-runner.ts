@@ -206,9 +206,8 @@ export class ImportRunner {
     const limits = { maxRows: importer.maxRows + ROWS_ABOVE_DATA };
     const book: ReadBook = file.detectedType === XLSX_MIME ? await readXlsx(new Uint8Array(got.bytes), limits) : readCsv(new Uint8Array(got.bytes), limits);
     if (book.sheets.length > MAX_SHEETS) throw new ReadError('import.file.too_many_sheets');
-    const cleared = await this.untilNoneLeft(t, job.id, token, now, (tx) => tx.$executeRaw`
-      DELETE FROM import_row WHERE id IN (SELECT id FROM import_row WHERE import_id = ${job.id}::uuid LIMIT ${STAGE_ROWS})`);
-    if (!cleared) return;
+    // One delete, whatever was left: it's quick (under a second for 50,000 rows), and choosing rows in parts isn't.
+    if (!(await this.underLease(t, job.id, token, now, (tx) => tx.importRow.deleteMany({ where: { importId: job.id } })))) return;
     const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
     const staged = await this.inParts(t, job.id, token, now, rows, async (tx, some) => {
       for (let k = 0; k < some.length; k += 1000) await tx.importRow.createMany({ data: some.slice(k, k + 1000) });
@@ -263,15 +262,6 @@ export class ImportRunner {
       if (!written) return false;
     }
     return true;
-  }
-
-  /** `clear`, which takes at most STAGE_ROWS rows, in transactions of its own until none is left. False when the lease is lost. */
-  private async untilNoneLeft(t: Tenant, id: string, token: string, now: Date, clear: (tx: TenantTx) => Promise<number>): Promise<boolean> {
-    for (;;) {
-      const n = await this.underLease(t, id, token, now, clear);
-      if (n === null) return false;
-      if (n < STAGE_ROWS) return true;
-    }
   }
 
   /**
@@ -437,7 +427,7 @@ export class ImportRunner {
         const actor = await this.committer(tx, t.id, committedBy, committedAt, importer);
         const rows = (
           await tx.importRow.findMany({
-            where: { importId: job.id, sheet, batch: b, doneAt: null },
+            where: { importId: job.id, sheet, n: { gt: headerRow }, batch: b, doneAt: null },
             orderBy: { n: 'asc' },
             select: { n: true, cells: true },
           })
@@ -632,18 +622,9 @@ export class ImportRunner {
     });
     if (!found) return false;
     const { fresh, problem, newErrors } = found;
-    if (!(await this.inParts(t, job.id, token, now, fresh.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some)))) return false;
-    if (problem !== null) {
-      await this.underLease(t, job.id, token, now, (tx) =>
-        // A retry can't tell which errors are new: the first try's outcomes have replaced the ones the person saw.
-        this.returnToPreview(tx, t, job.id, sheet, problem, now, job.commitProblem === null ? { newErrors } : {}, fresh),
-      );
-      return false;
-    }
-
     // Whole groups, in the plan's order, packed into batches of about IMPORT_BATCH_ROWS rows.
     const size = this.config.IMPORT_BATCH_ROWS;
-    const assign: { n: number; b: number }[] = [];
+    const batchOf = new Map<number, number>();
     let b = job.batchesDone;
     let inBatch = size;
     const groups = c.groupsOf(fresh.plan);
@@ -652,21 +633,20 @@ export class ImportRunner {
         b++;
         inBatch = 0;
       }
-      for (const n of g.rows) assign.push({ n, b });
+      for (const n of g.rows) batchOf.set(n, b);
       inBatch += g.rows.length;
     }
-    // The marks of a plan that stopped part-way, or of a commit that went back to the preview.
-    const cleared = await this.untilNoneLeft(t, job.id, token, now, (tx) => tx.$executeRaw`
-      UPDATE import_row SET batch = NULL
-      WHERE id IN (SELECT id FROM import_row WHERE import_id = ${job.id}::uuid AND done_at IS NULL AND batch IS NOT NULL LIMIT ${STAGE_ROWS})`);
-    if (!cleared) return false;
-    const assigned = await this.inParts(t, job.id, token, now, assign, async (tx, some) => {
-      await tx.$executeRaw`
-        UPDATE import_row AS r SET batch = v.b
-        FROM jsonb_to_recordset(${JSON.stringify(some)}::jsonb) AS v(n int, b int)
-        WHERE r.import_id = ${job.id}::uuid AND r.sheet = ${sheet} AND r.n = v.n AND r.done_at IS NULL`;
-    });
-    if (!assigned) return false;
+    // Each row's batch is written with its outcome, or cleared: a plan that stopped, or a commit that went back, may have left one.
+    const written = await this.inParts(t, job.id, token, now, fresh.rows, (tx, some) => this.writeOutcomes(tx, job.id, sheet, some, problem === null ? batchOf : undefined));
+    if (!written) return false;
+    if (problem !== null) {
+      await this.underLease(t, job.id, token, now, (tx) =>
+        // A retry can't tell which errors are new: the first try's outcomes have replaced the ones the person saw.
+        this.returnToPreview(tx, t, job.id, sheet, problem, now, job.commitProblem === null ? { newErrors } : {}, fresh),
+      );
+      return false;
+    }
+
     const made = await this.underLease(t, job.id, token, now, async (tx) => {
       await tx.importJob.update({ where: { id: job.id }, data: { batches: b, updatedAt: now, version: { increment: 1 } } });
       await this.audit.write(tx, t.id, {
@@ -777,7 +757,7 @@ export class ImportRunner {
     });
   }
 
-  /** Back to the preview with a problem, the counts read again from the rows, and what a whole check found to map. The next commit's plan clears this one's marks. */
+  /** Back to the preview with a problem, the counts read again from the rows, and what a whole check found to map. The next check or plan clears this one's batches. */
   private async returnToPreview(
     tx: TenantTx,
     t: Tenant,
@@ -934,6 +914,7 @@ export class ImportRunner {
       preview: unknown;
       proposal?: unknown;
     }[],
+    batchOf?: ReadonlyMap<number, number>,
   ): Promise<void> {
     if (!rows.length) return;
     // In statements of 5,000 rows: one parameter per statement, whatever the file's size.
@@ -947,11 +928,12 @@ export class ImportRunner {
             notes: { errors: r.errors, warnings: r.warnings },
             p: r.preview ?? null,
             q: r.proposal ?? null,
+            b: batchOf?.get(r.n) ?? null,
           })),
       );
       await tx.$executeRaw`
-        UPDATE import_row AS r SET outcome = v.o::"ImportRowOutcome", notes = v.notes, preview = v.p, proposal = v.q
-        FROM jsonb_to_recordset(${data}::jsonb) AS v(n int, o text, notes jsonb, p jsonb, q jsonb)
+        UPDATE import_row AS r SET outcome = v.o::"ImportRowOutcome", notes = v.notes, preview = v.p, proposal = v.q, batch = v.b
+        FROM jsonb_to_recordset(${data}::jsonb) AS v(n int, o text, notes jsonb, p jsonb, q jsonb, b int)
         WHERE r.import_id = ${importId}::uuid AND r.sheet = ${sheet} AND r.n = v.n AND r.done_at IS NULL`;
     }
   }

@@ -190,13 +190,14 @@ describe('[Q7, Q8] sign-in needs TOTP; sessions', () => {
     expect((await call('GET', '/me', { cookie: challenge })).status).toBe(401);
     expect((await call('POST', '/auth/mfa', { cookie: challenge, body: { code: '123456' } })).body.code).toBe('auth.mfa_invalid');
     expect((await db.platformUser.findUniqueOrThrow({ where: { id: m.id } })).failedLoginCount).toBe(1);
-    const ok = await call('POST', '/auth/mfa', { cookie: challenge, body: { code: totp(m.secret) } });
+    const code = totp(m.secret);
+    const ok = await call('POST', '/auth/mfa', { cookie: challenge, body: { code } });
     expect([ok.status, ok.body]).toEqual([200, { next: 'home' }]);
     expect(ok.cookies['__Host-uv_console_mfa']).toBe('');
     expect((await call('GET', '/me', { cookie: sid(ok) })).body.state).toBe('full');
-    // The same TOTP step can't be used twice.
+    // The same code can't be used twice (made again, it could be the next 30 seconds' code).
     const again = await call('POST', '/auth/login', { body: { email: m.email, password: PASSWORD } });
-    expect((await call('POST', '/auth/mfa', { cookie: `__Host-uv_console_mfa=${again.cookies['__Host-uv_console_mfa'] ?? ''}`, body: { code: totp(m.secret) } })).status).toBe(401);
+    expect((await call('POST', '/auth/mfa', { cookie: `__Host-uv_console_mfa=${again.cookies['__Host-uv_console_mfa'] ?? ''}`, body: { code } })).status).toBe(401);
   });
 
   it('the cookie is host-only, HttpOnly, Secure and SameSite=Strict', async () => {
