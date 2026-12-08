@@ -1,6 +1,6 @@
 # Spec 0047: Phase 2's P2-S4, programmes and courses
 
-**Status:** **For the owner's approval** (Q1 to Q28, ADR-041, the threat row T47). Drafted 2026-12-08.
+**Status:** **Approved by the owner on 2026-12-08, all as written** (Q1 to Q28, ADR-041, the threat row T47).
 **Phase:** 2, slice **P2-S4** of [spec 0040](0040-phase-2-institution-setup.md) ("Programmes and courses").
 **Builds on:**
 
@@ -40,7 +40,7 @@ Almost every later record points at a programme or a course, many of them append
 - **No academic session exists.** Sessions are S6's.
 - **The documents place programmes in the Academics product** ([01 §5.1](../01-product-brief.md), [02 §6](../02-architecture.md)).
 
-## Decisions for approval
+## Decisions (approved)
 
 ### The boundary
 
@@ -141,7 +141,7 @@ Almost every later record points at a programme or a course, many of them append
 - **the unit page** gains its programmes and courses;
 - "Import programmes" and "Import courses".
 
-## ADR-041 (proposed): programmes and courses are Core's
+## ADR-041 (accepted): programmes and courses are Core's
 
 - **Context:** [01 §5.1](../01-product-brief.md) and [02 §6](../02-architecture.md) put programmes and courses in Academics. [ADR-020](../19-decision-log.md) says each product works on its own, and a product that's off answers 404. Admissions, Bursary, Teaching & Learning and Assessment all need a programme or a course.
 - **Decision:** the `catalogue` module is Core's. It holds qualifications, programmes, options, accreditation, courses and equivalences. `curriculum` stays in Academics and holds curriculum versions, their rules and approvals, reading the catalogue through its exported service.
@@ -260,7 +260,7 @@ Every table joins `rls:check`, the isolation sweep, the export catalogue and the
 
 ## The owner's steps
 
-- Approve or change Q1 to Q28, ADR-041 and T47. **The ones that change something already written down, or are hardest to undo later:** Q2 (Core, not Academics), Q7 (a faculty may own a programme), Q15 (a course code belongs to one course for ever), Q16 (core and elective aren't tags), Q20 and Q25 (who decides an equivalence), Q24 (reading isn't limited by scope) and Q26 (the level offices wait).
+- ~~Approve or change Q1 to Q28, ADR-041 and T47.~~ Approved 2026-12-08. **The ones that change something already written down, or are hardest to undo later:** Q2 (Core, not Academics), Q7 (a faculty may own a programme), Q15 (a course code belongs to one course for ever), Q16 (core and elective aren't tags), Q20 and Q25 (who decides an equivalence), Q24 (reading isn't limited by scope) and Q26 (the level offices wait).
 - **Check with the pilot institution, when you can:**
   - whether it has ever reused a course code for a different course (Q15);
   - its postgraduate course levels (Q4);

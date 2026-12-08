@@ -710,3 +710,24 @@ Alternatives considered: option — why not.
 - **ExcelJS or SheetJS:** far more code than reading cells needs, and formula and writing support the import never uses.
 - **`saxes`:** it has a dependency, and no release since 2022.
 - **Templates only, no XLSX reading:** each institution would reshape its files by hand, which isn't "without code changes" (spec 0040 acceptance 2).
+
+## ADR-041 — Programmes and courses are Core's
+**Status:** Accepted (2026-12-08) with [spec 0047](specs/0047-programmes-and-courses.md) (P2-S4; approved by the owner). Refines ADR-020's split of products.
+
+**Context:**
+- [01 §5.1](01-product-brief.md) and [02 §6](02-architecture.md) put programmes and courses in Academics.
+- ADR-020 says each product works on its own, and a product that's off answers 404.
+- Admissions, Bursary, Teaching & Learning and Assessment all need a programme or a course.
+
+**Decision:**
+- **The `catalogue` module is Core's:** qualifications, programmes, options, accreditation, courses and equivalences.
+- **`curriculum` stays in Academics:** curriculum versions, their rules and approvals. It reads the catalogue through its exported service.
+
+**Consequences:**
+- Any product can rely on a programme existing.
+- Core grows by one module, which is configuration with light traffic.
+- An institution without Academics can still record its courses.
+
+**Alternatives considered:**
+- **Keep both in Academics and require it for Admissions and Bursary:** that ends the products' independence.
+- **Copy programmes into each product:** several versions of one fact.
