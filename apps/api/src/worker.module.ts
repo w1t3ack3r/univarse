@@ -39,7 +39,9 @@ import { ImportMirror } from './modules/imports/import-mirror.js';
 import { ImportRunner } from './modules/imports/import-runner.js';
 import { ImporterRegistry } from './modules/imports/importer.js';
 import { PolicyService } from './modules/identity/policy.js';
+import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
 import { OrgUnitService } from './modules/org/org-units.service.js';
+import { UnitUses } from './modules/org/unit-uses.js';
 import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
 import { AppointmentsService } from './modules/staff/appointments.service.js';
 import { StaffAuthority } from './modules/staff/authority.js';
@@ -144,10 +146,13 @@ export class WorkerModule {
         ExportPass,
         // Spec 0043: imports read, checked, committed (through the org tree's own use case), expired and mirrored.
         PolicyService,
+        UnitUses,
         OrgUnitService,
         ImporterRegistry,
         OrgUnitsImporter,
         // Spec 0044 Q24: the staff importer's batched commit runs here, through the staff and appointment use cases.
+        ProgrammeDirectory,
+        ProgrammeClosing,
         StaffDirectory,
         StaffAuthority,
         StaffService,

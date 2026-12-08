@@ -33,6 +33,7 @@ import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { orgUnit, PolicyService, scopeRoots } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
+import { UnitUses } from './unit-uses.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -119,6 +120,7 @@ export class OrgUnitService {
     private readonly shards: ShardRegistry,
     private readonly audit: AuditWriter,
     private readonly policy: PolicyService,
+    private readonly uses: UnitUses,
   ) {}
 
   // ─── Reads
@@ -581,6 +583,11 @@ export class OrgUnitService {
           ref(unit),
           await tx.orgUnit.count({ where: { parentId: unit.id, state: { not: 'ARCHIVED' } } }),
         );
+        // Spec 0047 Q27: never while it still has something; this transaction holds its row, so nothing new joins it.
+        const uses = p ? [] : await this.uses.of(tx, unit.id);
+        if (uses.length > 0) {
+          p = { code: 'org.unit.in_use', message: `This unit still has ${uses.join(', ')}. Close them or give them to another unit first.` };
+        }
         [state, kind] = ['ARCHIVED', 'ARCHIVED'];
       } else {
         p = reactivateProblem(

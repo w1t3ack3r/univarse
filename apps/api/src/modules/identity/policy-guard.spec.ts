@@ -57,7 +57,7 @@ const check = (name: string) => {
 describe('[PS7] only the policy reads grants', () => {
   it('[PS7] the API passes: no read of Actor.grants or Grant.scopeType/scopeId outside the allowlist', () => {
     expect(policyGuardViolations(program)).toEqual([]);
-  });
+  }, 120_000); // type-checks the whole API
 
   it('[PS7] the allowlisted policy does read them (the guard sees real reads; the allowlist is what excuses them)', () => {
     const policy = program

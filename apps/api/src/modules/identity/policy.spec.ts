@@ -16,6 +16,8 @@ import {
   orgUnits,
   permissionsHeld,
   permissionsHeldOnUnits,
+  programme,
+  programmeGrants,
   scopeRoots,
   PolicyService,
   type PolicyActor,
@@ -173,7 +175,8 @@ describe('[Q13] the ORG_UNIT scope (spec 0042), from the loaded unit’s path', 
     expect(evaluate(actorWith([grant('org.unit.view', 'ORG_UNIT', prefix)]), 'org.unit.view', sci, NOW).allowed).toBe(false);
     for (const g of [grant('org.unit.view', 'ORG_UNIT', null), grant('org.unit.view', 'ORG_UNIT', ''), grant('org.unit.view', 'PROGRAMME', SCI), grant('org.unit.view', 'HOSTEL', SCI)]) {
       expect(evaluate(actorWith([g]), 'org.unit.view', sci, NOW).allowed, `${g.scopeType}:${String(g.scopeId)}`).toBe(false);
-      expect(holdsSomewhere(actorWith([g]), 'org.unit.view')).toBe(false);
+      // A programme grant is held somewhere (spec 0047), and still covers no unit.
+      expect(holdsSomewhere(actorWith([g]), 'org.unit.view')).toBe(g.scopeType === 'PROGRAMME');
     }
   });
 
@@ -204,13 +207,61 @@ describe('[Q13] the ORG_UNIT scope (spec 0042), from the loaded unit’s path', 
   });
 });
 
+describe('[0047 Q22] the PROGRAMME scope, from the loaded programme and its owner', () => {
+  const ROOT = '0190a000-0000-7000-8000-000000000001';
+  const SCI = '0190a000-0000-7000-8000-000000000002';
+  const CSC = '0190a000-0000-7000-8000-000000000003';
+  const ENG = '0190a000-0000-7000-8000-000000000004';
+  const [P1, P2] = ['0190a000-0000-7000-8000-0000000000b1', '0190a000-0000-7000-8000-0000000000b2'];
+  const owner = { path: `/${ROOT}/${SCI}/${CSC}/` };
+  const p1 = programme({ id: P1, owner });
+  const p2 = programme({ id: P2, owner });
+  const VIEW = 'catalogue.accreditation.view' as const;
+  const covers = (g: Grant, r: Parameters<typeof evaluate>[2]) => evaluate(actorWith([g]), VIEW, r, NOW).allowed;
+
+  it('is covered by the institution, its owner, any unit above it, or a grant on that programme', () => {
+    expect(covers(grant(VIEW, 'INSTITUTION', null), p1)).toBe(true);
+    for (const unit of [CSC, SCI, ROOT]) expect(covers(grant(VIEW, 'ORG_UNIT', unit), p1), unit).toBe(true);
+    expect(covers(grant(VIEW, 'PROGRAMME', P1), p1)).toBe(true);
+    // Another unit; another programme of the same owner; a unit's or a programme's id under the wrong scope; no id.
+    for (const g of [grant(VIEW, 'ORG_UNIT', ENG), grant(VIEW, 'ORG_UNIT', P1), grant(VIEW, 'PROGRAMME', CSC), grant(VIEW, 'PROGRAMME', null), grant(VIEW, 'PROGRAMME', ''), grant(VIEW, 'COHORT', P1)]) {
+      expect(covers(g, p1), `${g.scopeType}:${String(g.scopeId)}`).toBe(false);
+    }
+    expect(covers(grant(VIEW, 'PROGRAMME', P1), p2)).toBe(false);
+  });
+
+  it('a grant on a programme covers nothing else: no unit, no person, not the institution', () => {
+    const g = grant(VIEW, 'PROGRAMME', P1);
+    for (const r of [INSTITUTION, orgUnit(owner), orgUnits([owner]), orgUnits([]), orgUnit({ path: `/${P1}/` })]) expect(covers(g, r), JSON.stringify(r)).toBe(false);
+  });
+
+  it('a programme’s id is never read as a unit’s, nor a unit’s as a programme’s', () => {
+    const a = actorWith([grant(VIEW, 'PROGRAMME', P1), grant(VIEW, 'PROGRAMME', P1), grant(VIEW, 'PROGRAMME', null), grant(VIEW, 'ORG_UNIT', CSC), grant('org.unit.view', 'PROGRAMME', P2)]);
+    expect(scopeRoots(a, VIEW)).toEqual([CSC]);
+    expect(programmeGrants(a, VIEW)).toEqual([P1]);
+    expect(scopeRoots(a, 'org.unit.view')).toEqual([]);
+    expect(permissionsHeldOnUnits(a)).toEqual([VIEW]);
+    expect(permissionsHeld(a, INSTITUTION)).toEqual([]);
+    expect(holdsSomewhere(actorWith([grant(VIEW, 'PROGRAMME', P1)]), VIEW)).toBe(true);
+    expect(holdsSomewhere(actorWith([grant(VIEW, 'PROGRAMME', '')]), VIEW)).toBe(false);
+  });
+
+  it('MFA and step-up still apply on a programme', () => {
+    const g = grant('catalogue.accreditation.manage', 'PROGRAMME', P1);
+    expect(evaluate(actorWith([g], null), 'catalogue.accreditation.manage', p1, NOW)).toEqual({ allowed: false, reason: 'mfa_required' });
+    expect(evaluate(actorWith([g], NOW, STEP_UPS.stale), 'catalogue.accreditation.manage', p1, NOW)).toEqual({ allowed: false, reason: 'step_up_required' });
+  });
+});
+
 describe('[PS6] the resource context type (D2)', () => {
-  it('[PS6] only the contexts built so far type-check (ORG_UNIT from spec 0042; PROGRAMME and the rest later)', () => {
+  it('[PS6] only the contexts built so far type-check (ORG_UNIT from spec 0042, PROGRAMME from spec 0047; the rest later)', () => {
     const a = actorWith([]);
     // @ts-expect-error -- an ORG_UNIT context holds paths, built from the loaded unit or person.
     evaluate(a, 'identity.user.view', { scope: 'ORG_UNIT', id: RESOURCE_ID }, NOW);
-    // @ts-expect-error -- no PROGRAMME context yet (ADR-028): it arrives with S4.
+    // @ts-expect-error -- a PROGRAMME context holds its owner's path too, built from the loaded programme.
     evaluate(a, 'identity.user.view', { scope: 'PROGRAMME', programmeId: RESOURCE_ID }, NOW);
+    // @ts-expect-error -- no COHORT context yet (ADR-028): it arrives with Phase 4.
+    evaluate(a, 'identity.user.view', { scope: 'COHORT', cohortId: RESOURCE_ID }, NOW);
     // @ts-expect-error -- nor an empty one.
     evaluate(a, 'identity.user.view', {}, NOW);
     expect(INSTITUTION).toEqual({ scope: 'INSTITUTION' });

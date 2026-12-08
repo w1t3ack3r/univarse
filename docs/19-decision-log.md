@@ -348,6 +348,7 @@ Alternatives considered: option — why not.
 - **Update (2026-10-18):** `PolicyService` and the negative tests are done ([spec 0018](specs/0018-policy-service.md)); only the resource scopes remain, deferred as decided.
 - No one can be granted a resource-scoped role that silently works or silently over-grants before its module exists.
 - **Update (P2-S1, [spec 0042](specs/0042-org-tree.md) Q13):** `ORG_UNIT` is built, with the org tree. Its context is the loaded unit's id and path; a grant on a unit covers it and every unit under it; scoped routes declare `@RequireScopedPermission` and decide on the loaded unit, out of scope answering 404; a list filters by scope in its query; a move needs both ends. Positive and negative tests in `policy.spec.ts`, `org.int.spec.ts` and the route sweep. The first way to hold such a grant is S3's appointments. `PROGRAMME` follows in S4.
+- **Update (P2-S4, [spec 0047](specs/0047-programmes-and-courses.md) Q22):** `PROGRAMME` is built, with programmes. Its context is the loaded programme's id and its owner's path, covered by an institution grant, a unit grant on the owner or above it, or a grant on that programme, which covers nothing else. It's held only through the Programme Coordinator's office. Positive and negative tests in `policy.spec.ts`, `catalogue.int.spec.ts` and the route sweep. `COHORT` and `COURSE_OFFERING` follow in Phase 4, `HOSTEL` in Phase 7.
 
 **Alternatives considered:**
 - **All scopes now:** there are no resources to check against, so this would add untestable code.

@@ -259,7 +259,9 @@ describe('[OA5][OA6] authentication, step-up, CSRF and path parameters as enforc
     // Spec 0044: appointments, direct grants, offices, catalogues, governance bodies and invitations (the catalog's
     // stepUp-flagged staff permissions, and explicit step-ups); a change that needs one only sometimes is the use case's
     // conditional 428 (a staff number, a status), so it isn't listed here.
-    expect(ids((o) => o['x-step-up'] === true)).toEqual(['addGovernanceMember', 'archiveOrgUnit', 'cancelAppointment', 'changeOrgUnitCode', 'commitImport', 'correctContact', 'createGovernanceBody', 'disableTotp', 'downloadExport', 'endAppointment', 'endGovernanceMember', 'extendAppointment', 'grantStaffRole', 'inviteStaff', 'inviteStaffBulk', 'listExports', 'makeAppointment', 'moveOrgUnit', 'productsOverview', 'regenerateRecoveryCodes', 'requestContactChange', 'requestExport', 'revokeStaffRole', 'saveOffice', 'saveStaffCatalogueEntry', 'saveUnitType', 'setProductEnabled', 'updateGovernanceBody']);
+    // Spec 0047 Q7, Q10, Q23: a programme's owner, status and locked code (explicit); accreditation and the academic lists
+    // (stepUp-flagged permissions).
+    expect(ids((o) => o['x-step-up'] === true)).toEqual(['addGovernanceMember', 'archiveOrgUnit', 'cancelAppointment', 'changeOrgUnitCode', 'changeProgrammeCode', 'changeProgrammeOwner', 'changeProgrammeStatus', 'commitImport', 'correctContact', 'createGovernanceBody', 'disableTotp', 'downloadExport', 'endAppointment', 'endGovernanceMember', 'extendAppointment', 'grantStaffRole', 'inviteStaff', 'inviteStaffBulk', 'listExports', 'makeAppointment', 'moveOrgUnit', 'productsOverview', 'recordAccreditation', 'regenerateRecoveryCodes', 'requestContactChange', 'requestExport', 'revokeStaffRole', 'saveCourseLevel', 'saveCourseTag', 'saveEntryMode', 'saveOffice', 'saveQualification', 'saveStaffCatalogueEntry', 'saveTeachingSubject', 'saveUnitType', 'setProductEnabled', 'updateGovernanceBody', 'voidAccreditation']);
   });
 
   it('[OA5] enrolment-only sessions are allowed exactly where @AllowRestricted is (spec 0001 M15′)', () => {

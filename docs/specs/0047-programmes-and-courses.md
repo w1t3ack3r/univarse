@@ -181,10 +181,10 @@ Almost every later record points at a programme or a course, many of them append
 | `POST /equivalences`, `POST /equivalences/:id/withdraw`, `POST /equivalences/:id/propose-end` | `catalogue.equivalence.propose` | Only the proposer withdraws |
 | `POST /equivalences/:id/approve`, `/reject` | `catalogue.equivalence.approve` | Never one's own; also decides a proposed end |
 | `GET /catalogue/settings` | `catalogue.programme.view` | The lists |
-| `PUT /catalogue/settings/:list` | `catalogue.settings.manage` | |
+| `PUT /catalogue/settings/:list/:key` | `catalogue.settings.manage` | One entry at a time; `If-Match: "v0"` adds one (A1) |
 | `GET /appointments?programmeId=`, `POST /appointments` with `programmeId` | As spec 0044 | Checked on the programme and on the staff member |
 
-Every write takes an `Idempotency-Key` and is audited in its own transaction. Out of scope is 404.
+A write that creates a programme, a record or a proposal takes an `Idempotency-Key`; the others take `If-Match` (A2). Every write is audited in its own transaction. Out of scope is 404.
 
 ## The data (tenant, forced RLS)
 
@@ -278,6 +278,29 @@ Updated by the PR that builds each part:
 - [05 §3 and §4](../05-modules-and-features.md), [07](../07-data-and-database.md), [12](../12-testing-strategy.md);
 - [08](../08-security.md): T47, the scope and the permissions;
 - [18](../18-roadmap.md); [19](../19-decision-log.md): ADR-041, and ADR-028's update.
+
+## Decisions made while building
+
+**PR A, for the owner's approval:**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A1 | The lists are saved one entry at a time, as the staff catalogues are. | Two people editing different entries don't undo each other. |
+| A2 | Only creating takes an `Idempotency-Key`. Every other write takes `If-Match`, and voiding a record works once. | Repeating one of those already changes nothing. Spec 0042 and spec 0044 do the same. |
+| A3 | A programme uses its qualification's levels by position: a label can be renamed, and one in use can't be removed. | "100 Level" renamed to "Year 1" is still the first year. |
+| A4 | A programme's qualification and study mode can be corrected only until it has first been active, and only if what it holds still fits. | A mistake at setup is fixed; an award people are studying for isn't changed under them (Q5). |
+| A5 | A closed programme changes only by being planned again. Its unit may have been archived since: it's planned again all the same, and becomes active only once an active unit owns it. | It's a record of what was, and its owner can't change while it's closed. |
+| A6 | One history row per change, listing the kinds of change in it. | One save is one change, with one date and one reason. |
+| A7 | One entry mode may appear at two levels of a programme. A route is never longer than the normal duration. | Transfers enter at 200 and at 300 Level. |
+| A8 | An option left out of the saved list is archived. A combination's subjects never change; another pair is another combination. | Q12: options are never deleted. |
+| A9 | A reading of its own, "Not yet in force", for a record whose validity hasn't started. A denial or a withdrawal has no end date. | It would otherwise read as accredited early, or as nothing recorded (T47). |
+| A10 | A PGDE gives "700 Level" too `[VERIFY]`. | It's a postgraduate diploma, and Q4 named only the PGD. |
+| A11 | A regulator can't be taken off a qualification while a record names it. | The record would name a regulator the award doesn't have. |
+| A12 | Limits `[VERIFY]`: 2,000 programmes, 30 semesters, 12 levels. The list is paged, and leaves closed programmes out unless asked. | Guards against a runaway catalogue. |
+| A13 | Closing a programme ends its appointments the day before it takes effect, and cancels those not yet started. | As a separation does (spec 0044 Q5). |
+| A14 | Appointments to one office in one place are made one at a time: on a programme, **and now in a unit and at the institution**. Giving someone an office, a role or a seat, or extending their term, waits for a change of their status, and the other way round. | Two made at once can't both get the office. P2-S3 had this fault for units and the institution: tests gave one headship to two people, and left a separated person their office. Fixed here at the owner's request. |
+| A15 | A programme without a coordinator isn't on the vacancies list. Its own page will say so (PR D). | Many programmes have none, and they would crowd out the vacant headships. |
+| A16 | All nine permissions arrive now, though the course and equivalence routes come in PR B. | The roles change once, in one migration. |
 
 ## Out of scope
 

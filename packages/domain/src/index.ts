@@ -29,3 +29,7 @@ export * from './staff/authority.js';
 export * from './staff/profile.js';
 export * from './staff/projection.js';
 export * from './imports/staff-plan.js';
+export * from './catalogue/defaults.js';
+export * from './catalogue/projection.js';
+export * from './catalogue/programme.js';
+export * from './catalogue/accreditation.js';

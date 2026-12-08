@@ -120,7 +120,7 @@ The engine produces a **recommendation**. The status change (`WITHDRAWN`) needs 
 ## 6. Level progression and duration
 
 - **Progression is a rule evaluated per student, never a blanket promotion** ([spec 0040](specs/0040-phase-2-institution-setup.md) Q6). The default rule: students move up one level at the start of each new session **regardless of carryovers**, unless on a withdrawal recommendation or in a non-active status. `[CONFIG progression.requireMinUnitsPassed]` optionally requires a minimum number of units passed.
-- **Direct Entry** starts at 200 level. Credit for 100-level courses follows the tenant's DE curriculum rules.
+- **Direct Entry** starts at 200 level by default; each programme's entry route says which level it enters at and how long is left from there ([spec 0047](specs/0047-programmes-and-courses.md) Q9). Credit for 100-level courses follows the tenant's DE curriculum rules.
 - **Maximum duration** = normal duration × 1.5 (default, e.g. 4-year → 6 years) `[VERIFY]`. After the normal duration, the student is flagged **spillover**. Spillover fee rules apply (often reduced, per unit registered `[CONFIG]`).
 - Exceeding the maximum duration → recommendation for withdrawal. Near-maximum and exceeded students are **flagged for the institution's decision**, never withdrawn automatically.
 - **Level labels are configurable** per qualification: 100–600 (degrees), ND1/ND2 and HND1/HND2 (polytechnics), NCE 100–300 (colleges of education), or Year 1… Durations are per programme, never assumed.
@@ -246,7 +246,7 @@ From [spec 0040](specs/0040-phase-2-institution-setup.md):
 - **Approval chain** `[CONFIG]` per institution, as stages held by offices or governance bodies. Defaults: universities **HOD → Dean (→ Senate)**; polytechnics and colleges of education **HOD → Dean → Academic Board**. A stage may return for correction or reject with a reason. **External approval** (NUC, NBTE, NCCE) is a separate recorded event: internal approval never stands in for it, and it never stands in for internal approval. A submitter can't approve their own submission.
 - **Elective groups** carry rules: minimum and maximum courses, minimum and maximum units, mandatory selections, option restrictions.
 - **Prerequisites are rules:** pass a course; pass one of several; complete a course; a minimum of credit units; a completed level; combined with AND/OR. Evaluated by `packages/domain` (registration applies them in Phase 4).
-- **Course classifications are tags, not one category** (a course can be core and General Studies). Contact hours are recorded by component: theory, practical, workshop, laboratory, studio, fieldwork.
+- **Course classifications are tags, not one category** (a course can be Professional and Practical). **Core and elective are never tags:** they belong to a curriculum's item ([spec 0047](specs/0047-programmes-and-courses.md) Q16). Contact hours are recorded by component: theory, tutorial, practical, workshop, laboratory, studio, fieldwork.
 - **Equivalences** (one-to-one, one-to-many, many-to-one) are explicit, approved, dated decisions with a reason, optionally restricted to programmes. **Never inferred from similar names or codes.**
 - **Requirements** in a curriculum (SIWES, Teaching Practice, project, practical) are configuration in Phase 2. SIWES is never marked complete because its dates passed; completion needs its evidence and an approved assessment (a later phase).
 - **Regulatory specifics are `[VERIFY]` reference data, never universal rules:** NBTE's curriculum proportions, SIWES durations, CCMAS minimums, HOD rank requirements.
@@ -280,5 +280,29 @@ From [spec 0044](specs/0044-staff.md) (P2-S3), as pure functions in `packages/do
   A final status (Deceased) changes only as a correction. A status's class never changes once anyone has held it. An administrative hold is never lifted by a status change.
 - **History (Q7):** each field's change has its effective day (today or earlier, Africa/Lagos) and the moment it was recorded; the value as at a day is the latest change effective on or before it. A back-dated change between two others changes only its own days.
 - **An appointment's grant periods (Q13):** its dates (from the start of its first day to the start of the day after its last, in Africa/Lagos; or to the moment it was ended "now"), minus every running acting cover of it. A change never rewrites a grant before its own moment (or before now, if it's still to come); a row no longer counting is revoked with both times.
-- **Acting covers and vacancies (Q12):** a cover needs the covered holder away or suspended on its start; it ends the day before the holder returns to service, or with the covered appointment. A substantive appointment to a single-holder office ends an acting holder of the vacancy the day before it starts. A single-holder office has one substantive holder on any day.
+- **Acting covers and vacancies (Q12):** a cover needs the covered holder away or suspended on its start; it ends the day before the holder returns to service, or with the covered appointment. A substantive appointment to a single-holder office ends an acting holder of the vacancy the day before it starts. A single-holder office has one substantive holder on any day, **also when two appointments or extensions are made at the same moment:** they're decided one at a time, and the second is refused. In the same way, someone being separated keeps nothing given to them at that moment: an office, a role or a seat on a body.
 - **Role scopes (Q14, Q16):** a role is granted only at the scopes it lists, directly or through an office; DEAN and HOD come only through an office; a direct unit grant of a teaching role is on an academic or research unit the person belongs to, never the root, and is revoked when they leave it. Nobody grants, appoints or approves for themselves.
+
+## 19. Programmes and accreditation
+
+From [spec 0047](specs/0047-programmes-and-courses.md) (P2-S4 PR A), as pure functions in `packages/domain/src/catalogue/` (the database holds again the ones that must outlast a bug):
+
+- **Rules read a qualification's family, never the institution's type** (ADR-039). A college with degrees holds NCE and degree programmes side by side.
+- **Codes (Q6):** 2 to 20 letters, digits and hyphens, upper-cased; optional until assigned; unique among every programme code the institution has used; locked once an issued identifier carries one, as a unit's (§17).
+- **Durations (Q8)** are whole semesters, minimum ≤ normal ≤ maximum. The maximum is suggested as 1.5 times the normal, rounded up `[VERIFY]` (§6). A programme's levels are the first of its qualification's labels, one for each year or part of one; a duration needing more than there are is refused.
+- **Entry routes (Q4, Q9):** a mode is used only by programmes of its families, so Direct Entry never stands in for HND Admission. The same mode may enter one programme at two levels.
+- **Statuses (Q10):** each move needs step-up, a date and a reason.
+
+  | From | To |
+  |---|---|
+  | Planned | Active, or closed |
+  | Active | Phasing out |
+  | Phasing out | Active, or closed |
+  | Closed | Planned, and nothing else about it changes until then. If its unit was archived meanwhile, it needs an active owner before it becomes active |
+
+  To be active, a programme needs a code, a qualification the institution offers, an active owner and an entry route. Closing one ends its appointments the day before it takes effect and cancels those not yet started.
+- **The qualification and the study mode** can be corrected until the programme has first been active, if what it already holds still fits. After that, another award or mode is another programme.
+- **Options (Q12):** an NCE programme takes subject combinations, whose order counts `[VERIFY]`; every other takes named options. **ND → HND (Q13)** links an ND programme to an HND one, and admits no one.
+- **Accreditation (Q14, T47) is worked out for a day, never stored.** For each regulator, the latest decision that has started stands, whatever an earlier one said. Its last valid day counts, and the next day (Africa/Lagos) reads "Expired". With no record it reads "None recorded", and nothing defaults to accredited. An active programme without a current one is warned about, not blocked.
+- **A unit that owns something (Q27)** can't be archived while it owns or takes part in a programme that isn't closed, or has an active teaching subject; nor can a programme's owner become an administrative unit.
+- Limits `[VERIFY]`: 2,000 programmes, 30 semesters, 12 levels.

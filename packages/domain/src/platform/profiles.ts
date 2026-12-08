@@ -316,7 +316,7 @@ const COMMON_WINDOWS: readonly ProfileWindowType[] = named([
   ['project_submission', 'Project Submission'],
 ]);
 
-const REGULATOR_NAMES: Readonly<Record<RegulatorKey, string>> = {
+export const REGULATOR_NAMES: Readonly<Record<RegulatorKey, string>> = {
   nuc: 'National Universities Commission',
   nbte: 'National Board for Technical Education',
   ncce: 'National Commission for Colleges of Education',

@@ -19,12 +19,38 @@ import {
 import { ProblemError } from '../../shared/errors/problem.js';
 import type { Outbox } from '../../shared/outbox/outbox.js';
 import { hasFreshStepUp, type Actor } from '../identity/actor.js';
-import { orgUnits, type ResourceContext } from '../identity/policy.js';
+import { INSTITUTION, orgUnit, orgUnits, programme, type ResourceContext } from '../identity/policy.js';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const notFound = (code = 'resource.not_found') => new ProblemError(404, code, 'Not found');
 export const refuse = (p: StaffProblem, status = 422) => new ProblemError(status, p.code, p.message, p.message);
 export const problem = (status: number, code: string, message: string) => new ProblemError(status, code, message, message);
+/**
+ * The people's rows held to the end of this transaction, before their status is read: a status change (it takes the row
+ * alone) comes wholly before or after what they're being given, and two things given to one person come in turn. In id
+ * order, and before a programme, a seat or an appointment. An id that isn't one holds nothing.
+ */
+export async function holdStaff(tx: TenantTx, ids: readonly string[]): Promise<void> {
+  const wanted = [...new Set(ids.filter((i) => UUID.test(i)).map((i) => i.toLowerCase()))];
+  if (wanted.length > 0) await tx.$queryRaw`SELECT 1 FROM staff_profile WHERE id = ANY (${wanted}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+}
+
+/** One office in one place: the institution, a unit or a programme. */
+export interface Seat {
+  readonly officeId: string;
+  readonly unitId: string | null;
+  readonly programmeId: string | null;
+}
+
+/**
+ * The seats held to the end of this transaction, so that who holds each is decided one appointment at a time. There's no
+ * row to lock when a seat is empty, hence an advisory lock. In one order, and before any appointment's row.
+ */
+export async function holdSeats(tx: TenantTx, tenantId: string, seats: readonly Seat[]): Promise<void> {
+  const keys = [...new Set(seats.map((s) => [tenantId, s.officeId, s.unitId ?? '', s.programmeId ?? ''].join(':').toLowerCase()))].sort();
+  for (const key of keys) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`seat:${key}`}, 0))`;
+}
+
 /** A `date` column's value as `YYYY-MM-DD`. */
 export const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
 export const today = (now: Date): string => lagosToday(now);
@@ -46,6 +72,19 @@ export interface UnitBrief {
 }
 export const UNIT_BRIEF = { id: true, name: true, code: true, path: true, parentId: true, state: true, typeId: true } as const;
 export const unitRef = (u: { id: string; name: string; code: string | null }) => ({ id: u.id, name: u.name, code: u.code });
+
+/** Spec 0047 Q26: the programme an appointment is held on, as its policy context and its views read it. */
+export const PROGRAMME_BRIEF = { id: true, name: true, code: true, owner: { select: { path: true } } } as const;
+export interface ProgrammeBrief {
+  readonly id: string;
+  readonly name: string;
+  readonly code: string | null;
+  readonly owner: { readonly path: string };
+}
+export const programmeRef = (p: { id: string; name: string; code: string | null }) => ({ id: p.id, code: p.code, name: p.name });
+/** Where an appointment is held: its unit, its programme, or the institution. */
+export const placeOf = (a: { readonly unit: { readonly path: string } | null; readonly programme: ProgrammeBrief | null }): ResourceContext =>
+  a.unit ? orgUnit(a.unit) : a.programme ? programme(a.programme) : INSTITUTION;
 
 /** Q6: the rows of the units a person is in on `day`: started on or before it, not ended by it. */
 export const currentUnitWhere = (day: string) => ({
@@ -165,7 +204,7 @@ export async function syncAppointmentGrants(
 ): Promise<{ revoked: number; added: number }> {
   const a = await tx.appointment.findUniqueOrThrow({
     where: { id: appointmentId },
-    select: { id: true, staffId: true, unitId: true, startsOn: true, endsOn: true, endedAt: true, cancelledAt: true, office: { select: { roleId: true, scope: true } }, staff: { select: { userId: true } } },
+    select: { id: true, staffId: true, unitId: true, programmeId: true, startsOn: true, endsOn: true, endedAt: true, cancelledAt: true, office: { select: { roleId: true, scope: true, onProgramme: true } }, staff: { select: { userId: true } } },
   });
   const covers = await tx.appointment.findMany({ where: { coversAppointmentId: a.id, cancelledAt: null }, select: { startsOn: true, endsOn: true, endedAt: true } });
   const roleId = a.office.roleId;
@@ -194,13 +233,18 @@ export async function syncAppointmentGrants(
     });
   }
   if (roleId !== null && plan.add.length > 0) {
+    // Spec 0047 Q26: a programme office's role is granted on its programme, and nowhere else.
+    const scope = a.office.onProgramme
+      ? { scopeType: 'PROGRAMME' as const, scopeId: a.programmeId }
+      : a.office.scope === 'UNIT'
+        ? { scopeType: 'ORG_UNIT' as const, scopeId: a.unitId }
+        : { scopeType: 'INSTITUTION' as const, scopeId: null };
     await tx.roleAssignment.createMany({
       data: plan.add.map((p) => ({
         tenantId,
         userId: a.staff.userId,
         roleId,
-        scopeType: a.office.scope === 'UNIT' ? ('ORG_UNIT' as const) : ('INSTITUTION' as const),
-        scopeId: a.office.scope === 'UNIT' ? a.unitId : null,
+        ...scope,
         validFrom: p.from,
         validTo: p.to,
         appointmentId: a.id,

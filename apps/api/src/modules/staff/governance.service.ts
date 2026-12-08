@@ -11,7 +11,7 @@ import type { Actor } from '../identity/actor.js';
 import { holds, INSTITUTION } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { StaffDirectory } from './directory.js';
-import { dayOf, notFound, problem, today, UNIT_BRIEF, unitRef, UUID } from './staff-support.js';
+import { dayOf, holdStaff, notFound, problem, today, UNIT_BRIEF, unitRef, UUID } from './staff-support.js';
 
 const BODY = { id: true, key: true, name: true, kind: true, function: true, scope: true, status: true, version: true } as const;
 const MEMBER = {
@@ -32,7 +32,7 @@ const keyFrom = (name: string) =>
       .toLowerCase()
       .normalize('NFKD')
       .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
+      .replace(/^_|_$/g, '')
       .replace(/^[^a-z]+/, '') || 'body'
   ).slice(0, 36);
 
@@ -125,6 +125,7 @@ export class GovernanceService {
       const body = await tx.governanceBody.findUnique({ where: { id: bodyId }, select: BODY });
       if (!body) throw notFound();
       if (body.status !== 'ACTIVE') throw problem(422, 'staff.body.archived', 'That body is archived.');
+      await holdStaff(tx, [input.staffId]);
       const s = await this.directory.load(tx, input.staffId, now, 'staff.not_found');
       if (s.statusClass === 'SEPARATED') throw problem(422, 'staff.separated', 'Someone separated from the institution can’t be a member.');
       const unitId = input.unitId ?? null;

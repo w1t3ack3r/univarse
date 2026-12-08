@@ -31,7 +31,7 @@ const keyOf = (name: string) => {
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .replace(/^_|_$/g, '')
     .slice(0, 40);
   return /^[a-z]/.test(k) ? k : `x_${k}`.slice(0, 40);
 };

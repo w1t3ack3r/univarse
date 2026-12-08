@@ -8,8 +8,8 @@
 // configuration the institution already has is touched. The content is never audited or logged: its hash is.
 import { Inject, Injectable } from '@nestjs/common';
 import { writePlatformAudit } from '@univarse/crypto';
-import { profileContentHash, ProfileHashMismatch, projectStaff, projectUnitTypes, recordProfileSnapshot, type PlatformClient, type TenantTx } from '@univarse/db';
-import { canonicalJson, staffProjection, type InstitutionTemplate } from '@univarse/domain';
+import { profileContentHash, ProfileHashMismatch, projectCatalogue, projectStaff, projectUnitTypes, recordProfileSnapshot, type PlatformClient, type TenantTx } from '@univarse/db';
+import { canonicalJson, catalogueProjection, staffProjection, type InstitutionTemplate } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { PLATFORM_DB, ShardUnavailableError } from '../../shared/db/db.module.js';
 
@@ -83,6 +83,8 @@ export class ProfileAssigner {
     await projectUnitTypes(tx, tenantId, t.profile.unitTypes);
     // Spec 0044 Q2: and its staff catalogues, offices and governance bodies, each group only if it has none of it.
     await projectStaff(tx, tenantId, staffProjection(t.profile));
+    // Spec 0047 Q3, Q4: and its qualifications, entry modes, course levels and course tags, by the same rule.
+    await projectCatalogue(tx, tenantId, catalogueProjection(t.profile));
     if (created) {
       await this.audit.write(tx, tenantId, {
         actorType: 'SYSTEM',

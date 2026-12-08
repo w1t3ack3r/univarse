@@ -173,7 +173,7 @@ export function typeKeyFromName(name: string, taken: ReadonlySet<string>): strin
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
+      .replace(/^_|_$/g, '') // one at most: the line above made each run a single `_`
       .slice(0, 32) || 'type';
   const start = /^[a-z]/.test(base) ? base : `type_${base}`.slice(0, 32);
   let key = start.length >= 2 ? start : `${start}_type`;

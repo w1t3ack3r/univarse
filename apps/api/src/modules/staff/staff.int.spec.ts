@@ -306,9 +306,10 @@ describe('[1] projection (Q2, Q11, Q15)', () => {
     expect(await withTenantTx(shard, i.id, (tx) => projectStaff(tx, i.id, p))).toEqual([]);
     expect((await db(i).office.findUniqueOrThrow({ where: { tenantId_key: { tenantId: i.id, key: 'registrar' } } })).name).toBe('The Registrar');
     expect(await db(i).office.count()).toBe(p.offices.length);
-    // No programme office (Q1), whatever the profile lists.
+    // Spec 0047 Q26: of the profile's programme offices, the coordinator's alone; the level offices wait for Phase 4.
     const programmeKeys = TEMPLATES.university.profile.offices.filter((o) => o.scope === 'programme').map((o) => o.key);
-    expect(await db(i).office.count({ where: { key: { in: programmeKeys } } })).toBe(0);
+    expect(programmeKeys.length).toBeGreaterThan(1);
+    expect(await db(i).office.findMany({ where: { OR: [{ key: { in: programmeKeys } }, { onProgramme: true }] }, select: { key: true, onProgramme: true } })).toEqual([{ key: 'programme_coordinator', onProgramme: true }]);
   });
 
   it('maps office defaults by key: a college’s institution head is a management viewer, a university’s college provost a dean', async () => {
@@ -691,6 +692,98 @@ describe('[5] appointments and their grants (Q11, Q12, Q13)', () => {
     expect((await appoint(i, sid, { office: 'registrar', staffId: self, startsOn: today() })).body.code).toBe('staff.appointment.self');
     expect((await call(i.host, 'POST', `/api/v1/staff/${self}/roles`, { cookie: sid, body: { roleId: i.roles.get('LIBRARIAN'), scope: 'INSTITUTION', reason: 'Me' } })).body.code).toBe('staff.grant.self');
   });
+});
+
+describe('[5] two changes at the same moment', () => {
+  /** Each round starts the second call a little later, so the rounds meet at different points of the first. */
+  const rounds = [0, 0, 3, 6, 12, 20, 30, 45];
+  const later = async <T>(ms: number, f: () => Promise<T>): Promise<T> => {
+    await new Promise((r) => setTimeout(r, ms));
+    return f();
+  };
+  /** A department of each round's own: an office ended "now" is still held for the rest of that day. */
+  const department = async (i: Inst, sid: string) => {
+    const r = await call(i.host, 'POST', '/api/v1/org/units', { cookie: sid, headers: { 'idempotency-key': randomUUID() }, body: { parentId: i.units.sci, typeId: i.types.get('department'), name: `Dept ${randomBytes(3).toString('hex')}` } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    return r.body.id as string;
+  };
+  const held = (i: Inst, staffId: string) =>
+    db(i).appointment.count({ where: { staffId, cancelledAt: null, endedAt: null, OR: [{ endsOn: null }, { endsOn: { gte: new Date(`${today()}T00:00:00Z`) } }] } });
+
+  it('two people to one single-holder office in one unit, or at the institution: one gets it', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const out: string[] = [];
+    const institutionOffices = ['registrar', 'bursar'];
+    for (const [n, ms] of rounds.entries()) {
+      const [a, b] = [await newStaff(i, sid, { effectiveOn: daysAgo(5) }), await newStaff(i, sid, { effectiveOn: daysAgo(5) })];
+      const whole = institutionOffices[n];
+      const to = whole ? { office: whole } : { office: 'department_head', unitId: await department(i, sid) };
+      const r = await Promise.all([appoint(i, sid, { ...to, staffId: a.id, startsOn: today() }), later(ms, () => appoint(i, sid, { ...to, staffId: b.id, startsOn: today() }))]);
+      out.push(r.map((x) => (x.status === 201 ? 'made' : String(x.body.code))).sort().join(' '));
+    }
+    expect(out).toEqual(rounds.map(() => 'made staff.appointment.office_held'));
+  }, 120_000);
+
+  it('a term extended over the days someone else is being appointed for: one of them is refused', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const out: string[] = [];
+    for (const ms of rounds) {
+      const [a, b] = [await newStaff(i, sid, { effectiveOn: daysAgo(5) }), await newStaff(i, sid, { effectiveOn: daysAgo(5) })];
+      const unitId = await department(i, sid);
+      const first = await appoint(i, sid, { office: 'department_head', unitId, staffId: a.id, startsOn: today(), endsOn: daysAhead(10) });
+      expect(first.status, JSON.stringify(first.body)).toBe(201);
+      const r = await Promise.all([
+        call(i.host, 'POST', `/api/v1/appointments/${String(first.body.id)}/extend`, { cookie: sid, body: { endsOn: daysAhead(30), reason: 'Extended' } }),
+        later(ms, () => appoint(i, sid, { office: 'department_head', unitId, staffId: b.id, startsOn: daysAhead(20) })),
+      ]);
+      out.push(r.map((x) => (x.status < 300 ? 'done' : String(x.body.code))).sort().join(' '));
+    }
+    expect(out).toEqual(rounds.map(() => 'done staff.appointment.office_held'));
+  }, 120_000);
+
+  it('someone separated while being given an office, a role or a seat keeps none of them', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const senate = await db(i).governanceBody.findUniqueOrThrow({ where: { tenantId_key: { tenantId: i.id, key: 'senate' } } });
+    const kept: string[] = [];
+    for (const [n, ms] of [...rounds, ...rounds].entries()) {
+      const s = await newStaff(i, sid, { effectiveOn: daysAgo(5) });
+      const give = [
+        () => appoint(i, sid, { office: 'examination_officer', unitId: i.units.csc, staffId: s.id, startsOn: today() }),
+        () => call(i.host, 'POST', `/api/v1/staff/${s.id}/roles`, { cookie: sid, body: { roleId: i.roles.get('LECTURER'), scope: 'ORG_UNIT', unitId: i.units.csc, reason: 'Teaches' } }),
+        () => call(i.host, 'POST', `/api/v1/governance-bodies/${senate.id}/members`, { cookie: sid, headers: { 'idempotency-key': randomUUID() }, body: { staffId: s.id, position: 'MEMBER', startsOn: today() } }),
+      ];
+      const both = [() => setStatus(i, sid, s, 'retired'), () => Promise.all(give.map((g) => g()))] as const;
+      const [x, y] = n < rounds.length ? both : ([both[1], both[0]] as const);
+      await Promise.all([x(), later(ms, y as () => Promise<unknown>)]);
+      expect((await db(i).staffProfile.findUniqueOrThrow({ where: { id: s.id }, select: { statusId: true } })).statusId).toBe(i.statuses.get('retired'));
+      if ((await held(i, s.id)) > 0) kept.push(`round ${String(n)}: office`);
+      if ((await db(i).roleAssignment.count({ where: { userId: s.userId, revokedAt: null } })) > 0) kept.push(`round ${String(n)}: role`);
+      if ((await db(i).governanceMembership.count({ where: { staffId: s.id, endedAt: null } })) > 0) kept.push(`round ${String(n)}: seat`);
+    }
+    expect(kept).toEqual([]);
+  }, 180_000);
+
+  it('a lapsed term extended while its holder is separated leaves them no office', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const kept: string[] = [];
+    for (const [n, ms] of [...rounds, ...rounds].entries()) {
+      const s = await newStaff(i, sid, { effectiveOn: daysAgo(9) });
+      const a = await appoint(i, sid, { office: 'examination_officer', unitId: i.units.csc, staffId: s.id, startsOn: today(), endsOn: daysAhead(5) });
+      expect(a.status, JSON.stringify(a.body)).toBe(201);
+      // A separation ends what runs on its day or later, so it passes over a term that ran out before it.
+      await db(i).appointment.update({ where: { id: a.body.id as string }, data: { startsOn: new Date(`${daysAgo(8)}T00:00:00Z`), endsOn: new Date(`${daysAgo(2)}T00:00:00Z`) } });
+      const both = [() => setStatus(i, sid, s, 'retired'), () => call(i.host, 'POST', `/api/v1/appointments/${String(a.body.id)}/extend`, { cookie: sid, body: { endsOn: daysAhead(30), reason: 'Extended' } })] as const;
+      const [x, y] = n < rounds.length ? both : ([both[1], both[0]] as const);
+      await Promise.all([x(), later(ms, y)]);
+      expect((await db(i).staffProfile.findUniqueOrThrow({ where: { id: s.id }, select: { statusId: true } })).statusId).toBe(i.statuses.get('retired'));
+      if ((await held(i, s.id)) > 0) kept.push(`round ${String(n)}`);
+    }
+    expect(kept).toEqual([]);
+  }, 180_000);
 });
 
 // ─── 6. Grant history

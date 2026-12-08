@@ -280,7 +280,7 @@ describe('[Q5, Q7] a request, then the eight steps', () => {
     const t = await migrator.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { status: true, shardId: true } });
     expect(t.status).toBe('ONBOARDING');
     const c = await counts(tenantId);
-    expect(c).toEqual({ users: 1, roles: 18, assignments: 1, settings: 1, units: 1, emails: 1, profiles: 1, profileAssignments: 1, keys: 1, hosts: 1, products: 2 });
+    expect(c).toEqual({ users: 1, roles: 19, assignments: 1, settings: 1, units: 1, emails: 1, profiles: 1, profileAssignments: 1, keys: 1, hosts: 1, products: 2 });
     const side = await shards.tx(t.shardId, tenantId, async (tx) => ({
       user: await tx.userAccount.findFirstOrThrow({ select: { username: true, email: true, status: true, passwordHash: true } }),
       role: await tx.roleAssignment.findFirstOrThrow({ select: { role: { select: { key: true } } } }),

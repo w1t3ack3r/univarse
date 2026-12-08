@@ -125,6 +125,29 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     governance_body: body.id,
     governance_membership: (await tx.governanceMembership.create({ data: { tenantId, bodyId: body.id, staffId: staff.id, position: 'MEMBER', startsOn: day } })).id,
   });
+  // Spec 0047: a programme with everything it has, its lists and a record, as the API writes them.
+  const qualification = await tx.qualification.create({ data: { tenantId, key: `sw_${tag}`, abbreviation: 'SW', name: 'Sweep', family: 'nd', award: 'diploma', regulators: ['nbte'], offered: true, sortOrder: 0 } });
+  const entryMode = await tx.entryMode.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', families: ['nd'], sortOrder: 0 } });
+  const subject = await tx.teachingSubject.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', unitId: rootId, sortOrder: 0 } });
+  const facts = { name: `Sweep ${tag}`, qualificationId: qualification.id, studyMode: 'FULL_TIME' as const, ownerId: rootId, normalSemesters: 4, minSemesters: 4, maxSemesters: 8 };
+  const programme = await tx.programme.create({ data: { tenantId, ...facts } });
+  const next = await tx.programme.create({ data: { tenantId, ...facts, name: `Sweep next ${tag}` } });
+  Object.assign(rows, {
+    qualification: qualification.id,
+    qualification_level: (await tx.qualificationLevel.create({ data: { tenantId, qualificationId: qualification.id, position: 1, label: 'Sweep 1' } })).id,
+    entry_mode: entryMode.id,
+    course_level: (await tx.courseLevel.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } })).id,
+    course_tag: (await tx.courseTag.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep', sortOrder: 0 } })).id,
+    teaching_subject: subject.id,
+    programme: programme.id,
+    programme_code: (await tx.programmeCode.create({ data: { tenantId, code: `SW${tag.toUpperCase()}`, programmeId: programme.id } })).id,
+    programme_participant: (await tx.programmeParticipant.create({ data: { tenantId, programmeId: programme.id, unitId: rootId } })).id,
+    programme_entry_route: (await tx.programmeEntryRoute.create({ data: { tenantId, programmeId: programme.id, entryModeId: entryMode.id, entryLevel: 1, durationSemesters: 4 } })).id,
+    programme_option: (await tx.programmeOption.create({ data: { tenantId, programmeId: programme.id, name: 'Sweep', sortOrder: 0 } })).id,
+    programme_progression: (await tx.programmeProgression.create({ data: { tenantId, fromProgrammeId: programme.id, toProgrammeId: next.id } })).id,
+    programme_change: (await tx.programmeChange.create({ data: { tenantId, programmeId: programme.id, kinds: ['CREATED'], ...facts, status: 'PLANNED', parts: {}, effectiveFrom: day } })).id,
+    accreditation_record: (await tx.accreditationRecord.create({ data: { tenantId, programmeId: programme.id, regulator: 'nbte', decision: 'FULL', decidedOn: day, validFrom: day, recordedById: userId } })).id,
+  });
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.
   const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });
