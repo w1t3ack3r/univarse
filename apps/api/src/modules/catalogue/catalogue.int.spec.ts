@@ -169,10 +169,10 @@ describe('[2] programme rules (Q5 to Q10)', () => {
   });
 
   it('two at once with one key make one programme', async () => {
-    // With a code too: the second may meet the first's code before its key.
-    for (const over of [{}, { code: `TW${randomBytes(3).toString('hex')}` }, { code: `TW${randomBytes(3).toString('hex')}` }]) {
+    // The second may meet the first's name or code before its key, whichever moment it arrives.
+    for (let round = 0; round < 10; round += 1) {
       const headers = key();
-      const body = facts(uni, over);
+      const body = facts(uni, round % 2 === 0 ? {} : { code: `TW${randomBytes(3).toString('hex')}` });
       const both = await Promise.all([1, 2].map(() => call(uni.host, 'POST', '/api/v1/programmes', { cookie: uni.admin, headers, body })));
       expect(both.map((r) => r.status)).toEqual([201, 201]);
       expect(both[0]?.body.id).toBe(both[1]?.body.id);
