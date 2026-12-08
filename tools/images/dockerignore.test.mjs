@@ -11,12 +11,21 @@ const ignored = new Set(
 );
 
 test('secrets and local credentials stay out of every build context', () => {
-  for (const path of ['.env', '.env.*', '**/*.pem', '**/*.key', '.vault-dev.json', '.pgbouncer', 'infra/compose/seaweedfs/s3.json']) {
+  for (const path of [
+    '.env',
+    '.env.*',
+    '**/*.pem',
+    '**/*.key',
+    '.vault-dev.json',
+    '.pgbouncer',
+    'infra/compose/seaweedfs/s3.json',
+  ]) {
     assert.ok(ignored.has(path), `${path} is missing from .dockerignore`);
   }
   assert.ok(![...ignored].some((line) => line.startsWith('!')), 'nothing is let back in');
 });
 
 test("a release's own records and lock stay out, so a release reuses the compiled stages", () => {
-  for (const path of ['releases', '**/next-env.d.ts']) assert.ok(ignored.has(path), `${path} is missing from .dockerignore`);
+  for (const path of ['releases', '**/next-env.d.ts'])
+    assert.ok(ignored.has(path), `${path} is missing from .dockerignore`);
 });
