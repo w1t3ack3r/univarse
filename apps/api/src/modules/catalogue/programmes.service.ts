@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { calendarDay, type TenantTx } from '@univarse/db';
 import {
   activationProblem,
+  addDays,
   CATALOGUE_LIMITS,
   durationProblem,
   entryRoutesProblem,
@@ -12,6 +13,7 @@ import {
   normaliseProgrammeCode,
   optionIdentity,
   optionProblem,
+  isCurrent,
   ownerProblem,
   participantsProblem,
   programmeCodeProblem,
@@ -35,7 +37,7 @@ import { stale } from '../../shared/http/etag.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
-import { holds, orgUnit, programme } from '../identity/policy.js';
+import { holds, holdsSomewhere, orgUnit, programme } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { STANDING_SELECT, standings } from './accreditation-standing.js';
 import { badCursor, brokenIndex, dayOf, effectiveDay, holdUnits, lockListsShared, notFound, problem, refuse, UUID } from './catalogue-support.js';
@@ -104,9 +106,14 @@ export interface ProgrammeFilter {
   unitId?: string | undefined;
   studyMode?: StudyMode | undefined;
   status?: ProgrammeStatus | undefined;
+  attention?: ProgrammeAttention | undefined;
   cursor?: string | undefined;
   limit?: number | undefined;
 }
+/** PR D1: what a programme may need attention for (the desk, and the list's filter). */
+export type ProgrammeAttention = 'ACCREDITATION_ENDING' | 'ACCREDITATION_NONE';
+/** PR D1: how far ahead an ending accreditation reaches the desk (spec 0047's screens). */
+export const ACCREDITATION_ENDING_DAYS = 180;
 
 const check = (p: CatalogueProblem | null): void => {
   if (p) throw refuse(p);
@@ -137,8 +144,11 @@ export class ProgrammesService {
       // After the cursor's name and id, not Prisma's cursor: that skips a row too many once its programme leaves the list.
       const last = after === null ? null : await tx.programme.findUnique({ where: { id: after }, select: { id: true, name: true } });
       if (after !== null && last === null) throw badCursor();
+      // D1: only programmes needing attention whose accreditation the caller may see.
+      const flagged = q.attention === undefined ? null : await this.needingAttention(tx, actor, q.attention, 'catalogue.accreditation.view', today);
       const rows = await tx.programme.findMany({
         where: {
+          ...(flagged === null ? {} : { id: { in: flagged } }),
           ...(last ? { AND: { OR: [{ name: { gt: last.name } }, { name: last.name, id: { gt: last.id } }] } } : {}),
           ...(q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { code: { contains: q.q, mode: 'insensitive' } }] } : {}),
           ...(q.qualificationId ? { qualificationId: q.qualificationId } : {}),
@@ -187,6 +197,42 @@ export class ProgrammesService {
         page: { nextCursor: rows.length > limit ? encodeCursor(page.at(-1)?.id ?? '') : null, limit, hasMore: rows.length > limit },
       };
     });
+  }
+
+  /** PR D1: the Programmes page's desk. Both cards are for those who record accreditation, counted in their scope. */
+  async desk(tenant: TenantContext, actor: Actor, now = new Date()): Promise<{ accreditationEnding: number | null; accreditationNone: number | null }> {
+    if (!holdsSomewhere(actor, 'catalogue.accreditation.manage')) return { accreditationEnding: null, accreditationNone: null };
+    const today = lagosToday(now);
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => ({
+      accreditationEnding: (await this.needingAttention(tx, actor, 'ACCREDITATION_ENDING', 'catalogue.accreditation.manage', today)).length,
+      accreditationNone: (await this.needingAttention(tx, actor, 'ACCREDITATION_NONE', 'catalogue.accreditation.manage', today)).length,
+    }));
+  }
+
+  /**
+   * PR D1: the programmes needing attention that `permission` covers, worked out for today as their pages do (Q14). Only
+   * where the qualification has a regulator: an award nobody accredits has no gap. Ending: active or phasing out, with a
+   * regulator's standing current and ending within 180 days, or already expired. None: active, with a regulator that has
+   * nothing recorded. At most 2,000 programmes (A12), so this reads them all.
+   */
+  private async needingAttention(tx: TenantTx, actor: Actor, kind: ProgrammeAttention, permission: 'catalogue.accreditation.view' | 'catalogue.accreditation.manage', today: string): Promise<string[]> {
+    const rows = await tx.programme.findMany({
+      where: { status: kind === 'ACCREDITATION_NONE' ? 'ACTIVE' : { in: ['ACTIVE', 'PHASING_OUT'] }, qualification: { regulators: { isEmpty: false } } },
+      select: { id: true, owner: { select: { path: true } }, qualification: { select: { regulators: true } } },
+    });
+    const mine = rows.filter((p) => holds(actor, permission, programme(p)));
+    if (mine.length === 0) return [];
+    const records = await tx.accreditationRecord.findMany({ where: { programmeId: { in: mine.map((p) => p.id) }, voidedAt: null }, select: STANDING_SELECT });
+    const byProgramme = new Map<string, (typeof records)[number][]>();
+    for (const r of records) if (r.programmeId !== null) byProgramme.set(r.programmeId, [...(byProgramme.get(r.programmeId) ?? []), r]);
+    const horizon = addDays(today, ACCREDITATION_ENDING_DAYS);
+    return mine
+      .filter((p) =>
+        standings(byProgramme.get(p.id) ?? [], p.qualification.regulators, today).some((s) =>
+          kind === 'ACCREDITATION_NONE' ? s.standing === 'NONE_RECORDED' : s.standing === 'EXPIRED' || (isCurrent(s.standing) && s.validTo !== null && s.validTo <= horizon),
+        ),
+      )
+      .map((p) => p.id);
   }
 
   async view(tenant: TenantContext, actor: Actor, id: string, asAt: string | null = null, now = new Date()) {

@@ -2320,6 +2320,21 @@ const DECLS: Record<RouteKey, Decl> = {
   'PUT /api/v1/catalogue/settings/course-levels/:key': listWrite('course-levels', sweepEntry),
   'PUT /api/v1/catalogue/settings/course-tags/:key': listWrite('course-tags', sweepEntry),
   'PUT /api/v1/catalogue/settings/teaching-subjects/:key': listWrite('teaching-subjects', (key) => ({ ...sweepEntry(key), unitId: stf.dept })),
+  'GET /api/v1/catalogue/desk': {
+    auth: 'session',
+    classes: ['self'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/catalogue/desk', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/catalogue/desk', cookie: regA.session },
+      verify: (r) => {
+        expectStatus(r, 200);
+        // Counts only, never a programme; the registrar records accreditation, so neither is null.
+        const d = json(r) as { accreditationEnding: number; accreditationNone: number };
+        expect(Object.keys(d).sort()).toEqual(['accreditationEnding', 'accreditationNone']);
+        expect([typeof d.accreditationEnding, typeof d.accreditationNone]).toEqual(['number', 'number']);
+      },
+    }),
+  },
   'GET /api/v1/programmes': {
     auth: 'session',
     classes: ['collection'],

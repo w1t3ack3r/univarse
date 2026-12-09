@@ -766,6 +766,51 @@ describe('[6][7] the PROGRAMME scope and the coordinator (Q22 to Q26)', () => {
   });
 });
 
+describe('[D1] the desk and what needs attention (the screens)', () => {
+  const record = (i: Inst, programmeId: string, over: Body) =>
+    call(i.host, 'POST', '/api/v1/accreditation', { cookie: i.admin, headers: key(), body: { programmeId, regulator: 'nuc', decision: 'FULL', decidedOn: daysAgo(400), validFrom: daysAgo(400), ...over } });
+  const desk = async (i: Inst, cookie: string) => ok(await call(i.host, 'GET', '/api/v1/catalogue/desk', { cookie })).body;
+  const flagged = async (i: Inst, attention: string, cookie = i.admin) =>
+    (ok(await call(i.host, 'GET', `/api/v1/programmes?attention=${attention}&limit=100`, { cookie })).body.data as { id: string }[]).map((p) => p.id).sort();
+
+  it('ending within 180 days or ended, and active with nothing recorded, in the caller’s scope', async () => {
+    const i = await institution();
+    const ending = await active(i);
+    ok(await record(i, ending.id, { validTo: daysAhead(180) }), 201);
+    const later = await active(i);
+    ok(await record(i, later.id, { validTo: daysAhead(181) }), 201);
+    const ended = await active(i, { ownerId: i.units.phy });
+    ok(await record(i, ended.id, { validTo: daysAgo(1) }), 201);
+    const none = await active(i);
+    const planned = await made(i);
+    // A phasing-out programme still needs its accreditation; it isn't asked for one it never had.
+    const phasing = await active(i, { ownerId: i.units.phy });
+    ok(await record(i, phasing.id, { validTo: daysAhead(10) }), 201);
+    ok(await status(i, phasing.id, 'PHASING_OUT'));
+    const quiet = await active(i);
+    ok(await status(i, quiet.id, 'PHASING_OUT'));
+
+    expect(await flagged(i, 'ACCREDITATION_ENDING')).toEqual([ending.id, ended.id, phasing.id].sort());
+    expect(await flagged(i, 'ACCREDITATION_NONE')).toEqual([none.id]);
+    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 1 });
+    expect([planned.status, later.id]).not.toContain('ACTIVE');
+
+    // An HOD sees their own department's, and acts on none of them; a lecturer gets nothing; neither is told a count.
+    const hod = await person(i, 'HOD', i.units.phy);
+    expect(await flagged(i, 'ACCREDITATION_ENDING', hod.session)).toEqual([ended.id, phasing.id].sort());
+    expect(await flagged(i, 'ACCREDITATION_NONE', hod.session)).toEqual([]);
+    expect(await desk(i, hod.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
+    const lecturer = await person(i, 'LECTURER', i.units.csc);
+    expect(await desk(i, lecturer.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
+    expect(await flagged(i, 'ACCREDITATION_ENDING', lecturer.session)).toEqual([]);
+
+    // Recording a current decision clears it; another institution's registrar sees none of these.
+    ok(await record(i, none.id, { validTo: daysAhead(800) }), 201);
+    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 0 });
+    expect(await flagged(poly, 'ACCREDITATION_ENDING')).not.toContain(ending.id);
+  });
+});
+
 describe('[8] a unit’s uses (Q27)', () => {
   it('a unit that owns, takes part in or teaches something isn’t archived, and the counts say why', async () => {
     const i = await institution();

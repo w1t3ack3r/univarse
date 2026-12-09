@@ -132,11 +132,11 @@ Almost every later record points at a programme or a course, many of them append
 - **struck-through rows:** if a sheet has any, the person says whether they're retired courses, and the commit waits for the answer. The preview marks each one;
 - **a code listed twice in a sheet** is one course if the rows agree, and an error on each if they don't.
 
-**The screens** (through `/impeccable --target apps/web`):
-- **Programmes:** the list, with filters, and what needs attention (accreditation ending within 180 days, active with none recorded);
-- **a programme's page:** its facts, routes, options or combinations, links, accreditation, coordinator and history;
+**The screens** (through `/impeccable --target apps/web`; the owner chose "the desk first" on 2026-12-09, as Staff did):
+- **Programmes:** the desk, then the list with search and filters. The desk's cards show only what the person may act on, each with up to three rows and a link to the filtered list: accreditation ending within 180 days (or ended), and active programmes with none recorded, only where the qualification has a regulator. D2 adds equivalences waiting for the person's decision;
+- **a programme's page:** its facts, a ladder of its levels with each entry route arriving at its level, options or combinations, its ND → HND links drawn apart from the ladder, accreditation, coordinator and history;
 - **Courses:** the list and a course's page, with its equivalences;
-- **Equivalences:** waiting for a decision, approved, ended;
+- **Equivalences:** waiting for a decision, approved, ended, each shown with who proposed it and who decided;
 - **Academic settings:** the institution's lists;
 - **the unit page** gains its programmes and courses;
 - "Import programmes" and "Import courses".
@@ -169,7 +169,8 @@ Almost every later record points at a programme or a course, many of them append
 
 | Route | Permission | Notes |
 | --- | --- | --- |
-| `GET /programmes`, `GET /programmes/:id`, `GET /programmes/:id/history` | `catalogue.programme.view` | Held anywhere (Q24). `?asAt=` on one programme |
+| `GET /programmes`, `GET /programmes/:id`, `GET /programmes/:id/history` | `catalogue.programme.view` | Held anywhere (Q24). `?asAt=` on one programme. `?attention=` (D1) lists only programmes needing attention whose accreditation the caller may see |
+| `GET /catalogue/desk` (D1) | `catalogue.programme.view` | What waits on the caller, as counts in their scope; null where they can't act. D2 adds equivalences to the same response |
 | `POST /programmes`, `PATCH /programmes/:id` | `catalogue.programme.manage` | On the owner; `If-Match`; an effective date |
 | `POST /programmes/:id/owner`, `/status`, `/code` | `catalogue.programme.manage` | Step-up for the owner, the status and a locked code |
 | `PUT /programmes/:id/participants`, `/entry-routes`, `/options`, `/progressions` | `catalogue.programme.manage` | `If-Match` |
@@ -236,25 +237,30 @@ Every table joins `rls:check`, the isolation sweep, the export catalogue and the
 15. A second import of either adds nothing. A worker stopped between batches resumes without writing a course twice.
 16. **Speed:** 20,000 course rows are read and checked in under 3 minutes on the CI runner.
 
-**PR D, the screens:**
+**PR D, the screens, in two PRs (the owner, 2026-12-09):**
 
-17. E2E on desktop and phone, with axe:
+17. **PR D1, programmes.** E2E on desktop and phone, with axe:
     - a programme set up, given its routes and made active;
-    - both templates filled in and imported;
-    - an equivalence proposed by an HOD and approved by the Registrar;
+    - the programme template filled in and imported;
     - a coordinator appointed, who then sees their programme's accreditation;
-    - a lecturer reads the catalogue and can change nothing.
+    - the desk shows accreditation ending and none recorded to the Registry, and nothing to a lecturer, who reads the programmes and can change nothing.
+18. **PR D2, courses and equivalences.** E2E on desktop and phone, with axe:
+    - the course template filled in and imported;
+    - an equivalence proposed by an HOD and approved by the Registrar;
+    - a lecturer reads the catalogue and can change nothing;
+    - **one journey across both PRs:** programmes imported, then the courses, then an equivalence between two of those courses decided, and the unit page shows the department's programmes and courses.
 
 **After the release:**
 
-18. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a few programmes and courses, record an accreditation, and appoint a coordinator.
+19. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a few programmes and courses, record an accreditation, and appoint a coordinator.
 
 ## The PRs and the size
 
 - **PR A:** the lists, programmes, accreditation, the scope and the coordinator (1 to 9).
 - **PR B:** courses and equivalences (10 to 12).
 - **PR C:** the importers (13 to 16).
-- **PR D:** the screens (17).
+- **PR D1:** programmes, accreditation, the coordinator, Academic settings, the programme import and the desk (17).
+- **PR D2:** courses, equivalences, the unit page, the course import, and equivalences on the desk (18). It's built on D1 once merged.
 
 **L, about 4 weeks,** as P2-S3. S3's first PR carried the whole model; here it's split in two, so each is easier to review.
 
