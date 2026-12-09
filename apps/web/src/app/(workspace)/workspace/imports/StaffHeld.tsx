@@ -6,9 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import type { ImportRow, ImportView, Layout } from './words';
 
-type ValueRow = ResponseBody<'/api/v1/imports/{id}/values', 'get'>['data'][number];
-type Field = ValueRow['field'];
 type StaffLayout = Extract<Layout, { kind: 'staff' }>;
+/** The staff importer's list fields: the values a staff import holds. */
+type Field = 'unit' | 'category' | 'cadre' | 'rank' | 'grade' | 'employmentType' | 'status' | 'office';
+type ValueRow = ResponseBody<'/api/v1/imports/{id}/values', 'get'>['data'][number] & { field: Field };
 
 const FIELD_WORDS: Record<Field, string> = {
   unit: 'Units',
@@ -30,7 +31,7 @@ const asError = (err: unknown) => (err instanceof ApiError ? err : new ApiError(
  * and the rows checked again. A full name split where UniVarse can't be sure waits for the person to confirm it.
  */
 export function StaffHeld({ view, onChanged }: { view: ImportView; onChanged: (v: ImportView) => void }) {
-  const held = view.held ?? { values: 0, names: 0 };
+  const held = view.held ?? { values: 0, names: 0, struck: 0 };
   return (
     <>
       {held.values > 0 ? <Values view={view} onChanged={onChanged} /> : null}
@@ -68,8 +69,9 @@ function Values({ view, onChanged }: { view: ImportView; onChanged: (v: ImportVi
           // A unit is matched by its code when it has one (names can repeat), else its name.
           unit: u.data.filter((x) => x.parentId !== null && x.state === 'ACTIVE').map((x) => ({ value: x.code ?? x.name, label: x.code ? `${x.name} (${x.code})` : x.name })),
         });
-        setRows(v.data);
-        setChosen(Object.fromEntries(v.data.filter((r) => r.status === 'suggested' && r.suggestion).map((r) => [`${r.field}:${r.value}`, r.suggestion as string])));
+        const staffRows = v.data.filter((r): r is ValueRow => Object.hasOwn(FIELD_WORDS, r.field));
+        setRows(staffRows);
+        setChosen(Object.fromEntries(staffRows.filter((r) => r.status === 'suggested' && r.suggestion).map((r) => [`${r.field}:${r.value}`, r.suggestion as string])));
       })
       .catch((err: unknown) => {
         if (live) setProblem(asError(err));
