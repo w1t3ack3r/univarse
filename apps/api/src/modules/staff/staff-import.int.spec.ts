@@ -24,6 +24,7 @@ import { lagosToday, staffProjection, TEMPLATES } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../bootstrap.js';
 import { loadConfig } from '../../config/config.js';
+import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
 import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-helpers.js';
 import { testTree } from '../../testing/org-units.js';
@@ -33,6 +34,7 @@ import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import { hashPassword } from '../identity/password.js';
 import { ImportRunner } from '../imports/import-runner.js';
+import { STAGE_ROWS } from '../imports/imports.service.js';
 import { readXlsx } from '../imports/read/xlsx.js';
 import { writeXlsx } from '../imports/xlsx-write.js';
 import { StaffImporter } from './staff.importer.js';
@@ -329,7 +331,7 @@ const rowsOf = async (i: Inst, id: string) =>
   db(i).importRow.findMany({
     where: { importId: id, n: { gt: 1 } },
     orderBy: { n: 'asc' },
-    select: { n: true, outcome: true, batch: true, doneAt: true, notes: true },
+    select: { n: true, outcome: true, batch: true, doneAt: true, notes: true, preview: true },
   });
 
 beforeAll(async () => {
@@ -348,6 +350,8 @@ beforeAll(async () => {
           LOG_LEVEL: 'silent',
           IMPORT_INTERVAL_MS: '0',
           IMPORT_BATCH_ROWS: '3',
+          // A turn is one batch; `step` called directly still runs to the end.
+          IMPORT_TURN_MS: '1',
           EXPORT_INTERVAL_MS: '0',
           OFFBOARDING_INTERVAL_MS: '0',
           NOTICE_RELAY_INTERVAL_MS: '0',
@@ -896,6 +900,147 @@ describe('[14] the batched commit', () => {
       where: { action: 'import.cancelled', entityId: id },
     });
     expect(audit.after).toMatchObject({ batchesWritten: 1, created: 3 });
+  });
+});
+
+describe('[F1] a large commit takes turns with the other imports', () => {
+  it('another institution’s import is done while it has batches left; it resumes where it stopped and writes nobody twice', async () => {
+    const [a, b] = [await institution(), await institution()];
+    const [regA, regB] = [await person(a, 'REGISTRAR'), await person(b, 'REGISTRAR')];
+    const [sidA, sidB] = [await signIn(a, regA), await signIn(b, regB)];
+    const large = await previewed(a, regA, sidA, csv(...Array.from({ length: 8 }, (_, k) => line(`L${String(k + 1)}`))));
+    const small = await previewed(b, regB, sidB, csv(line('B1'), line('B2')));
+    expect((await commit(a, sidA, large)).status).toBe(202);
+    expect((await commit(b, sidB, small)).status).toBe(202);
+
+    // Whichever institution comes first, one pass is enough for the small one.
+    expect((await runner.pass()).unfinished).toBeGreaterThanOrEqual(1);
+    expect(await job(b, small)).toMatchObject({ state: 'DONE', createdCount: 2 });
+    expect(await job(a, large)).toMatchObject({ state: 'COMMITTING', batches: 3, batchesDone: 1, attempts: 0, leaseToken: null, leaseUntil: null });
+    expect(await staffNumbers(a)).toEqual(['L1', 'L2', 'L3']);
+    // The console sees how far it has got.
+    expect(await migrator.platformTenantImport.findFirstOrThrow({ where: { tenantId: a.id, id: large }, select: { state: true, createdCount: true } })).toEqual({ state: 'COMMITTING', createdCount: 3 });
+
+    expect(await runner.runDue(tref(a))).toEqual({ steps: 1, unfinished: 1 });
+    expect(await runner.runDue(tref(a))).toEqual({ steps: 1, unfinished: 0 });
+    expect(await runner.runDue(tref(a))).toEqual({ steps: 0, unfinished: 0 });
+    expect(await job(a, large)).toMatchObject({ state: 'DONE', batchesDone: 3, createdCount: 8 });
+    expect(await staffNumbers(a)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8']);
+    const audits = await db(a).auditEvent.findMany({ where: { entityId: large, action: { in: ['import.commit.planned', 'import.batch.committed', 'import.committed'] } }, orderBy: { occurredAt: 'asc' }, select: { action: true, after: true } });
+    expect(audits.filter((x) => x.action === 'import.batch.committed').map((x) => (x.after as { batch: number }).batch)).toEqual([1, 2, 3]);
+    expect(audits.filter((x) => x.action === 'import.committed')).toHaveLength(1);
+  });
+
+  it('cancelled between two turns, it stops there', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(line('W1'), line('W2'), line('W3'), line('W4')));
+    expect((await commit(i, sid, id)).status).toBe(202);
+    expect(await runner.runDue(tref(i))).toEqual({ steps: 1, unfinished: 1 });
+    expect((await call(i.host, 'POST', `/api/v1/imports/${id}/cancel`, { cookie: sid })).status).toBe(200);
+    expect(await runner.runDue(tref(i))).toEqual({ steps: 0, unfinished: 0 });
+    expect(await job(i, id)).toMatchObject({ state: 'CANCELLED', batchesDone: 1 });
+    expect(await staffNumbers(i)).toEqual(['W1', 'W2', 'W3']);
+  });
+});
+
+describe('[F2, F3] mapped again, and names confirmed', () => {
+  const remap = async (i: Inst, sid: string, id: string, sheet: number, headerRow: number) => {
+    const m = await call(i.host, 'PUT', `/api/v1/imports/${id}/mapping`, { cookie: sid, body: { sheet, headerRow, layout: LAYOUT }, headers: { 'if-match': await etag(i, sid, id) } });
+    expect(m.status, m.text).toBe(202);
+  };
+  const names = async (i: Inst, sid: string, id: string, body: unknown) => {
+    const r = await call(i.host, 'POST', `/api/v1/imports/${id}/names`, { cookie: sid, body, headers: { 'if-match': await etag(i, sid, id) } });
+    expect(r.status, r.text).toBe(200);
+    return r;
+  };
+  /** A name whose split is only proposed. */
+  const guessed = (no: string) => `${no},Ada Obi,Lecturer I,CSC,,,Part-time,`;
+
+  it('the request leaves the rows to the check, and a row now above the header holds nothing', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(guessed('G1'), guessed('G2'), guessed('G3')));
+    expect((await job(i, id)).held).toEqual({ values: 0, names: 3 });
+    const before = await rowsOf(i, id);
+
+    await remap(i, sid, id, 0, 2);
+    expect(await rowsOf(i, id)).toEqual(before);
+    // What the last check found isn't shown meanwhile.
+    expect((await call(i.host, 'GET', `/api/v1/imports/${id}/rows`, { cookie: sid })).status).toBe(409);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', rows: 2, toCreate: 2, held: { values: 0, names: 2 } });
+
+    expect((await names(i, sid, id, { rows: [2, 3] })).body).toMatchObject({ held: { values: 0, names: 1 } });
+    expect((await names(i, sid, id, { all: true })).body).toMatchObject({ held: null });
+    const audits = await db(i).auditEvent.findMany({ where: { entityId: id, action: 'import.names.confirmed' }, orderBy: { occurredAt: 'asc' }, select: { after: true } });
+    expect(audits.map((a) => a.after)).toEqual([
+      expect.objectContaining({ rows: 1, stillToConfirm: 1 }),
+      expect.objectContaining({ rows: 1, stillToConfirm: 0 }),
+    ]);
+    expect((await commit(i, sid, id)).status).toBe(202);
+    await step(i, id);
+    expect(await staffNumbers(i)).toEqual(['G2', 'G3']);
+  });
+
+  it('every name of a large import is confirmed in parts; one that stops leaves the rest to confirm, and the commit held', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const id = await previewed(i, reg, sid, csv(guessed('G1'), guessed('G2')));
+    // As a check would leave them: STAGE_ROWS more rows like the first.
+    const like = await db(i).importRow.findFirstOrThrow({ where: { importId: id, n: 2 } });
+    await db(i).importRow.createMany({
+      data: Array.from({ length: STAGE_ROWS }, (_, k) => ({ tenantId: i.id, importId: id, sheet: 0, n: k + 4, cells: like.cells as string[], outcome: like.outcome, notes: like.notes!, preview: like.preview!, proposal: like.proposal! })),
+    });
+    await db(i).importJob.update({ where: { id }, data: { held: { values: 0, names: STAGE_ROWS + 2 } } });
+
+    // Its second part fails.
+    const real = app.get(AuditWriter).write.bind(app.get(AuditWriter));
+    let parts = 0;
+    const spy = vi.spyOn(app.get(AuditWriter), 'write').mockImplementation(async (...args) => {
+      if (args[2].action === 'import.names.confirmed' && ++parts === 2) throw new Error('the server stopped');
+      return real(...args);
+    });
+    const match = { 'if-match': await etag(i, sid, id) };
+    expect((await call(i.host, 'POST', `/api/v1/imports/${id}/names`, { cookie: sid, body: { all: true }, headers: match })).status).toBe(500);
+    spy.mockRestore();
+    expect((await job(i, id)).held).toEqual({ values: 0, names: 2 });
+    expect((await commit(i, sid, id)).body.code).toBe('import.names_unconfirmed');
+
+    expect((await names(i, sid, id, { all: true })).body).toMatchObject({ held: null });
+    const audits = await db(i).auditEvent.findMany({ where: { entityId: id, action: 'import.names.confirmed' }, orderBy: { occurredAt: 'asc' }, select: { after: true } });
+    expect(audits.map((a) => a.after)).toEqual([
+      expect.objectContaining({ rows: STAGE_ROWS, all: true, stillToConfirm: 2 }),
+      expect.objectContaining({ rows: 2, all: true, stillToConfirm: 0 }),
+    ]);
+    const shown = (await rowsOf(i, id)).map((r) => [(r.preview as { confirmed: boolean }).confirmed, (r.notes as { warnings: unknown[] }).warnings.length]);
+    expect(shown.filter(([confirmed, warnings]) => confirmed !== true || warnings !== 0)).toEqual([]);
+  });
+
+  it('to another sheet, only that sheet’s rows are listed, counted and written', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const sheet = (...nos: string[]) => [HEAD.split(','), ...nos.map((no) => [no, 'Okafor, Ada', 'Lecturer I', no.startsWith('X') ? 'Nowhere' : 'CSC', '', '', 'Part-time', ''])];
+    const fileId = await importFile(i, reg, await writeXlsx([{ name: 'Old', rows: sheet('X1', 'A1', 'A2') }, { name: 'New', rows: sheet('N1', 'N2') }]), 'roll.xlsx');
+    const made = await call(i.host, 'POST', '/api/v1/imports', { cookie: sid, body: { importer: 'staff.profiles', fileId } });
+    const id = String(made.body.id);
+    await step(i, id);
+    await remap(i, sid, id, 0, 1);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', rows: 3, errors: 1, toCreate: 2 });
+    await remap(i, sid, id, 1, 1);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'PREVIEW_READY', rows: 2, errors: 0, toCreate: 2, held: null });
+    const listed = (await call(i.host, 'GET', `/api/v1/imports/${id}/rows`, { cookie: sid })).body.data as { cells: string[] }[];
+    expect(listed.map((r) => r.cells[0])).toEqual(['N1', 'N2']);
+    expect((await commit(i, sid, id)).status).toBe(202);
+    await step(i, id);
+    expect(await job(i, id)).toMatchObject({ state: 'DONE', rows: 2, createdCount: 2, errors: 0 });
+    expect(await staffNumbers(i)).toEqual(['N1', 'N2']);
   });
 });
 

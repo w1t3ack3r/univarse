@@ -14,7 +14,7 @@ import { holds, holdsSomewhere, INSTITUTION, orgUnit, scopeRoots } from '../iden
 import type { SessionMeta } from '../identity/session.service.js';
 import { asRef, StaffAuthority, type Ctx } from './authority.js';
 import { StaffDirectory } from './directory.js';
-import { dayOf, holdSeats, holdStaff, notFound, notifyHolder, placeOf, problem, PROGRAMME_BRIEF, programmeRef, refuse, startOf, syncAppointmentGrants, today, UNIT_BRIEF, unitRef, UUID, type ProgrammeBrief } from './staff-support.js';
+import { dayOf, holdSeats, holdStaff, makeOnce, notFound, notifyHolder, placeOf, problem, PROGRAMME_BRIEF, programmeRef, refuse, requireSameRequest, startOf, syncAppointmentGrants, today, UNIT_BRIEF, unitRef, UUID, type ProgrammeBrief } from './staff-support.js';
 import { Outbox } from '../../shared/outbox/outbox.js';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { SessionService } from '../identity/session.service.js';
@@ -201,16 +201,38 @@ export class AppointmentsService implements OnModuleInit {
     meta: SessionMeta,
     now = new Date(),
   ): Promise<{ row: AppointmentRowView; replayed: boolean }> {
+    const made = async (tx: TenantTx) => {
+      const found = await tx.appointment.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: { ...SELECT, appointedById: true } });
+      if (!found) return null;
+      const id = (v: string | null | undefined) => v?.toLowerCase() ?? null;
+      // Its end isn't compared: it may have been ended or extended since.
+      requireSameRequest(
+        actor,
+        found.appointedById,
+        found.staffId === id(body.staffId) &&
+          found.officeId === id(body.officeId) &&
+          found.unitId === id(body.unitId) &&
+          found.programmeId === id(body.programmeId) &&
+          found.coversAppointmentId === id(body.coversAppointmentId) &&
+          found.acting === (body.acting ?? false) &&
+          dayOf(found.startsOn) === body.startsOn &&
+          found.reason === body.reason,
+      );
+      const existing = found as unknown as Loaded;
+      enforceOn(actor, 'staff.appointment.manage', existing.unit || existing.programme ? placeOf(existing) : INSTITUTION, 'staff.not_found');
+      return { row: this.toRow(existing, true), replayed: true };
+    };
     try {
-      return await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
-        const existing = await tx.appointment.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: SELECT });
-        if (existing) {
-          if (existing.reason !== body.reason || existing.staffId !== body.staffId) throw problem(409, 'staff.key_reused', 'Idempotency key reused');
-          return { row: this.toRow(existing as unknown as Loaded, true), replayed: true };
-        }
-        const id = await this.makeWithin(tx, tenant, actor, body, { creationKey, meta, now });
-        return { row: this.toRow((await tx.appointment.findUniqueOrThrow({ where: { id }, select: SELECT })) as unknown as Loaded, true), replayed: false };
-      });
+      return await makeOnce(
+        () =>
+          this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+            const before = await made(tx);
+            if (before) return before;
+            const id = await this.makeWithin(tx, tenant, actor, body, { creationKey, meta, now });
+            return { row: this.toRow((await tx.appointment.findUniqueOrThrow({ where: { id }, select: SELECT })) as unknown as Loaded, true), replayed: false };
+          }),
+        () => this.shards.tx(tenant.shardId, tenant.tenantId, made),
+      );
     } catch (err) {
       if (isUnique(err, 'creation_key')) throw problem(409, 'staff.key_reused', 'Idempotency key reused');
       throw err;

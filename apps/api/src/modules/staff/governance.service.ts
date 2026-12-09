@@ -11,7 +11,7 @@ import type { Actor } from '../identity/actor.js';
 import { holds, INSTITUTION } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { StaffDirectory } from './directory.js';
-import { dayOf, holdStaff, notFound, problem, today, UNIT_BRIEF, unitRef, UUID } from './staff-support.js';
+import { dayOf, holdStaff, makeOnce, notFound, problem, requireSameRequest, today, UNIT_BRIEF, unitRef, UUID } from './staff-support.js';
 
 const BODY = { id: true, key: true, name: true, kind: true, function: true, scope: true, status: true, version: true } as const;
 const MEMBER = {
@@ -71,12 +71,16 @@ export class GovernanceService {
   }
 
   async create(tenant: TenantContext, actor: Actor, input: { name: string; kind: 'ACADEMIC' | 'ADMINISTRATIVE' | 'ASSEMBLY'; function?: string | null | undefined; scope: 'INSTITUTION' | 'UNIT' }, creationKey: string, meta: SessionMeta, now = new Date()) {
-    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
-      const replay = await tx.governanceBody.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: { id: true, name: true } });
-      if (replay) {
-        if (replay.name !== input.name) throw problem(409, 'staff.key_reused', 'Idempotency key reused');
-        return { view: await this.load(tx, actor, replay.id, now), replayed: true };
-      }
+    const made = async (tx: TenantTx) => {
+      const found = await tx.governanceBody.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: BODY });
+      if (!found) return null;
+      const by = await tx.auditEvent.findFirst({ where: { entityType: 'governance_body', entityId: found.id, action: 'governance.body.created' }, select: { actorId: true } });
+      requireSameRequest(actor, by?.actorId, found.name === input.name && found.kind === input.kind && found.scope === input.scope && found.function === (input.function ?? null));
+      return { view: await this.load(tx, actor, found.id, now), replayed: true };
+    };
+    const make = async (tx: TenantTx) => {
+      const before = await made(tx);
+      if (before) return before;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`governance:${tenant.tenantId}`}, 0))`;
       const all = await tx.governanceBody.findMany({ select: { key: true, name: true } });
       if (all.some((b) => b.name.toLowerCase() === input.name.toLowerCase())) throw problem(409, 'staff.body.name_taken', 'Another body has that name.');
@@ -89,7 +93,11 @@ export class GovernanceService {
       });
       await this.audit.write(tx, tenant.tenantId, { actorType: 'USER', actorId: actor.userId, action: 'governance.body.created', entityType: 'governance_body', entityId: created.id, after: { key, kind: input.kind, scope: input.scope }, ...SessionService.auditMeta(meta) });
       return { view: await this.load(tx, actor, created.id, now), replayed: false };
-    });
+    };
+    return makeOnce(
+      () => this.shards.tx(tenant.shardId, tenant.tenantId, make),
+      () => this.shards.tx(tenant.shardId, tenant.tenantId, made),
+    );
   }
 
   async update(tenant: TenantContext, actor: Actor, id: string, expected: number, input: { name?: string | undefined; status?: 'ACTIVE' | 'ARCHIVED' | undefined }, meta: SessionMeta, now = new Date()) {
@@ -116,12 +124,26 @@ export class GovernanceService {
     now = new Date(),
   ) {
     if (!UUID.test(bodyId)) throw notFound();
-    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
-      const replay = await tx.governanceMembership.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: MEMBER });
-      if (replay) {
-        if (replay.staffId !== input.staffId) throw problem(409, 'staff.key_reused', 'Idempotency key reused');
-        return { row: toMember(replay), replayed: true };
-      }
+    const made = async (tx: TenantTx) => {
+      const found = await tx.governanceMembership.findUnique({ where: { tenantId_creationKey: { tenantId: tenant.tenantId, creationKey } }, select: { ...MEMBER, bodyId: true, unitId: true, reason: true, addedById: true } });
+      if (!found) return null;
+      // Its end isn't compared: it may have ended since.
+      requireSameRequest(
+        actor,
+        found.addedById,
+        found.bodyId === bodyId.toLowerCase() &&
+          found.staffId === input.staffId.toLowerCase() &&
+          found.unitId === (input.unitId?.toLowerCase() ?? null) &&
+          found.position === input.position &&
+          found.exOfficio === (input.exOfficio ?? false) &&
+          dayOf(found.startsOn) === input.startsOn &&
+          found.reason === (input.reason ?? null),
+      );
+      return { row: toMember(found), replayed: true };
+    };
+    const make = async (tx: TenantTx) => {
+      const before = await made(tx);
+      if (before) return before;
       const body = await tx.governanceBody.findUnique({ where: { id: bodyId }, select: BODY });
       if (!body) throw notFound();
       if (body.status !== 'ACTIVE') throw problem(422, 'staff.body.archived', 'That body is archived.');
@@ -147,7 +169,11 @@ export class GovernanceService {
       });
       await this.audit.write(tx, tenant.tenantId, { actorType: 'USER', actorId: actor.userId, action: 'governance.member.added', entityType: 'governance_membership', entityId: created.id, after: { bodyId, staffId: s.id, unitId, position: input.position, startsOn: input.startsOn, endsOn }, reason: input.reason ?? null, ...SessionService.auditMeta(meta) });
       return { row: toMember(created), replayed: false };
-    });
+    };
+    return makeOnce(
+      () => this.shards.tx(tenant.shardId, tenant.tenantId, make),
+      () => this.shards.tx(tenant.shardId, tenant.tenantId, made),
+    );
   }
 
   async endMember(tenant: TenantContext, actor: Actor, bodyId: string, memberId: string, input: { lastDay?: string | undefined; reason: string }, meta: SessionMeta, now = new Date()) {
