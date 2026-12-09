@@ -104,7 +104,8 @@ Error `code`s are stable, namespaced and listed in `packages/contracts/errors.ts
 | `public-verify` | 30/min | IP |
 | `read` | 300/min | session |
 | `write` | 60/min | session |
-| `export/import` | 10/hour | user |
+| `import` (starting or committing an import) | 30/hour | user |
+| `export` | 10/hour | user |
 | `webhook` | 600/min | gateway + tenant |
 
 Returned as `RateLimit-*` headers (IETF draft) and `429` with `Retry-After`.

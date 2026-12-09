@@ -133,7 +133,7 @@ Its first importer is the org tree's, so the Registrar can bring in faculties, d
 | `POST /api/v1/imports/{id}/cancel` | the importer's | Any state before `COMMITTING`. |
 | `GET /api/v1/import-mappings`, `DELETE /api/v1/import-mappings/{id}` | the importer's | The institution's saved mappings. |
 
-Every route declares `@Product('CORE')` and its permission. Out of scope or another person's import answers 404. Rate limit: `export/import`, 10 an hour per user ([06 §7](../06-api-guidelines.md)), on `POST /imports` and the commit.
+Every route declares `@Product('CORE')` and its permission. Out of scope or another person's import answers 404. Rate limit: `import`, 30 an hour per user ([06 §7](../06-api-guidelines.md)), on `POST /imports` and the commit. It was `export/import`, 10 an hour, until [spec 0047](0047-programmes-and-courses.md) C10 raised it.
 
 ## The data (tenant, forced RLS)
 

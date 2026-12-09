@@ -42,8 +42,12 @@ export const IMPORT_RETENTION_MS = 30 * 86_400_000;
 const TERMINAL = new Set(['DONE', 'FAILED', 'CANCELLED', 'EXPIRED']);
 /** Q2: a workbook with more sheets than this is refused (each is staged). */
 export const MAX_SHEETS = 30;
-/** docs/06 §7: `export/import`, 10 an hour per user. */
-const IMPORT_LIMIT = [{ limit: 10, windowSec: 3600 }] as const;
+/**
+ * docs/06 §7: `import`, 30 an hour per user. Starting an import and committing it each count, so a workbook of several
+ * sheets fits with room for a retry (spec 0047 C10). Exports keep their own 10 an hour.
+ */
+export const IMPORTS_PER_HOUR = 30;
+const IMPORT_LIMIT = [{ limit: IMPORTS_PER_HOUR, windowSec: 3600 }] as const;
 
 const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
 const wrongState = () => new ProblemError(409, 'import.wrong_state', 'The import has moved on');
@@ -527,7 +531,7 @@ export class ImportsService {
   }
 
   private async limit(tenant: TenantContext, actor: Actor): Promise<void> {
-    const r = await this.limiter.hit(`${tenant.tenantId}:export-import:user:${actor.userId}`, IMPORT_LIMIT);
+    const r = await this.limiter.hit(`${tenant.tenantId}:import:user:${actor.userId}`, IMPORT_LIMIT);
     if (!r.allowed) throw Object.assign(new ProblemError(429, 'request.rate_limited', 'Too many imports. Try again later.'), { retryAfterSec: r.retryAfterSec });
   }
 

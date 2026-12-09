@@ -317,7 +317,7 @@ Updated by the PR that builds each part:
 | B9 | The academic body is written in, not picked from the governance bodies. | The decision may be older than UniVarse, or by a body that no longer exists. S5's approval chain can link them. |
 | B10 | Limits `[VERIFY]`: 30,000 courses, 10 courses on a side, 200 programmes, and a usual semester from 1 to 3. Lists leave retired courses out unless asked. | As A12. |
 
-**PR C (waiting for the owner):**
+**PR C (approved by the owner on 2026-12-09):**
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -330,8 +330,7 @@ Updated by the PR that builds each part:
 | C7 | The template's drop-downs take typed text where more than the list is allowed: entry modes, tags, and the staff template's titles and offices. | Excel refused `UTME, Direct Entry`, and refused in the staff template what its own hints asked for. |
 | C8 | **A file is deleted once every import of it is past its 30 days,** not with the first. | Q28 imports a workbook's sheets one at a time, so one file serves several imports. |
 | C9 | The web pages for these two importers are PR D's. Until then the Imports pages leave them out. | They would be shown with the words for units. |
-
-**Open with PR C: the limit of 10 imports an hour for each person** ([06 §7](../06-api-guidelines.md)). Starting an import counts once, and committing it counts once, so the pilot's five sheets use all ten, and a sixth sheet or a second try waits. Nothing is changed here. **Recommended:** 30 an hour for imports, with exports left at 10.
+| C10 | **Imports have a limit of their own: 30 an hour for each person** ([06 §7](../06-api-guidelines.md)). Exports keep 10. | Starting an import counts once, and committing it once, so the pilot's five sheets used all of the shared 10: a sixth sheet or a second try waited an hour. |
 
 ## What PR C built
 

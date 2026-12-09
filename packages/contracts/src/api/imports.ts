@@ -549,7 +549,7 @@ export const ImportOps = defineOperations({
     success: 202,
     response: ImportView,
     etag: true,
-    rateLimit: 'export/import',
+    rateLimit: 'import',
     errors: { 404: ['import.importer_unknown', 'import.file_not_found'], 409: ['import.file_not_ready', 'import.file_in_use'], 422: ['import.file_not_import'] },
   },
   listImports: { operationId: 'listImports', summary: 'Imports you made, or every import of an importer you may use across the institution', tag: 'imports', query: ImportsQuery, success: 200, response: ImportList },
@@ -627,7 +627,7 @@ export const ImportOps = defineOperations({
     response: ImportView,
     etag: true,
     ifMatch: true,
-    rateLimit: 'export/import',
+    rateLimit: 'import',
     errors: {
       409: ['import.wrong_state', 'import.commit_busy', 'import.key_reused'],
       422: [

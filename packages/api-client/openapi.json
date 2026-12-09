@@ -34315,7 +34315,7 @@
         ],
         "x-product": "core",
         "x-step-up": false,
-        "x-rate-limit": "export/import",
+        "x-rate-limit": "import",
         "x-csrf": "same-origin"
       }
     },
@@ -45040,7 +45040,7 @@
         ],
         "x-product": "core",
         "x-step-up": true,
-        "x-rate-limit": "export/import",
+        "x-rate-limit": "import",
         "x-csrf": "same-origin"
       }
     },
