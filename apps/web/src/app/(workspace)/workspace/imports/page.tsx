@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
-import { at, recordsOf, STAFF_IMPORTER, STATE_WORDS, type ImportState } from './words';
+import { at, hasScreens, recordsOf, STAFF_IMPORTER, STATE_WORDS, type ImportState } from './words';
 import './imports.css';
 
 export const metadata: Metadata = { title: 'Imports' };
@@ -29,10 +29,10 @@ const TONE: Record<ImportState, 'wait' | 'ok' | 'bad' | 'todo' | 'off'> = {
 export default async function ImportsPage() {
   await requireSession();
   const [importers, list] = await Promise.all([serverGet((api) => api.GET('/api/v1/importers')), serverGet((api) => api.GET('/api/v1/imports', { params: { query: { limit: '50' } } }))]);
-  const usable = importers.status === 200 && importers.data ? importers.data.data : [];
+  const usable = importers.status === 200 && importers.data ? importers.data.data.filter((i) => hasScreens(i.key)) : [];
   if (usable.length === 0) notFound();
   const titles = new Map(usable.map((i) => [i.key, i.title]));
-  const items = list.status === 200 && list.data ? list.data.data : [];
+  const items = list.status === 200 && list.data ? list.data.data.filter((i) => hasScreens(i.importer)) : [];
 
   return (
     <div className="page page--wide imp">

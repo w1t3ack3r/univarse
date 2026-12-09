@@ -6,6 +6,8 @@
 export interface SourceRow {
   readonly n: number;
   readonly cells: readonly string[];
+  /** The columns whose cell is struck through, in a file that can say so (XLSX). */
+  readonly struck?: readonly number[];
 }
 
 /**

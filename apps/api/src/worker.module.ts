@@ -39,7 +39,11 @@ import { ImportMirror } from './modules/imports/import-mirror.js';
 import { ImportRunner } from './modules/imports/import-runner.js';
 import { ImporterRegistry } from './modules/imports/importer.js';
 import { PolicyService } from './modules/identity/policy.js';
+import { CoursesImporter } from './modules/catalogue/courses.importer.js';
+import { CoursesService } from './modules/catalogue/courses.service.js';
 import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
+import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
+import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { OrgUnitService } from './modules/org/org-units.service.js';
 import { UnitUses } from './modules/org/unit-uses.js';
 import { OrgUnitsImporter } from './modules/org/org-units.importer.js';
@@ -158,6 +162,11 @@ export class WorkerModule {
         StaffService,
         AppointmentsService,
         StaffImporter,
+        // Spec 0047 Q28: the programme and course importers' commits, through their own use cases.
+        ProgrammesService,
+        ProgrammesImporter,
+        CoursesService,
+        CoursesImporter,
         ImportMirror,
         ImportRunner,
         // Spec 0039 Q11: every shard's health, once a minute, for the console's Shards page.

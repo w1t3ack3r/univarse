@@ -22,8 +22,11 @@ export interface XlsxSheet {
   readonly rows: readonly (readonly (string | XlsxCell)[])[];
   /** Keep the first row in view when scrolling. */
   readonly freezeFirstRow?: boolean;
-  /** A drop-down on a column, from a range of another sheet: `column` is 0-based; rows 2..lastRow. */
-  readonly lists?: readonly { readonly column: number; readonly lastRow: number; readonly source: { readonly sheet: string; readonly column: number; readonly from: number; readonly to: number }; readonly prompt?: string }[];
+  /**
+   * A drop-down on a column, from a range of another sheet: `column` is 0-based; rows 2..lastRow. `orType`: the cell also
+   * takes what isn't on the list (several entries, another title); otherwise Excel refuses it.
+   */
+  readonly lists?: readonly { readonly column: number; readonly lastRow: number; readonly source: { readonly sheet: string; readonly column: number; readonly from: number; readonly to: number }; readonly prompt?: string; readonly orType?: boolean }[];
 }
 
 const SHEET_NAME = /^[^[\]:*?/\\]{1,31}$/;
@@ -74,7 +77,8 @@ function sheetXml(sheet: XlsxSheet): string {
           const col = columnName(l.column);
           const src = `${quotedSheet(l.source.sheet)}!$${columnName(l.source.column)}$${String(l.source.from)}:$${columnName(l.source.column)}$${String(l.source.to)}`;
           const prompt = l.prompt ? ` showInputMessage="1" prompt="${xmlText(l.prompt)}"` : '';
-          return `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Not on the list" error="Choose one of the institution’s unit types from the list."${prompt} sqref="${col}2:${col}${String(l.lastRow)}"><formula1>${xmlText(src)}</formula1></dataValidation>`;
+          const refuse = l.orType ? '' : ' showErrorMessage="1" errorTitle="Not on the list" error="Choose one of the institution’s entries from the list."';
+          return `<dataValidation type="list" allowBlank="1"${refuse}${prompt} sqref="${col}2:${col}${String(l.lastRow)}"><formula1>${xmlText(src)}</formula1></dataValidation>`;
         })
         .join('')}</dataValidations>`
     : '';

@@ -6,17 +6,21 @@
 // What it proposes is only what can't be wrong (the owner's review): a rank's other title or an abbreviation of that same
 // rank, a name split by a comma or by the part in capitals. Anything else (an employment term, a unit's other name, a
 // name split by guess) is the person's to map or confirm, and holds the commit until they do.
+import { applyValueMap, collapseSpaces, type SourceRow } from './cells.js';
 import {
-  applyCleanups,
-  applyValueMap,
-  cellValue,
-  collapseSpaces,
-  isNoneMarker,
-  tidyCode,
-  type Cleanup,
-  type SourceRow,
-  type ValueMapEntry,
-} from './cells.js';
+  abbreviationOf,
+  entryByWord,
+  onlyOne,
+  readCell as cell,
+  unitIndex,
+  Values,
+  valuesHeld,
+  wordKey as key,
+  type EntryRef,
+  type FieldMapping,
+  type PlanNote,
+  type ValueRow,
+} from './plan-support.js';
 import {
   appointmentProblem,
   isDay,
@@ -26,50 +30,38 @@ import {
 import type { StatusClass } from '../staff/defaults.js';
 import { normaliseStaffNumber, SUGGESTED_TITLES, staffNumberProblem } from '../staff/profile.js';
 
-export interface StaffFieldMap {
-  readonly column: number;
-  readonly cleanups?: readonly Cleanup[];
-  readonly values?: readonly ValueMapEntry[];
-}
-
 export interface StaffLayout {
   readonly kind: 'staff';
-  readonly staffNumber: StaffFieldMap;
-  readonly title?: StaffFieldMap;
-  readonly surname?: StaffFieldMap;
-  readonly firstName?: StaffFieldMap;
-  readonly otherNames?: StaffFieldMap;
-  readonly fullName?: StaffFieldMap;
-  readonly email?: StaffFieldMap;
-  readonly phone?: StaffFieldMap;
-  readonly unit: StaffFieldMap;
-  readonly category?: StaffFieldMap;
-  readonly cadre?: StaffFieldMap;
-  readonly rank?: StaffFieldMap;
-  readonly grade?: StaffFieldMap;
-  readonly employmentType?: StaffFieldMap;
-  readonly status?: StaffFieldMap;
-  readonly office?: StaffFieldMap;
-  readonly appointedFrom?: StaffFieldMap;
+  readonly staffNumber: FieldMapping;
+  readonly title?: FieldMapping;
+  readonly surname?: FieldMapping;
+  readonly firstName?: FieldMapping;
+  readonly otherNames?: FieldMapping;
+  readonly fullName?: FieldMapping;
+  readonly email?: FieldMapping;
+  readonly phone?: FieldMapping;
+  readonly unit: FieldMapping;
+  readonly category?: FieldMapping;
+  readonly cadre?: FieldMapping;
+  readonly rank?: FieldMapping;
+  readonly grade?: FieldMapping;
+  readonly employmentType?: FieldMapping;
+  readonly status?: FieldMapping;
+  readonly office?: FieldMapping;
+  readonly appointedFrom?: FieldMapping;
 }
 
-export interface CatalogueEntryRef {
-  readonly id: string;
-  readonly key: string;
-  readonly name: string;
-  readonly status: 'ACTIVE' | 'ARCHIVED';
-}
-export interface CadreEntryRef extends CatalogueEntryRef {
+export interface CadreEntryRef extends EntryRef {
   readonly categoryId: string;
 }
-export interface RankEntryRef extends CatalogueEntryRef {
+export interface RankEntryRef extends EntryRef {
   readonly cadreId: string;
   readonly otherTitles: readonly string[];
 }
-export interface StatusEntryRef extends CatalogueEntryRef {
+export interface StatusEntryRef extends EntryRef {
   readonly statusClass: StatusClass;
 }
-export interface OfficeEntryRef extends CatalogueEntryRef, OfficeRef {}
+export interface OfficeEntryRef extends EntryRef, OfficeRef {}
 
 export interface StaffPlanUnit {
   readonly id: string;
@@ -99,11 +91,11 @@ export interface StaffSnapshot {
   readonly units: readonly StaffPlanUnit[];
   /** Every code the institution has used, current or not, and its unit (spec 0042: a code is never reused). */
   readonly codes: ReadonlyMap<string, string>;
-  readonly categories: readonly CatalogueEntryRef[];
+  readonly categories: readonly EntryRef[];
   readonly cadres: readonly CadreEntryRef[];
   readonly ranks: readonly RankEntryRef[];
-  readonly grades: readonly CatalogueEntryRef[];
-  readonly employmentTypes: readonly CatalogueEntryRef[];
+  readonly grades: readonly EntryRef[];
+  readonly employmentTypes: readonly EntryRef[];
   readonly statuses: readonly StatusEntryRef[];
   readonly offices: readonly OfficeEntryRef[];
   /** The file's staff numbers that UniVarse knows (normalised). */
@@ -136,12 +128,6 @@ export interface StaffPlanOptions {
   readonly today: string;
   /** What the person confirmed for a row (Q23), when they did. */
   readonly confirmed: (n: number) => NameSplit | null;
-}
-
-export interface PlanNote {
-  readonly code: string;
-  /** What the person needs to read it (a field's label, the proposed split). Data, never logged. */
-  readonly detail?: string;
 }
 
 export type StaffRowOutcome = 'create' | 'exists' | 'skipped' | 'error';
@@ -210,19 +196,8 @@ export interface PlannedStaff {
   readonly appointments: readonly PlannedAppointment[];
 }
 
-export type ValueField =
+export type StaffValueField =
   'unit' | 'category' | 'cadre' | 'rank' | 'grade' | 'employmentType' | 'status' | 'office';
-export type ValueStatus = 'exact' | 'mapped' | 'suggested' | 'unknown';
-
-export interface ValueRow {
-  readonly field: ValueField;
-  readonly value: string;
-  readonly rows: number;
-  readonly status: ValueStatus;
-  readonly to: string | null;
-  readonly suggestion: string | null;
-}
-
 export interface StaffPlan {
   readonly rows: readonly StaffRowPlan[];
   readonly creates: readonly PlannedStaff[];
@@ -233,7 +208,7 @@ export interface StaffPlan {
     readonly skipped: number;
     readonly errors: number;
   };
-  readonly values: readonly ValueRow[];
+  readonly values: readonly ValueRow<StaffValueField>[];
   /** Q23: what holds the commit back: distinct values not mapped, and rows whose name split isn't confirmed. */
   readonly held: { readonly values: number; readonly names: number };
 }
@@ -262,36 +237,6 @@ export const FIELD_LABELS: Readonly<Record<keyof Omit<StaffLayout, 'kind'>, stri
 const MAX_NAME = 80;
 const MAX_TITLE = 30;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
-
-const key = (v: string) => collapseSpaces(v).toLowerCase();
-/** A value as a key: runs of other characters become one `_`, so at most one is left at each end, and it's dropped. */
-const keyAsKey = (v: string) => {
-  const k = key(v).replace(/[^a-z0-9]+/g, '_');
-  return k.slice(k.startsWith('_') ? 1 : 0, k.endsWith('_') ? -1 : undefined);
-};
-
-// ─── Cells
-
-interface Cell {
-  /** The value after the clean-ups and the value map; null when blank or emptied. */
-  readonly value: string | null;
-  /** The value before the value map (what the person maps), or null when blank. */
-  readonly raw: string | null;
-  /** A value map entry matched it. */
-  readonly mapped: boolean;
-}
-
-function cell(row: SourceRow, f: StaffFieldMap | undefined): Cell {
-  if (!f) return { value: null, raw: null, mapped: false };
-  const c = row.cells[f.column];
-  if (isNoneMarker(c)) return { value: null, raw: null, mapped: false };
-  const v = cellValue(c);
-  if (v === null) return { value: null, raw: null, mapped: false };
-  const cleaned = applyCleanups(v, f.cleanups ?? ['collapse_spaces']);
-  const map = f.values ?? [];
-  const hit = map.some((e) => key(e.from) === key(cleaned));
-  return { value: applyValueMap(cleaned, map), raw: cleaned, mapped: hit };
-}
 
 // ─── Names (Q23)
 
@@ -412,100 +357,18 @@ export function importPhone(v: string): string | null {
 
 // ─── Catalogue values (Q23)
 
-function entryByWord<T extends CatalogueEntryRef>(
-  entries: readonly T[],
-  word: string,
-  otherTitles?: (e: T) => readonly string[],
-): T | null {
-  const k = key(word);
-  const kk = keyAsKey(word);
-  return (
-    entries.find(
-      (e) =>
-        key(e.name) === k || e.key === kk || (otherTitles?.(e) ?? []).some((t) => key(t) === k),
-    ) ?? null
-  );
-}
-
-const ROMAN: Readonly<Record<string, string>> = {
-  '1': 'i',
-  '2': 'ii',
-  '3': 'iii',
-  '4': 'iv',
-  '5': 'v',
-};
-const tokens = (v: string) =>
-  v
-    .toLowerCase()
-    .replace(/[.,]/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => ROMAN[t] ?? t);
-const isNumeral = (t: string) => /^[ivx]+$/.test(t);
-
-/** `t` abbreviates `w`: the same first letter, its letters in order within `w` (Prof → Professor, Snr → Senior). */
-function abbreviates(t: string, w: string): boolean {
-  if (t === w) return true;
-  if (isNumeral(t) || isNumeral(w) || t.length < 2 || t[0] !== w[0]) return false;
-  let j = 0;
-  for (const ch of w) if (ch === t[j]) j++;
-  return j === t.length;
-}
-
-/** Whether `value` is an abbreviation of `title`: word by word, or its initials (SL → Senior Lecturer). */
-function abbreviationOf(value: string, title: string): boolean {
-  const v = tokens(value);
-  const w = tokens(title);
-  if (
-    v.length === 1 &&
-    w.length >= 2 &&
-    v[0] === w.map((x) => x[0]).join('') &&
-    /^[a-z]+$/.test(v[0])
-  )
-    return true;
-  return v.length === w.length && v.every((t, i) => abbreviates(t, w[i] ?? ''));
-}
-
 /**
  * Q23: the rank a value certainly means, when it isn't one as written: an abbreviation of exactly one active rank's name
  * or other title (`SL`, `Snr. Lecturer` → Senior Lecturer; `Lecturer 1` → Lecturer I). More than one candidate is no
  * suggestion.
  */
 export function suggestRank(value: string, ranks: readonly RankEntryRef[]): RankEntryRef | null {
-  const hits = ranks.filter(
-    (r) =>
-      r.status === 'ACTIVE' && [r.name, ...r.otherTitles].some((t) => abbreviationOf(value, t)),
+  return onlyOne(
+    ranks.filter(
+      (r) =>
+        r.status === 'ACTIVE' && [r.name, ...r.otherTitles].some((t) => abbreviationOf(value, t)),
+    ),
   );
-  return hits.length === 1 ? (hits[0] ?? null) : null;
-}
-
-// ─── Units
-
-function unitIndex(s: StaffSnapshot) {
-  const byId = new Map(s.units.map((u) => [u.id, u]));
-  const byName = new Map<string, StaffPlanUnit[]>();
-  for (const u of s.units) {
-    if (u.state === 'ARCHIVED') continue;
-    const k = key(u.name);
-    byName.set(k, [...(byName.get(k) ?? []), u]);
-  }
-  return {
-    byId,
-    find(
-      word: string,
-    ):
-      | { unit: StaffPlanUnit }
-      | { code: 'import.staff.unit_unknown' | 'import.staff.unit_ambiguous' } {
-      const byCode = s.codes.get(tidyCode(word));
-      const coded = byCode !== undefined ? byId.get(byCode) : undefined;
-      if (coded) return { unit: coded };
-      const named = byName.get(key(word)) ?? [];
-      if (named.length === 1 && named[0]) return { unit: named[0] };
-      return {
-        code: named.length > 1 ? 'import.staff.unit_ambiguous' : 'import.staff.unit_unknown',
-      };
-    },
-  };
 }
 
 // ─── The plan
@@ -531,45 +394,14 @@ interface Parsed {
   readonly appointedFrom: string | null;
 }
 
-class Values {
-  private readonly seen = new Map<
-    string,
-    {
-      field: ValueField;
-      value: string;
-      rows: number;
-      status: ValueStatus;
-      to: string | null;
-      suggestion: string | null;
-    }
-  >();
-  note(
-    field: ValueField,
-    value: string,
-    status: ValueStatus,
-    to: string | null,
-    suggestion: string | null,
-  ): void {
-    const k = `${field}\u0000${key(value)}`;
-    const v = this.seen.get(k);
-    if (v) v.rows++;
-    else this.seen.set(k, { field, value, rows: 1, status, to, suggestion });
-  }
-  rows(): ValueRow[] {
-    return [...this.seen.values()].sort(
-      (a, b) => a.field.localeCompare(b.field) || a.value.localeCompare(b.value),
-    );
-  }
-}
-
 export function planStaffImport(
   rows: readonly SourceRow[],
   layout: StaffLayout,
   snap: StaffSnapshot,
   opts: StaffPlanOptions,
 ): StaffPlan {
-  const units = unitIndex(snap);
-  const values = new Values();
+  const units = unitIndex(snap.units, snap.codes);
+  const values = new Values<StaffValueField>();
   const nameOf = new Map<string, string>();
   for (const list of [
     snap.categories,
@@ -583,10 +415,10 @@ export function planStaffImport(
     for (const e of list) nameOf.set(e.id, e.name);
 
   /** A catalogue field's entry: exact, through the value map, suggested (rank) or unknown. Notes the value. */
-  const entry = <T extends CatalogueEntryRef>(
+  const entry = <T extends EntryRef>(
     row: SourceRow,
-    field: Exclude<ValueField, 'unit' | 'office'>,
-    f: StaffFieldMap | undefined,
+    field: Exclude<StaffValueField, 'unit' | 'office'>,
+    f: FieldMapping | undefined,
     list: readonly T[],
     errors: PlanNote[],
     otherTitles?: (e: T) => readonly string[],
@@ -698,7 +530,12 @@ export function planStaffImport(
         else if (!opts.mayManage(found.unit.id)) errors.push({ code: 'import.staff.out_of_scope' });
       } else {
         values.note('unit', u.raw, 'unknown', null, null);
-        errors.push({ code: found.code });
+        errors.push({
+          code:
+            found.problem === 'ambiguous'
+              ? 'import.staff.unit_ambiguous'
+              : 'import.staff.unit_unknown',
+        });
       }
     }
 
@@ -1018,7 +855,7 @@ export function planStaffImport(
     errors: all.filter((r) => r.outcome === 'error').length,
   };
   const held = {
-    values: valueRows.filter((v) => v.status === 'suggested' || v.status === 'unknown').length,
+    values: valuesHeld(valueRows),
     names: all.filter(
       (r) => r.outcome === 'create' && r.proposal !== null && !(r.preview?.confirmed ?? false),
     ).length,

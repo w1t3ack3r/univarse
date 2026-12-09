@@ -26,7 +26,7 @@ import { isPrivileged, type Actor } from '../identity/actor.js';
 import { holdsSomewhere, INSTITUTION, PolicyService } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { toCsv } from './csv-write.js';
-import { ImporterRegistry, type Importer } from './importer.js';
+import { heldCounts, heldProblem, ImporterRegistry, type Held, type Importer, type ImportPreview } from './importer.js';
 import type { ReadSheet } from './read/sheet.js';
 import { writeXlsx } from './xlsx-write.js';
 
@@ -260,20 +260,22 @@ export class ImportsService {
       });
       const page = rows.slice(0, limit);
       const last = page.at(-1);
-      const staff = this.registry.get(job.importer)?.preview === 'staff';
+      const kind: ImportPreview = this.registry.get(job.importer)?.preview ?? 'unit';
       return {
         data: page.map((r) => {
           const notes = (r.notes ?? { errors: [], warnings: [] }) as {
             errors: { code: string; detail?: string }[];
             warnings: { code: string; detail?: string }[];
           };
-          const preview = (r.preview ?? null) as never;
+          const as = (k: ImportPreview) => (k === kind ? (r.preview ?? null) : null) as never;
           return {
             n: r.n,
             outcome: r.outcome ?? 'SKIPPED',
             cells: cellsOf(r.cells),
-            unit: staff ? null : preview,
-            staff: staff ? preview : null,
+            unit: as('unit'),
+            staff: as('staff'),
+            programme: as('programme'),
+            course: as('course'),
             errors: notes.errors,
             warnings: notes.warnings,
           };
@@ -332,14 +334,11 @@ export class ImportsService {
         const [left] = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM import_row
           WHERE import_id = ${job.id}::uuid AND sheet = ${m.sheet} AND n > ${m.headerRow} AND outcome = 'CREATE' AND done_at IS NULL AND proposal IS NOT NULL AND confirmed IS DISTINCT FROM proposal`;
-        const held = {
-          values: (job.held as { values?: number } | null)?.values ?? 0,
-          names: left?.n ?? 0,
-        };
+        const held = heldCounts({ ...(job.held as Held | null), names: left?.n ?? 0 });
         await tx.importJob.update({
           where: { id: job.id },
           data: {
-            held: held.values || held.names ? held : TenantModels.Prisma.DbNull,
+            held: held ?? TenantModels.Prisma.DbNull,
             updatedAt: now,
             version: { increment: 1 },
           },
@@ -347,7 +346,7 @@ export class ImportsService {
         await this.auditWrite(tx, tenant, actor, meta, 'import.names.confirmed', job, {
           rows: confirmed,
           all: chosen === null,
-          stillToConfirm: held.names,
+          stillToConfirm: left?.n ?? 0,
         });
         return part.more;
       });
@@ -403,12 +402,9 @@ export class ImportsService {
         if (importer && isPrivileged(importer.permission) && actor.mfaAt === null) throw REFUSALS.mfa_required();
         if (job.version !== expected) throw stale();
         if (job.state !== 'PREVIEW_READY') throw wrongState();
-        // Spec 0044 Q23: a value not mapped, or a name split not confirmed, holds the commit, skipped rows or not.
-        const held = job.held as { values?: number; names?: number } | null;
-        if ((held?.values ?? 0) > 0)
-          throw new ProblemError(422, 'import.values_unmapped', 'Values not mapped');
-        if ((held?.names ?? 0) > 0)
-          throw new ProblemError(422, 'import.names_unconfirmed', 'Names not confirmed');
+        // What waits for the person holds the commit, skipped rows or not (spec 0044 Q23, spec 0047 Q28).
+        const held = heldProblem(job.held as Held | null);
+        if (held) throw new ProblemError(422, held, 'Something waits for an answer');
         if ((job.errors ?? 0) > 0 && !body.skipRowsInError)
           throw new ProblemError(422, 'import.has_errors', 'Rows in error');
         if ((job.toCreate ?? 0) === 0)
@@ -551,6 +547,7 @@ export class ImportsService {
       id: job.id,
       importer: job.importer,
       state: job.state,
+      fileId: job.fileId,
       fileName: files.get(job.fileId) ?? '',
       createdAt: job.createdAt.toISOString(),
       createdBy: { id: job.createdBy, displayName: names.get(job.createdBy) ?? '' },
@@ -564,13 +561,7 @@ export class ImportsService {
       failure: job.failure ?? job.commitProblem,
       expiresAt: job.expiresAt.toISOString(),
       version: job.version,
-      held:
-        job.held && typeof job.held === 'object'
-          ? {
-              values: (job.held as { values?: number }).values ?? 0,
-              names: (job.held as { names?: number }).names ?? 0,
-            }
-          : null,
+      held: heldCounts(job.held as Held | null),
       batches: job.batches === null ? null : { total: job.batches, done: job.batchesDone },
     };
   }

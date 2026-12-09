@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { ImportFlow } from '../ImportFlow';
+import { hasScreens } from '../words';
 import '../imports.css';
 
 export const metadata: Metadata = { title: 'Import' };
@@ -16,7 +17,7 @@ export default async function ImportPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const [view, types] = await Promise.all([serverGet((api) => api.GET('/api/v1/imports/{id}', { params: { path: { id } } })), serverGet((api) => api.GET('/api/v1/org/unit-types'))]);
-  if (view.status !== 200 || !view.data) notFound();
+  if (view.status !== 200 || !view.data || !hasScreens(view.data.importer)) notFound();
   return (
     <div className="page page--wide imp">
       <Link className="imp__back" href="/workspace/imports">

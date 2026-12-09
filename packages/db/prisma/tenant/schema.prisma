@@ -1902,6 +1902,8 @@ model ImportRow {
   n          Int
   /// Every cell as the text it shows: the institution's data, never logged (Q15).
   cells      Json
+  /// Spec 0047 Q28: the columns struck through in the file. Never changed, as the cells.
+  struck     Int[]             @default([])
   outcome    ImportRowOutcome?
   notes      Json?
   preview    Json?

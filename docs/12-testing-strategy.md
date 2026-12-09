@@ -167,6 +167,11 @@ k6 scenarios in `tools/load/`, run against staging with a large-tenant dataset (
   - `staff-import.speed.int.spec.ts` reads and checks 50,000 rows in under 5 minutes, and annotates its run with the workbook's part sizes against the scanner's limits;
   - `staff-import.leak.int.spec.ts` starts tracing first, captures the API's and the worker's logs at debug, and finds no marker name, email or phone in any line or span;
   - the owner's pilot staff list is checked against its answer key locally, by a scratch script that prints no value from the files.
+- **The programme and course importers** ([spec 0047](specs/0047-programmes-and-courses.md) PR C):
+  - `programme-plan.spec.ts` and `course-plan.spec.ts` test the plans as pure functions, mutation-checked;
+  - `catalogue-import.int.spec.ts`, on `testing/import-harness.ts`, imports both from a file to its records: a second import, a worker stopped between batches, a workbook's second sheet, struck-through rows, both templates filled in, someone limited to their part of the structure, and another institution;
+  - `catalogue-import.speed.int.spec.ts` reads and checks 20,000 course rows in under 3 minutes;
+  - the owner's pilot files are checked against their answer key locally, by a scratch test that isn't committed.
 - **The Staff screens** ([spec 0044](specs/0044-staff.md) PR C):
   - `staff.int.spec.ts` [12] tests the desk's counts at their edges and in each scope, vacancies, role options and the `invitable` filter, mutation-checked;
   - `offices/under.spec.ts` tests Offices' unit filter (a unit with the units under it), mutation-checked;

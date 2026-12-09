@@ -524,7 +524,7 @@ export class StaffImporter implements Importer<Layout, StaffPlan>, OnModuleInit 
     const listRows = Array.from({ length: longest }, (_, i) => columns.map(([, v]) => v[i] ?? ''));
     const at = (k: FieldKey) => TEMPLATE_FIELDS.findIndex((f) => f.key === k);
     const lastRow = this.maxRows + 1;
-    const list = (field: FieldKey, listColumn: number, prompt: string) => {
+    const list = (field: FieldKey, listColumn: number, prompt: string, orType = false) => {
       const n = columns[listColumn]?.[1].length ?? 0;
       return n
         ? [
@@ -533,6 +533,7 @@ export class StaffImporter implements Importer<Layout, StaffPlan>, OnModuleInit 
               lastRow,
               source: { sheet: LISTS, column: listColumn, from: 2, to: n + 1 },
               prompt,
+              orType,
             },
           ]
         : [];
@@ -547,14 +548,14 @@ export class StaffImporter implements Importer<Layout, StaffPlan>, OnModuleInit 
         rows: [TEMPLATE_FIELDS.map((f) => h(FIELD_LABELS[f.key]))],
         lists: [
           ...list('unit', 0, 'Choose the unit, or type its code.'),
-          ...list('title', 1, 'Choose a title, or type another.'),
+          ...list('title', 1, 'Choose a title, or type another.', true),
           ...list('category', 2, 'Choose the staff category.'),
           ...list('cadre', 3, 'Choose the cadre.'),
           ...list('rank', 4, 'Choose the rank: its cadre and category follow from it.'),
           ...list('grade', 5, 'Choose the grade.'),
           ...list('employmentType', 6, 'Choose the employment type.'),
           ...list('status', 7, 'Choose the employment status.'),
-          ...list('office', 8, 'Choose an office held, if any.'),
+          ...list('office', 8, 'Choose an office held, if any. Type two separated by “/”.', true),
         ],
       },
       {

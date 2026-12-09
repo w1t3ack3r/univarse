@@ -25,7 +25,7 @@ import type { Actor } from '../identity/actor.js';
 import { holdsSomewhere } from '../identity/policy.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
-import { ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
+import { heldCounts, heldProblem, ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
 import { cellsOf, IMPORT_RETENTION_MS, MAX_SHEETS, STAGE_ROWS, templateSheet } from './imports.service.js';
 import { readCsv } from './read/csv.js';
 import { ReadError, type ReadBook } from './read/sheet.js';
@@ -42,6 +42,9 @@ const CODE = /^[a-z][a-z0-9_.]{2,80}$/;
  * rows above them, in its first 20 rows (spec 0043 Q5), so the reader allows that many more.
  */
 const ROWS_ABOVE_DATA = 20;
+
+const SOURCE = { n: true, cells: true, struck: true } as const;
+const sourceOf = (r: { n: number; cells: unknown; struck: number[] }) => ({ n: r.n, cells: cellsOf(r.cells), struck: r.struck });
 
 interface Tenant {
   readonly id: string;
@@ -213,7 +216,7 @@ export class ImportRunner {
     if (book.sheets.length > MAX_SHEETS) throw new ReadError('import.file.too_many_sheets');
     // One delete, whatever was left: it's quick (under a second for 50,000 rows), and choosing rows in parts isn't.
     if (!(await this.underLease(t, job.id, token, now, (tx) => tx.importRow.deleteMany({ where: { importId: job.id } })))) return;
-    const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells] })));
+    const rows = book.sheets.flatMap((s, sheet) => s.rows.map((r) => ({ tenantId: t.id, importId: job.id, sheet, n: r.n, cells: [...r.cells], struck: [...(s.struck.get(r.n) ?? [])] })));
     const staged = await this.inParts(t, job.id, token, now, rows, async (tx, some) => {
       for (let k = 0; k < some.length; k += 1000) await tx.importRow.createMany({ data: some.slice(k, k + 1000) });
     });
@@ -437,9 +440,9 @@ export class ImportRunner {
           await tx.importRow.findMany({
             where: { importId: job.id, sheet, n: { gt: headerRow }, batch: b, doneAt: null },
             orderBy: { n: 'asc' },
-            select: { n: true, cells: true },
+            select: SOURCE,
           })
-        ).map((r) => ({ n: r.n, cells: cellsOf(r.cells) }));
+        ).map(sourceOf);
         const ctx = {
           tx,
           tenantId: t.id,
@@ -621,15 +624,8 @@ export class ImportRunner {
         job.commitProblem ??
         (newErrors > 0
           ? 'import.data_changed'
-          : (fresh.held?.values ?? 0) > 0
-            ? 'import.values_unmapped'
-            : (fresh.held?.names ?? 0) > 0
-              ? 'import.names_unconfirmed'
-              : fresh.counts.toCreate === 0 && done.size === 0
-                ? 'import.nothing_to_commit'
-                : fresh.counts.errors > 0 && !job.skipErrors
-                  ? 'import.has_errors'
-                  : null);
+          : (heldProblem(fresh.held) ??
+            (fresh.counts.toCreate === 0 && done.size === 0 ? 'import.nothing_to_commit' : fresh.counts.errors > 0 && !job.skipErrors ? 'import.has_errors' : null)));
       if (problem !== null) await tx.importJob.update({ where: { id: job.id }, data: { commitProblem: problem }, select: { id: true } });
       return { fresh, problem, newErrors, done: done.size };
     });
@@ -840,10 +836,10 @@ export class ImportRunner {
     return new Map(rows.map((r) => [r.n, r.confirmed]));
   }
 
-  /** Spec 0044 Q23: what a check of every row found that holds the commit, and the values the bridge lists. */
+  /** What a check of every row found that holds the commit, and the values the bridge lists (spec 0044 Q23). */
   private toMap({ held, values }: Pick<Checked<unknown>, 'held' | 'values'>) {
     return {
-      held: held && (held.values > 0 || held.names > 0) ? { ...held } : TenantModels.Prisma.DbNull,
+      held: heldCounts(held) ?? TenantModels.Prisma.DbNull,
       valueSummary: values ? (values as TenantModels.Prisma.InputJsonValue) : TenantModels.Prisma.DbNull,
     };
   }
@@ -866,8 +862,10 @@ export class ImportRunner {
       const due = await tx.importJob.findMany({ where: { purgeAfter: { lt: now }, rowsPurgedAt: null }, select: { id: true, fileId: true, importer: true }, take: 50 });
       for (const j of due) {
         const rows = await tx.importRow.deleteMany({ where: { importId: j.id } });
-        // The file: deleted as its owner would, its objects removed by the file clean-up (spec 0010).
-        await tx.fileObject.updateMany({ where: { id: j.fileId, state: { notIn: ['DELETED'] } }, data: { state: 'DELETED', deletedAt: now, reservedBytes: 0, leaseToken: null, leaseUntil: null, updatedAt: now } });
+        // The file, once no other import of it is left (spec 0047 Q28: a workbook's sheets are imported one at a time):
+        // deleted as its owner would, its objects removed by the file clean-up (spec 0010).
+        const others = await tx.importJob.count({ where: { fileId: j.fileId, id: { not: j.id }, rowsPurgedAt: null } });
+        if (others === 0) await tx.fileObject.updateMany({ where: { id: j.fileId, state: { notIn: ['DELETED'] } }, data: { state: 'DELETED', deletedAt: now, reservedBytes: 0, leaseToken: null, leaseUntil: null, updatedAt: now } });
         await tx.importJob.update({ where: { id: j.id }, data: { rowsPurgedAt: now, updatedAt: now } });
         await this.audit.write(tx, t.id, { actorType: 'SYSTEM', actorId: null, action: 'import.purged', entityType: 'import_job', entityId: j.id, after: { importer: j.importer, rows: rows.count } });
       }
@@ -910,8 +908,8 @@ export class ImportRunner {
   }
 
   private async sourceRows(tx: TenantTx, importId: string, sheet: number, headerRow: number) {
-    const rows = await tx.importRow.findMany({ where: { importId, sheet, n: { gt: headerRow } }, orderBy: { n: 'asc' }, select: { n: true, cells: true } });
-    return rows.map((r) => ({ n: r.n, cells: cellsOf(r.cells) }));
+    const rows = await tx.importRow.findMany({ where: { importId, sheet, n: { gt: headerRow } }, orderBy: { n: 'asc' }, select: SOURCE });
+    return rows.map(sourceOf);
   }
 
   /** Q5: every row's outcome, notes and preview, in one statement. */
