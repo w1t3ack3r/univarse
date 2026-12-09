@@ -131,7 +131,7 @@ export function ProgrammeActions({
         >
           <div className="task__grid">
             <TextField label="Name" name="name" defaultValue={p.name} maxLength={160} required hint={`Without the award: the ${p.qualification.abbreviation} is shown with it.`} />
-            {p.codeLocked ? null : <TextField label="Code" name="code" defaultValue={p.code ?? p.suggestedCode ?? ''} maxLength={20} hint="Letters, digits and hyphens. Needed before it’s active." />}
+            {p.codeLocked ? null : <TextField label="Code" name="code" defaultValue={p.code ?? ''} maxLength={20} hint={p.code === null && p.suggestedCode ? `Suggested: ${p.suggestedCode}. Letters, digits and hyphens; needed before it’s active.` : 'Letters, digits and hyphens. Needed before it’s active.'} />}
             {p.status === 'PLANNED' ? (
               <SelectField label="Study mode" name="studyMode" defaultValue={p.studyMode}>
                 {Object.entries(STUDY_MODES).map(([k, v]) => (
@@ -331,7 +331,10 @@ function Routes({ p, modes, pending, error, onCancel, run, finish }: Sub & { mod
 function Participants({ p, units, pending, error, onCancel, run, finish }: Sub & { units: readonly UnitChoice[] }) {
   const [chosen, setChosen] = useState(new Set(p.participants.map((u) => u.id)));
   const [find, setFind] = useState('');
-  const shown = units.filter((u) => u.id !== p.owner.id && (chosen.has(u.id) || `${u.name} ${u.code ?? ''}`.toLowerCase().includes(find.trim().toLowerCase()))).slice(0, 40);
+  // Every chosen unit stays shown (so it can be unticked); only the other matches are capped.
+  const others = units.filter((u) => u.id !== p.owner.id && !chosen.has(u.id));
+  const term = find.trim().toLowerCase();
+  const shown = [...units.filter((u) => chosen.has(u.id)), ...others.filter((u) => `${u.name} ${u.code ?? ''}`.toLowerCase().includes(term)).slice(0, 40)];
   return (
     <Frame
       title="Participating units"

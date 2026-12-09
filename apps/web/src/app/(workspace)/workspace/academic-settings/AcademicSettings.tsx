@@ -136,10 +136,10 @@ export function AcademicSettings({ settings, units }: { settings: Settings; unit
             ))}
           </fieldset>
           <label className="pactions__check">
-            <input type="checkbox" name="offered" defaultChecked={q?.offered ?? true} />
+            <input type="checkbox" name="offered" defaultChecked={q?.offered ?? false} />
             Offered by the institution
           </label>
-          <ReasonField required={false} hint="Needed to turn a qualification on. Kept with the change." />
+          <ReasonField required={false} hint="Needed when you turn on “Offered”. Kept with the change." />
         </Frame>
       );
     }

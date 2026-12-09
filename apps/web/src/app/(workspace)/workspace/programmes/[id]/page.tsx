@@ -15,6 +15,28 @@ import '../catalogue.css';
 
 export const metadata: Metadata = { title: 'Programme' };
 
+type HndChoice = { id: string; name: string; code: string | null; abbreviation: string };
+
+/** One page of a qualification's programmes (the list's pages hold at most 100). */
+const programmesOf = (qualificationId: string, cursor: string | null) =>
+  serverGet((api) => api.GET('/api/v1/programmes', { params: { query: { qualificationId, limit: '100', ...(cursor ? { cursor } : {}) } } }));
+type ProgrammesPage = Awaited<ReturnType<typeof programmesOf>>;
+
+/** Every programme of the given qualifications, a page at a time. */
+async function hndChoices(qualificationIds: readonly string[]): Promise<HndChoice[]> {
+  const out: HndChoice[] = [];
+  for (const qualificationId of qualificationIds) {
+    let cursor: string | null = null;
+    do {
+      const page: ProgrammesPage = await programmesOf(qualificationId, cursor);
+      if (page.status !== 200 || !page.data) break;
+      for (const x of page.data.data) out.push({ id: x.id, name: x.name, code: x.code, abbreviation: x.qualification.abbreviation });
+      cursor = page.data.page.nextCursor;
+    } while (cursor !== null);
+  }
+  return out;
+}
+
 const CHANGE_WORDS: Record<string, string> = {
   CREATED: 'Set up',
   RENAMED: 'Renamed',
@@ -53,14 +75,13 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
   const p = found.data;
   const manage = p.can.manage;
 
-  const [history, accreditation, appointments, offices, settings, units, others] = await Promise.all([
+  const [history, accreditation, appointments, offices, settings, units] = await Promise.all([
     serverGet((api) => api.GET('/api/v1/programmes/{id}/history', { params: { path: { id } } })),
     p.accreditation !== null ? serverGet((api) => api.GET('/api/v1/programmes/{id}/accreditation', { params: { path: { id } } })) : null,
     seesStaff ? serverGet((api) => api.GET('/api/v1/appointments', { params: { query: { programmeId: id } } })) : null,
     seesStaff ? serverGet((api) => api.GET('/api/v1/offices')) : null,
     manage ? serverGet((api) => api.GET('/api/v1/catalogue/settings')) : null,
     manage ? serverGet((api) => api.GET('/api/v1/org/units')) : null,
-    manage && p.qualification.family === 'nd' ? serverGet((api) => api.GET('/api/v1/programmes', { params: { query: { limit: '100' } } })) : null,
   ]);
 
   const office = (offices?.data?.data ?? []).find((o) => o.onProgramme && o.status === 'ACTIVE') ?? null;
@@ -68,7 +89,12 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
     .filter((a) => a.programme?.id === id && (office === null || a.office.id === office.id))
     .map((a) => ({ id: a.id, acting: a.acting, startsOn: a.startsOn, endsOn: a.endsOn, staff: { id: a.staff.id, name: a.staff.name } }));
   const unitChoices = (units?.data?.data ?? []).filter((u) => u.parentId !== null && u.state === 'ACTIVE').map((u) => ({ id: u.id, name: u.name, code: u.code })).sort((a, b) => a.name.localeCompare(b.name));
-  const hnd = (others?.data?.data ?? []).filter((x) => x.qualification.family === 'hnd').map((x) => ({ id: x.id, name: x.name, code: x.code, abbreviation: x.qualification.abbreviation }));
+  // Q13: an ND programme's HND choices, every one of each HND qualification (a polytechnic may have hundreds of programmes),
+  // and the ones it already leads to, whatever their status.
+  const hnd = manage && p.qualification.family === 'nd' ? await hndChoices((settings?.data?.qualifications ?? []).filter((q) => q.family === 'hnd').map((q) => q.id)) : [];
+  for (const l of p.leadsTo) if (!hnd.some((h) => h.id === l.programme.id)) hnd.push({ id: l.programme.id, name: l.programme.name, code: l.programme.code, abbreviation: 'HND' });
+  // The coordinator is shown only when the appointments answered: out of the viewer's scope, saying "none" would be false.
+  const knowsCoordinator = appointments?.status === 200;
   const rows = history.status === 200 && history.data ? history.data.data : [];
 
   return (
@@ -186,7 +212,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
             </section>
           ) : null}
 
-          {seesStaff ? (
+          {knowsCoordinator ? (
             <section className="uv-card pcard" aria-labelledby="coord-title">
               <h2 id="coord-title" className="pcard__title">
                 {office?.name ?? 'Programme Coordinator'}

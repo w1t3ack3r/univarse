@@ -809,6 +809,26 @@ describe('[D1] the desk and what needs attention (the screens)', () => {
     expect(await desk(i, lecturer.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
     expect(await flagged(i, 'ACCREDITATION_ENDING', lecturer.session)).toEqual([]);
 
+    // An institution's own role may record in one department and read everywhere: the desk counts what its lists show.
+    const recorder = await db(i).role.create({
+      data: { tenantId: i.id, key: `D1_RECORDER_${String(++named)}`, name: 'Physics accreditation', permissions: ['catalogue.programme.view', 'catalogue.accreditation.view', 'catalogue.accreditation.manage'], grantableAt: ['ORG_UNIT'] },
+      select: { id: true },
+    });
+    const reader = await db(i).role.create({
+      data: { tenantId: i.id, key: `D1_READER_${String(++named)}`, name: 'Accreditation reader', permissions: ['catalogue.programme.view', 'catalogue.accreditation.view'] },
+      select: { id: true },
+    });
+    const split = await person(i, null);
+    await db(i).roleAssignment.createMany({
+      data: [
+        { tenantId: i.id, userId: split.id, roleId: recorder.id, scopeType: 'ORG_UNIT', scopeId: i.units.phy ?? '' },
+        { tenantId: i.id, userId: split.id, roleId: reader.id, scopeType: 'INSTITUTION' },
+      ],
+    });
+    const splitDesk = await desk(i, split.session);
+    expect([splitDesk.accreditationEnding, splitDesk.accreditationNone]).toEqual([(await flagged(i, 'ACCREDITATION_ENDING', split.session)).length, (await flagged(i, 'ACCREDITATION_NONE', split.session)).length]);
+    expect(splitDesk).toEqual({ accreditationEnding: 3, accreditationNone: 1 });
+
     // Recording a current decision clears it; another institution's registrar sees none of these.
     ok(await record(i, none.id, { validTo: daysAhead(800) }), 201);
     expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 0 });

@@ -145,7 +145,7 @@ export class ProgrammesService {
       const last = after === null ? null : await tx.programme.findUnique({ where: { id: after }, select: { id: true, name: true } });
       if (after !== null && last === null) throw badCursor();
       // D1: only programmes needing attention whose accreditation the caller may see.
-      const flagged = q.attention === undefined ? null : await this.needingAttention(tx, actor, q.attention, 'catalogue.accreditation.view', today);
+      const flagged = q.attention === undefined ? null : await this.needingAttention(tx, actor, q.attention, today);
       const rows = await tx.programme.findMany({
         where: {
           ...(flagged === null ? {} : { id: { in: flagged } }),
@@ -199,28 +199,31 @@ export class ProgrammesService {
     });
   }
 
-  /** PR D1: the Programmes page's desk. Both cards are for those who record accreditation, counted in their scope. */
+  /**
+   * PR D1: the Programmes page's desk. It's for those who record accreditation somewhere; its counts are of what they
+   * may see, as its rows and its links' lists (`?attention=`) are, so a card's count and its list always agree.
+   */
   async desk(tenant: TenantContext, actor: Actor, now = new Date()): Promise<{ accreditationEnding: number | null; accreditationNone: number | null }> {
     if (!holdsSomewhere(actor, 'catalogue.accreditation.manage')) return { accreditationEnding: null, accreditationNone: null };
     const today = lagosToday(now);
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => ({
-      accreditationEnding: (await this.needingAttention(tx, actor, 'ACCREDITATION_ENDING', 'catalogue.accreditation.manage', today)).length,
-      accreditationNone: (await this.needingAttention(tx, actor, 'ACCREDITATION_NONE', 'catalogue.accreditation.manage', today)).length,
+      accreditationEnding: (await this.needingAttention(tx, actor, 'ACCREDITATION_ENDING', today)).length,
+      accreditationNone: (await this.needingAttention(tx, actor, 'ACCREDITATION_NONE', today)).length,
     }));
   }
 
   /**
-   * PR D1: the programmes needing attention that `permission` covers, worked out for today as their pages do (Q14). Only
+   * PR D1: the programmes needing attention whose accreditation the actor may see, worked out for today as their pages do (Q14). Only
    * where the qualification has a regulator: an award nobody accredits has no gap. Ending: active or phasing out, with a
    * regulator's standing current and ending within 180 days, or already expired. None: active, with a regulator that has
    * nothing recorded. At most 2,000 programmes (A12), so this reads them all.
    */
-  private async needingAttention(tx: TenantTx, actor: Actor, kind: ProgrammeAttention, permission: 'catalogue.accreditation.view' | 'catalogue.accreditation.manage', today: string): Promise<string[]> {
+  private async needingAttention(tx: TenantTx, actor: Actor, kind: ProgrammeAttention, today: string): Promise<string[]> {
     const rows = await tx.programme.findMany({
       where: { status: kind === 'ACCREDITATION_NONE' ? 'ACTIVE' : { in: ['ACTIVE', 'PHASING_OUT'] }, qualification: { regulators: { isEmpty: false } } },
       select: { id: true, owner: { select: { path: true } }, qualification: { select: { regulators: true } } },
     });
-    const mine = rows.filter((p) => holds(actor, permission, programme(p)));
+    const mine = rows.filter((p) => holds(actor, 'catalogue.accreditation.view', programme(p)));
     if (mine.length === 0) return [];
     const records = await tx.accreditationRecord.findMany({ where: { programmeId: { in: mine.map((p) => p.id) }, voidedAt: null }, select: STANDING_SELECT });
     const byProgramme = new Map<string, (typeof records)[number][]>();

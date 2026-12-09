@@ -93,7 +93,7 @@ export function CreateProgramme({ qualifications, units }: { qualifications: rea
       </div>
       <TextAreaField label="Description (optional)" name="description" rows={3} maxLength={2000} />
       <div className="task__actions">
-        <Button type="submit" pending={pending} disabled={!qualificationId}>
+        <Button type="submit" pending={pending} disabled={!qualificationId || !(Number.isInteger(n) && n >= 1)}>
           Add the programme
         </Button>
         <Link className="plist__clear" href="/workspace/programmes">
