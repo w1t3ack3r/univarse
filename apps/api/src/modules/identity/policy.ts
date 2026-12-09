@@ -143,6 +143,15 @@ export function permissionsHeldOnUnits(actor: PolicyActor): Permission[] {
   return [...new Set(actor.grants.filter((g) => g.scopeType === 'ORG_UNIT' && knownScope(g)).map((g) => g.permission))].sort();
 }
 
+/**
+ * Spec 0047 PR D1: the permissions held on some programme (a `PROGRAMME` grant, a coordinator's), for /auth/me's
+ * `programmePermissions`. Kept apart from `unitPermissions`: a programme grant opens no unit, staff member or course
+ * (Q22), so only a page that reads programmes may follow from it.
+ */
+export function permissionsHeldOnProgrammes(actor: PolicyActor): Permission[] {
+  return [...new Set(actor.grants.filter((g) => g.scopeType === 'PROGRAMME' && knownScope(g)).map((g) => g.permission))].sort();
+}
+
 @Injectable()
 export class PolicyService {
   decide(
@@ -174,5 +183,9 @@ export class PolicyService {
 
   heldOnUnits(actor: PolicyActor): Permission[] {
     return permissionsHeldOnUnits(actor);
+  }
+
+  heldOnProgrammes(actor: PolicyActor): Permission[] {
+    return permissionsHeldOnProgrammes(actor);
   }
 }

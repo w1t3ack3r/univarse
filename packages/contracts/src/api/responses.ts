@@ -33,6 +33,8 @@ export const MeResponse = z
     permissions: z.array(z.enum(Object.keys(PERMISSIONS) as [string, ...string[]])),
     /** Spec 0044 Q14: held on some unit only. For showing a page whose routes are scoped; nothing institution-wide. */
     unitPermissions: z.array(z.enum(Object.keys(PERMISSIONS) as [string, ...string[]])),
+    /** Spec 0047 PR D1: held on some programme only (a Programme Coordinator). For showing Programmes; nothing else. */
+    programmePermissions: z.array(z.enum(Object.keys(PERMISSIONS) as [string, ...string[]])),
   })
   .strict();
 

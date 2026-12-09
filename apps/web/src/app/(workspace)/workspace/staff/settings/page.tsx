@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { Settings } from './Settings';
+import '../../worklist.css';
 import '../staff.css';
 
 export const metadata: Metadata = { title: 'Staff settings' };

@@ -26,7 +26,7 @@ const initials = (name: string) =>
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   const me = await requireSession();
   const [{ profile }, products, banners, status] = await Promise.all([tenantProfile(), serverGet((api) => api.GET('/api/v1/products')), notices('mine'), incidents()]);
-  const nav = buildNav(NAV, me.permissions, products.data?.data ?? ['core'], me.unitPermissions ?? []);
+  const nav = buildNav(NAV, me.permissions, products.data?.data ?? ['core'], me.unitPermissions ?? [], me.programmePermissions ?? []);
   const b = profile?.branding;
   const logo = b?.logoSha256 ? logoUrl(b.logoSha256) : null;
   // A light colour carries the ink; a dark one carries white (the domain chose which, at 4.5:1 or more).

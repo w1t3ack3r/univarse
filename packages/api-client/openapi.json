@@ -7885,6 +7885,45 @@
                           "catalogue.settings.manage"
                         ]
                       }
+                    },
+                    "programmePermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "identity.user.view",
+                          "identity.user.manage",
+                          "identity.user.contact.manage",
+                          "identity.role.assign",
+                          "org.unit.view",
+                          "org.unit.manage",
+                          "org.unit.restructure",
+                          "org.unit_type.manage",
+                          "settings.tenant.view",
+                          "settings.tenant.manage",
+                          "settings.registration.manage",
+                          "settings.product.manage",
+                          "audit.event.view",
+                          "data.export.request",
+                          "files.file.upload",
+                          "files.file.read",
+                          "files.file.delete",
+                          "staff.profile.view",
+                          "staff.profile.manage",
+                          "staff.appointment.manage",
+                          "staff.catalogue.manage",
+                          "governance.body.manage",
+                          "catalogue.programme.view",
+                          "catalogue.programme.manage",
+                          "catalogue.accreditation.view",
+                          "catalogue.accreditation.manage",
+                          "catalogue.course.view",
+                          "catalogue.course.manage",
+                          "catalogue.equivalence.propose",
+                          "catalogue.equivalence.approve",
+                          "catalogue.settings.manage"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -7894,7 +7933,8 @@
                     "mfa",
                     "restricted",
                     "permissions",
-                    "unitPermissions"
+                    "unitPermissions",
+                    "programmePermissions"
                   ],
                   "additionalProperties": false
                 }

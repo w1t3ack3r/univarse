@@ -7,8 +7,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useStepUp } from '@/components/StepUp';
 import { ApiError, client, importReportUrl, unwrap } from '@/lib/client-api';
 import type { UnitType } from './ImportFlow';
+import { HeldValues } from './HeldValues';
+import { ProgrammeCells, programmeChoices, PROGRAMME_VALUE_FIELDS } from './programme-import';
 import { StaffHeld } from './StaffHeld';
-import { at, OUTCOME_WORDS, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
+import { at, OUTCOME_WORDS, PROGRAMME_IMPORTER, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
 
 const PAGE = 100;
 const FILTERS: readonly (Outcome | 'ALL')[] = ['ALL', 'CREATE', 'EXISTS', 'SKIPPED', 'ERROR'];
@@ -35,6 +37,7 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const words = recordsOf(view.importer);
   const isStaff = view.importer === STAFF_IMPORTER;
+  const isProgrammes = view.importer === PROGRAMME_IMPORTER;
   const held = (view.held?.values ?? 0) + (view.held?.names ?? 0);
 
   const load = (outcome: Outcome | 'ALL', after: string | null) => {
@@ -94,10 +97,11 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
         ) : null}
         {view.sameFileBefore ? (
           <Notice tone="info">
-            This file was imported before, on {at(view.sameFileBefore.at)}. {isStaff ? 'Staff' : 'Units'} already in UniVarse are left as they are.
+            This file was imported before, on {at(view.sameFileBefore.at)}. {isStaff ? 'Staff' : isProgrammes ? 'Programmes' : 'Units'} already in UniVarse are left as they are.
           </Notice>
         ) : null}
         {isStaff && view.held ? <StaffHeld view={view} onChanged={onChanged} /> : null}
+        {isProgrammes && view.held && view.held.values > 0 ? <HeldValues view={view} fields={PROGRAMME_VALUE_FIELDS} load={programmeChoices} onChanged={onChanged} /> : null}
 
         <div className="check__filters" role="group" aria-label="Show rows">
           {FILTERS.map((f) => (
@@ -114,8 +118,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
             <thead>
               <tr role="row">
                 <th scope="col" role="columnheader">Row</th>
-                <th scope="col" role="columnheader">{isStaff ? 'Person' : 'Unit'}</th>
-                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : 'Type'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Person' : isProgrammes ? 'Programme' : 'Unit'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : isProgrammes ? 'Owner, duration and ways in' : 'Type'}</th>
                 <th scope="col" role="columnheader">What happens</th>
               </tr>
             </thead>
@@ -125,6 +129,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
                   <td className="check__n" role="cell">{r.n}</td>
                   {r.staff ? (
                     <StaffCells s={r.staff} />
+                  ) : r.programme ? (
+                    <ProgrammeCells p={r.programme} />
                   ) : (
                     <>
                   <td role="cell">
@@ -195,7 +201,7 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
               </a>
               <label className="bridge__check">
                 <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
-                Add the rest, leaving out the {rowsWord(counts.errors)} that can’t be imported {isStaff ? 'and the other rows of the same people' : 'and the units under them'}
+                Add the rest, leaving out the {rowsWord(counts.errors)} that can’t be imported {isStaff ? 'and the other rows of the same people' : isProgrammes ? '' : 'and the units under them'}
               </label>
             </>
           ) : null}

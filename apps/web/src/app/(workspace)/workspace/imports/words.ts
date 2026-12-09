@@ -53,11 +53,26 @@ export const staff = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 's
 
 /** The staff importer's key (the API's `StaffImporter.key`). */
 export const STAFF_IMPORTER = 'staff.profiles';
-/** The importers these screens know. Spec 0047's programmes and courses get theirs in its PR D; until then they have none. */
-export const hasScreens = (importer: string): boolean => importer === 'org.units' || importer === STAFF_IMPORTER;
+/** Spec 0047: the programme importer's key (the API's `ProgrammeImporter.key`). */
+export const PROGRAMME_IMPORTER = 'catalogue.programmes';
+/** The importers these screens know. Spec 0047's courses get theirs in its PR D2; until then they have none. */
+export const hasScreens = (importer: string): boolean => importer === 'org.units' || importer === STAFF_IMPORTER || importer === PROGRAMME_IMPORTER;
+/** Spec 0047: "1 programme", "40 programmes". */
+export const programmes = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'programme' : 'programmes'}`;
 
 /** What an importer brings in, in words: its title, its counted noun, where its records live afterwards. */
 export function recordsOf(importer: string) {
+  if (importer === PROGRAMME_IMPORTER)
+    return {
+      title: 'Import programmes',
+      count: programmes,
+      all: 'the programmes',
+      where: 'See them in Programmes',
+      href: '/workspace/programmes',
+      adding: 'Adding the programmes…',
+      checking: 'Checking every row against your qualifications, units and entry modes…',
+      since: 'They’re in the catalogue from',
+    };
   return importer === STAFF_IMPORTER
     ? { title: 'Import staff', count: staff, all: 'the staff', where: 'See them in Staff', href: '/workspace/staff', adding: 'Adding the staff…', checking: 'Checking every row against your units, ranks and offices…', since: 'They’re on the staff from' }
     : { title: 'Import units', count: units, all: 'the units', where: 'See them in the Structure', href: '/workspace/structure', adding: 'Adding the units…', checking: 'Checking every row against the structure…', since: 'They’re part of the structure from' };

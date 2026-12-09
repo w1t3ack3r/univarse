@@ -10,6 +10,8 @@ export interface Me {
   readonly permissions: readonly string[];
   /** Spec 0044 Q14: held on some unit only (absent from an API before it). */
   readonly unitPermissions?: readonly string[];
+  /** Spec 0047 PR D1: held on some programme only (absent from an API before it). */
+  readonly programmePermissions?: readonly string[];
 }
 
 /** The parts of a server-side API answer the check needs; `unreachable` when no answer came at all. */

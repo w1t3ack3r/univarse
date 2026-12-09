@@ -6,6 +6,7 @@ import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { BODY_KIND_WORDS, day, isUuid, POSITION_WORDS } from '../../words';
 import { BodyActions, EndMember } from '../BodyForms';
+import '../../../worklist.css';
 import '../../staff.css';
 
 export const metadata: Metadata = { title: 'Governance body' };

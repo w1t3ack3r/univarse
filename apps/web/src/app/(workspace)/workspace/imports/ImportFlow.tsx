@@ -6,9 +6,11 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import { Bridge } from './Bridge';
+import { FieldBridge } from './FieldBridge';
+import { PROGRAMME_BRIDGE } from './programme-import';
 import { Preview } from './Preview';
 import { StaffBridge } from './StaffBridge';
-import { BUSY, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
+import { BUSY, PROGRAMME_IMPORTER, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
 
 export type UnitType = ResponseBody<'/api/v1/org/unit-types', 'get'>['data'][number];
 
@@ -57,6 +59,7 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
   const mapping = view.state === 'MAPPING' || (view.state === 'PREVIEW_READY' && remapping);
   const words = recordsOf(view.importer);
   const isStaff = view.importer === STAFF_IMPORTER;
+  const isProgrammes = view.importer === PROGRAMME_IMPORTER;
   const busy =
     view.state === 'READING'
       ? `Reading ${view.fileName || 'the file'}…`
@@ -92,7 +95,8 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
       ) : null}
 
       {mapping && isStaff ? <StaffBridge view={view} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
-      {mapping && !isStaff ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
+      {mapping && isProgrammes ? <FieldBridge config={PROGRAMME_BRIDGE} view={view} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
+      {mapping && !isStaff && !isProgrammes ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
 
       {view.state === 'PREVIEW_READY' && !remapping ? <Preview view={view} types={types} onChanged={changed} onRemap={() => setRemapping(true)} onCancel={() => void cancel()} /> : null}
 

@@ -15,6 +15,7 @@ import {
   orgUnit,
   orgUnits,
   permissionsHeld,
+  permissionsHeldOnProgrammes,
   permissionsHeldOnUnits,
   programme,
   programmeGrants,
@@ -242,6 +243,9 @@ describe('[0047 Q22] the PROGRAMME scope, from the loaded programme and its owne
     expect(scopeRoots(a, 'org.unit.view')).toEqual([]);
     expect(permissionsHeldOnUnits(a)).toEqual([VIEW]);
     expect(permissionsHeld(a, INSTITUTION)).toEqual([]);
+    // Spec 0047 PR D1: /auth/me's programme list counts PROGRAMME grants only, each once; one without an id, nothing.
+    expect(permissionsHeldOnProgrammes(a)).toEqual(['org.unit.view', VIEW].sort());
+    expect(permissionsHeldOnProgrammes(actorWith([grant(VIEW, 'ORG_UNIT', CSC), grant(VIEW, 'INSTITUTION', null), grant(VIEW, 'PROGRAMME', null), grant(VIEW, 'PROGRAMME', '')]))).toEqual([]);
     expect(holdsSomewhere(actorWith([grant(VIEW, 'PROGRAMME', P1)]), VIEW)).toBe(true);
     expect(holdsSomewhere(actorWith([grant(VIEW, 'PROGRAMME', '')]), VIEW)).toBe(false);
   });

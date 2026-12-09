@@ -555,6 +555,11 @@ describe('[6][7] the PROGRAMME scope and the coordinator (Q22 to Q26)', () => {
     expect(r).toMatchObject({ unit: null, programme: { id: mine.id, name: mine.name }, office: { key: 'programme_coordinator' } });
     expect(await grants(i, s.userId)).toEqual([['PROGRAMME_COORDINATOR', 'PROGRAMME', mine.id]]);
     const cookie = await signIn(i, s.userId, s.username);
+    // Spec 0047 PR D1: /auth/me lists what the programme grant holds apart (with everyone's own documents, spec 0010 D2),
+    // and nothing institution- or unit-wide.
+    const me = ok(await call(i.host, 'GET', '/api/v1/auth/me', { cookie })).body;
+    expect([me.permissions, me.unitPermissions]).toEqual([[], []]);
+    expect(me.programmePermissions).toEqual(['catalogue.accreditation.view', 'catalogue.course.view', 'catalogue.programme.view', 'files.file.delete', 'files.file.read', 'files.file.upload']);
     const seen = ok(await accreditation(i, mine.id, cookie)).body;
     expect([seen.data.map((x: { id: string }) => x.id), seen.canManage, seen.data[0].recordedBy]).toEqual([[a], false, null]);
     refused(await accreditation(i, other.id, cookie), 404, 'resource.not_found');

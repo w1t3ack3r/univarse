@@ -2,7 +2,7 @@
 // the permission it needs. Items the user can't use are not rendered. The API stays the enforcement point.
 import type { Permission, ProductKey } from '@univarse/contracts';
 
-export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
+export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'programmes' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
 
 export interface NavItem {
   readonly href: string;
@@ -13,6 +13,8 @@ export interface NavItem {
   readonly requires?: Permission | readonly Permission[];
   /** Spec 0044 Q14: the page's routes are scoped, so a grant on a unit is enough to show it (it sees its own part). */
   readonly unitScoped?: true;
+  /** Spec 0047 PR D1: a grant on a programme (a coordinator's) is enough too. Only for pages that read programmes (Q22). */
+  readonly programmeScoped?: true;
 }
 
 /** Every workspace page. New pages are added here with their product and permission. */
@@ -24,6 +26,7 @@ export const NAV: readonly NavItem[] = [
   { href: '/workspace/staff', label: 'Staff', icon: 'staff', product: 'core', requires: 'staff.profile.view', unitScoped: true },
   // Spec 0042: the org tree, for everyone who may see it (a scoped grant sees its own part).
   { href: '/workspace/structure', label: 'Structure', icon: 'structure', product: 'core', requires: 'org.unit.view', unitScoped: true },
+  { href: '/workspace/programmes', label: 'Programmes', icon: 'programmes', product: 'core', requires: 'catalogue.programme.view', unitScoped: true, programmeScoped: true },
   // Spec 0043: imports, for those who may use an importer (the structure's or, spec 0044, the staff's).
   { href: '/workspace/imports', label: 'Imports', icon: 'imports', product: 'core', requires: ['org.unit.manage', 'staff.profile.manage'], unitScoped: true },
   { href: '/workspace/products', label: 'Products', icon: 'products', product: 'core', requires: 'settings.product.manage' },
@@ -34,18 +37,21 @@ export const NAV: readonly NavItem[] = [
 
 /**
  * The items to show: product active for the institution AND permission held by the user, institution-wide or, for a
- * page whose routes are scoped, on a unit (`unitPermissions`, spec 0044 Q14).
+ * page whose routes are scoped, on a unit (`unitPermissions`, spec 0044 Q14), and for a page that reads programmes, on
+ * a programme (`programmePermissions`, spec 0047 PR D1).
  */
 export function buildNav(
   items: readonly NavItem[],
   permissions: readonly string[],
   activeProducts: readonly string[],
   unitPermissions: readonly string[] = [],
+  programmePermissions: readonly string[] = [],
 ): NavItem[] {
   const perms = new Set(permissions);
   const onUnits = new Set(unitPermissions);
+  const onProgrammes = new Set(programmePermissions);
   const active = new Set(activeProducts);
-  const one = (i: NavItem, p: Permission) => perms.has(p) || (i.unitScoped === true && onUnits.has(p));
+  const one = (i: NavItem, p: Permission) => perms.has(p) || (i.unitScoped === true && onUnits.has(p)) || (i.programmeScoped === true && onProgrammes.has(p));
   const held = (i: NavItem) => i.requires === undefined || (typeof i.requires === 'string' ? one(i, i.requires) : i.requires.some((p) => one(i, p)));
   return items.filter((i) => active.has(i.product) && held(i));
 }

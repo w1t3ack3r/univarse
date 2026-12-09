@@ -11,6 +11,7 @@ import { ACCOUNT_WORDS, day, HOLD_WORDS, fullName, instant, isUuid, place, POSIT
 import { History } from './History';
 import { PersonActions } from './PersonActions';
 import { Roles } from './Roles';
+import '../../worklist.css';
 import '../staff.css';
 
 export const metadata: Metadata = { title: 'Staff member' };

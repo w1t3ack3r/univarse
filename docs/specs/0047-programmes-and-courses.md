@@ -338,6 +338,22 @@ Updated by the PR that builds each part:
 | C9 | The web pages for these two importers are PR D's. Until then the Imports pages leave them out. | They would be shown with the words for units. |
 | C10 | **Imports have a limit of their own: 30 an hour for each person** ([06 §7](../06-api-guidelines.md)). Exports keep 10. | Starting an import counts once, and committing it once, so the pilot's five sheets used all of the shared 10: a sixth sheet or a second try waited an hour. |
 
+**PR D1 (awaiting the owner's approval):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D1 | **The desk's "Accreditation ending" counts accreditation ending within 180 days `[VERIFY]` or already ended,** for active and phasing-out programmes. "Active, none recorded" counts active programmes only. | The owner asked for gaps only where accreditation is applicable or expected: a planned programme isn't expected to have one yet, and one phasing out still teaches students. |
+| D2 | **`GET /catalogue/desk` answers counts, null to those who can't record accreditation,** and the desk isn't shown to them. Its rows come from the list's `?attention=` filter. D2 adds the equivalence counts to the same answer. | The owner asked for one contract, extended by D2. A count is only useful to someone who can act on it. |
+| D3 | **`/auth/me` gains `programmePermissions`:** the permissions held through PROGRAMME-scoped grants. | A coordinator holds no unit grant, so the nav would hide Programmes from them (Q22). |
+| D4 | A chip names a regulator by its abbreviation (NUC); the programme's page gives its full name. | A list row has room for one short word. |
+| D5 | The list's search and filters go in the address, so a filtered list can be kept and the desk's links land on it. The form still posts, as every form does, and its script writes the address. | Programme names and codes aren't personal data, unlike Staff's names. A form that posts never leaks a field into an address if its script hasn't loaded (`forms.spec.ts`). |
+| D6 | **Adding a programme doesn't guess its normal duration.** The hint says which levels the typed duration takes, two semesters a level. | demo-uni's B.Sc. has six level labels (for MBBS and five-year degrees): a guess from them said 12 semesters for a four-year degree. |
+| D7 | **The catalogue importers share one column bridge and one panel for values to match** (`FieldBridge`, `HeldValues`). Staff keeps its own. | Courses use the same two in D2. The staff bridge takes names in two ways, which no other importer does. |
+| D8 | The worklist styles and the task helpers moved out of Staff to be shared (`worklist.css`, `task.tsx`). | Programmes use the same rows, chips and task frames. Staff's pages are unchanged: its E2E passes. |
+| D9 | The coordinator card shows to those who may see staff, as the appointment routes ask. Appointing is for those who manage appointments. | Q26: a coordinator is an appointment, made where appointments are made. |
+| D10 | An ND programme's links to HND programmes are drawn apart from its ladder, as "Beyond this programme". "Leads to an HND" is offered only on an ND programme. | The owner asked for ND → HND to stay a link between programmes, never a level (Q13). |
+| D11 | The Academic settings link shows only to those who can change the lists. Anyone who reads programmes can still open the page and read them. | One more button helps only those who edit. |
+
 ## What PR C built
 
 - **The plans** (`packages/domain/src/imports/`): `programme-plan.ts` and `course-plan.ts`, pure functions. They share `catalogue-plan.ts` (owners, entries, rows listed twice) and, with the staff plan, `plan-support.ts` (cells, value maps, suggestions, units).
