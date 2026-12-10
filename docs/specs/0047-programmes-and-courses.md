@@ -118,7 +118,7 @@ Almost every later record points at a programme or a course, many of them append
 - **values are suggested only when the meaning is certain,** as spec 0044 Q23: `BSc` is B.Sc., and `100L` is 100 Level. A status, `Harmattan`, or a bare `1` for a level is the person's to map, once per value;
 - each has a UniVarse template with the institution's own lists as drop-downs.
 
-**The programme importer** (`catalogue.programme.manage`, all at once, up to 2,000 rows):
+**The programme importer** (`catalogue.programme.manage`, in batches (C1), up to 2,000 rows):
 - **the name drops the award in front of it** only when that matches the row's own qualification: `B.Sc. (Software Engineering)` becomes Software Engineering;
 - **the owner** comes from the department column, or from a second column when the first is empty (the pilot's LL.B.);
 - **durations** are read as `4`, `4 years`, `18 months` or `3 semesters`. A bare number means years;
@@ -316,6 +316,32 @@ Updated by the PR that builds each part:
 | B8 | Rejecting needs step-up too, and the same permission as approving. | It's the same decision, with the other answer. |
 | B9 | The academic body is written in, not picked from the governance bodies. | The decision may be older than UniVarse, or by a body that no longer exists. S5's approval chain can link them. |
 | B10 | Limits `[VERIFY]`: 30,000 courses, 10 courses on a side, 200 programmes, and a usual semester from 1 to 3. Lists leave retired courses out unless asked. | As A12. |
+
+**PR C (approved by the owner on 2026-12-09):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| C1 | **Programmes commit in batches too, not all at once as Q28 said.** | 2,000 programmes, each with its code, routes, history and audit, don't fit in one transaction's 10 seconds. Each programme is still written whole, and a stopped import resumes. |
+| C2 | **Where an entry mode enters, when the file doesn't say** `[VERIFY]`: Direct Entry and Transfer at the second level, the others at the first. A Direct Entry duration column says it instead: three years left of four is the second level. | Few files give the level. The preview warns about each level above the first that it assumed, and the programme's page changes it. |
+| C3 | **A row that matches a closed programme counts as already there,** and adds nothing. | Otherwise a second import of a file with a closed programme would add it again. |
+| C4 | **Courses also take a Status column,** beside the line through a row. | The pilot's workbook marks one retired course only in its Remarks. Its answer key says three are struck through, and the file strikes two. |
+| C5 | A struck-through row is one whose code or title is struck. A row for a course already there asks nothing. | A line through one other cell is usually a correction. |
+| C6 | Contact hours aren't imported. | No pilot file has them, and Q17's seven kinds would add fourteen columns. They're added on the course's page. |
+| C7 | The template's drop-downs take typed text where more than the list is allowed: entry modes, tags, and the staff template's titles and offices. | Excel refused `UTME, Direct Entry`, and refused in the staff template what its own hints asked for. |
+| C8 | **A file is deleted once every import of it is past its 30 days,** not with the first. | Q28 imports a workbook's sheets one at a time, so one file serves several imports. |
+| C9 | The web pages for these two importers are PR D's. Until then the Imports pages leave them out. | They would be shown with the words for units. |
+| C10 | **Imports have a limit of their own: 30 an hour for each person** ([06 §7](../06-api-guidelines.md)). Exports keep 10. | Starting an import counts once, and committing it once, so the pilot's five sheets used all of the shared 10: a sixth sheet or a second try waited an hour. |
+
+## What PR C built
+
+- **The plans** (`packages/domain/src/imports/`): `programme-plan.ts` and `course-plan.ts`, pure functions. They share `catalogue-plan.ts` (owners, entries, rows listed twice) and, with the staff plan, `plan-support.ts` (cells, value maps, suggestions, units).
+- **The importers** (`apps/api/src/modules/catalogue/`): `programmes.importer.ts` and `courses.importer.ts`. They write through `ProgrammesService.createWithin` and `CoursesService.createWithin`. A starting status, and a programme's first routes, come only from an import: no request can give them.
+- **The engine:** `import_row.struck`; a commit held by `import.struck_unanswered`; an import's `fileId`, for its next sheet.
+- **Checked:**
+  - **13:** the pilot's programmes, locally: 19, of them 17 active, with the LL.B. owned by its faculty;
+  - **14:** its catalogue, locally, sheet by sheet: 228 courses, 3 of them retired. The course with other units and the four with other titles are warned about and unchanged;
+  - **15:** a second import of each adds nothing, and a worker stopped between batches resumes without writing a course twice;
+  - **16:** `catalogue-import.speed.int.spec.ts` holds 20,000 rows to 3 minutes.
 
 ## Out of scope
 

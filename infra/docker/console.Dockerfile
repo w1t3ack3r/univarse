@@ -3,7 +3,7 @@
 # on the same pinned Debian 13 distroless base. Both bases are pinned by digest; the runtime's upstream signature is
 # verified in CI and by the release (CS3).
 ARG BUILD_IMAGE=node:24-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
 
 # Spec 0024: two Checkov checks, by design (tools/security/exceptions.mjs requires each reason).
 # checkov:skip=CKV_DOCKER_2: distroless runtime (no shell or curl). Liveness is checked from outside: stack:smoke loads the console's frame through the edge after every deploy (spec 0027)

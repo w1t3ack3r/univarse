@@ -86,13 +86,58 @@ export const StaffImportLayout = z
   })
   .strict();
 
+/** Spec 0047 Q28: the programme importer's columns. `unitOtherwise` is read only where `unit` is empty. */
+export const ProgrammeImportLayout = z
+  .object({
+    kind: z.literal('programmes'),
+    name: FieldMap,
+    qualification: FieldMap,
+    unit: FieldMap,
+    unitOtherwise: FieldMap.optional(),
+    code: FieldMap.optional(),
+    studyMode: FieldMap.optional(),
+    /** The study mode of a row that gives none; full-time without it. */
+    defaultStudyMode: z.enum(['FULL_TIME', 'PART_TIME', 'SANDWICH', 'DISTANCE']).optional(),
+    duration: FieldMap,
+    minDuration: FieldMap.optional(),
+    maxDuration: FieldMap.optional(),
+    entryMode: FieldMap.optional(),
+    directEntryDuration: FieldMap.optional(),
+    graduationUnits: FieldMap.optional(),
+    firstSession: FieldMap.optional(),
+    status: FieldMap.optional(),
+    description: FieldMap.optional(),
+  })
+  .strict();
+
+/** Spec 0047 Q28: the course importer's columns, for one sheet. */
+export const CourseImportLayout = z
+  .object({
+    kind: z.literal('courses'),
+    code: FieldMap,
+    title: FieldMap,
+    creditUnits: FieldMap,
+    unit: FieldMap,
+    unitOtherwise: FieldMap.optional(),
+    level: FieldMap.optional(),
+    semester: FieldMap.optional(),
+    tag: FieldMap.optional(),
+    status: FieldMap.optional(),
+    description: FieldMap.optional(),
+    /** Whether the sheet's struck-through rows are retired courses. While it has some and this isn't set, the commit waits. */
+    struckRetired: z.boolean().optional(),
+  })
+  .strict();
+
 /** Every importer's layout; each importer parses only its own kinds. */
 export const ImportLayout = z.discriminatedUnion('kind', [
   OrgListLayout,
   OrgLevelsLayout,
   StaffImportLayout,
+  ProgrammeImportLayout,
+  CourseImportLayout,
 ]);
-export const IMPORT_LAYOUT_KINDS = ['list', 'levels', 'staff'] as const;
+export const IMPORT_LAYOUT_KINDS = ['list', 'levels', 'staff', 'programmes', 'courses'] as const;
 
 export const ImportMappingBody = z
   .object({
@@ -165,6 +210,8 @@ export const ImportView = z
     id: Uuid,
     importer: ImporterKey,
     state: ImportState,
+    /** The file, for another import of it once this one has ended (a workbook's next sheet, spec 0047 Q28). */
+    fileId: Uuid,
     fileName: z.string(),
     createdAt: Instant,
     createdBy: z.object({ id: Uuid, displayName: z.string() }).strict(),
@@ -181,8 +228,11 @@ export const ImportView = z
     failure: z.string().nullable(),
     expiresAt: Instant,
     version: z.number().int(),
-    /** Spec 0044 Q23: what holds the commit back: values not yet mapped, and name splits not yet confirmed. Null when nothing does. */
-    held: z.object({ values: z.number().int(), names: z.number().int() }).strict().nullable(),
+    /**
+     * What holds the commit back, as counts: values not yet mapped and name splits not yet confirmed (spec 0044 Q23), and
+     * struck-through rows nobody has said the meaning of (spec 0047 Q28). Null when nothing does.
+     */
+    held: z.object({ values: z.number().int(), names: z.number().int(), struck: z.number().int() }).strict().nullable(),
     /** Spec 0044 Q24: a batched commit's progress. Null until one is planned. */
     batches: z.object({ total: z.number().int(), done: z.number().int() }).strict().nullable(),
   })
@@ -233,6 +283,39 @@ export const StaffRowPreview = z
   })
   .strict();
 
+/** Spec 0047 Q28: a programme as it would be written. */
+export const ProgrammeRowPreview = z
+  .object({
+    code: z.string().nullable(),
+    name: z.string(),
+    qualification: z.string().nullable(),
+    studyMode: z.enum(['FULL_TIME', 'PART_TIME', 'SANDWICH', 'DISTANCE']).nullable(),
+    owner: z.object({ id: Uuid, name: z.string() }).strict().nullable(),
+    normalSemesters: z.number().int().nullable(),
+    minSemesters: z.number().int().nullable(),
+    maxSemesters: z.number().int().nullable(),
+    routes: z.array(z.object({ mode: z.string(), level: z.string(), durationSemesters: z.number().int() }).strict()),
+    graduationUnits: z.number().int().nullable(),
+    firstSession: z.string().nullable(),
+    status: z.enum(['PLANNED', 'ACTIVE', 'PHASING_OUT', 'CLOSED']),
+  })
+  .strict();
+
+/** Spec 0047 Q28: a course as it would be written. `struck`: its code or title is struck through in the file. */
+export const CourseRowPreview = z
+  .object({
+    code: z.string(),
+    title: z.string().nullable(),
+    creditUnits: z.number().int().nullable(),
+    level: z.string().nullable(),
+    semester: z.number().int().nullable(),
+    owner: z.object({ id: Uuid, name: z.string() }).strict().nullable(),
+    tags: z.array(z.string()),
+    status: z.enum(['ACTIVE', 'RETIRED']),
+    struck: z.boolean(),
+  })
+  .strict();
+
 export const ImportRowView = z
   .object({
     n: z.number().int(),
@@ -244,6 +327,9 @@ export const ImportRowView = z
       .nullable(),
     /** Spec 0044: a staff row's preview (null for another importer's row). */
     staff: StaffRowPreview.nullable(),
+    /** Spec 0047: a programme's row, or a course's (null for another importer's row). */
+    programme: ProgrammeRowPreview.nullable(),
+    course: CourseRowPreview.nullable(),
     errors: z.array(ImportNote),
     warnings: z.array(ImportNote),
   })
@@ -265,6 +351,14 @@ export const IMPORT_VALUE_FIELDS = [
   'employmentType',
   'status',
   'office',
+  // Spec 0047: the programme and course importers' lists.
+  'unitOtherwise',
+  'qualification',
+  'studyMode',
+  'entryMode',
+  'level',
+  'semester',
+  'tag',
 ] as const;
 export const ImportValueRow = z
   .object({
@@ -359,6 +453,55 @@ export const IMPORT_NOTE_MESSAGES = {
   'staff.appointment.separated': 'Someone separated from the institution can’t be appointed.',
   'staff.appointment.unit_type': 'This office isn’t held in that kind of unit.',
   'staff.appointment.unit_inactive': 'That unit isn’t active.',
+  // Spec 0047 (P2-S4): the programme and course importers' notes.
+  'import.catalogue.unit_missing': 'No department or other unit to own it.',
+  'import.catalogue.unit_unknown': 'Not a unit in UniVarse, by code or by name.',
+  'import.catalogue.unit_ambiguous': 'More than one unit has that name; give its code instead.',
+  'import.catalogue.out_of_scope': 'Not in your part of the structure.',
+  'import.catalogue.value_unmapped': 'A value that isn’t one of the institution’s entries: map it, or map it to nothing.',
+  'import.catalogue.entry_archived': 'That entry is archived.',
+  'import.catalogue.description_long': 'The description is too long.',
+  'import.catalogue.listed_twice': 'Listed more than once with the same details; it’s added once.',
+  'import.catalogue.listed_differs': 'Listed more than once with different details. Correct the file, so the rows agree.',
+  'import.programme.no_name': 'No programme name, or nothing else in the row: a heading, a note or a total row.',
+  'import.programme.no_qualification': 'No qualification.',
+  'import.programme.name_long': 'A programme’s name is at most 160 characters.',
+  'import.programme.award_differs': 'The name starts with another qualification than the row’s own.',
+  'import.programme.no_duration': 'No duration.',
+  'import.programme.duration_unread': 'Not a duration: write 4 years, 18 months or 3 semesters.',
+  'import.programme.units_invalid': 'The units to graduate are a whole number from 1 to 999.',
+  'import.programme.entry_level_assumed': 'The file doesn’t give this entry mode’s level. Check the level UniVarse will use.',
+  'import.programme.exists': 'Already in UniVarse; the import leaves it as it is. Changes are made on its page.',
+  'import.programme.exists_differs': 'Already in UniVarse with different details; the import doesn’t change it.',
+  'import.programme.code_used': 'That code was another programme’s; a code is never reused.',
+  'import.course.no_code': 'No course code: a heading, a note or a total row, not a course.',
+  'import.course.code_missing': 'No course code.',
+  'import.course.no_title': 'No course title.',
+  'import.course.title_long': 'A course’s title is at most 200 characters.',
+  'import.course.no_units': 'No credit units.',
+  'import.course.too_many_tags': 'A course has at most 20 tags.',
+  'import.course.struck': 'Struck through in the file: say whether that means a retired course.',
+  'import.course.struck_retired': 'Struck through in the file; added as a retired course.',
+  'import.course.struck_ignored': 'Struck through in the file; added as any other course.',
+  'import.course.exists': 'Already in UniVarse; the import leaves it as it is. Changes are made on its page.',
+  'import.course.exists_differs': 'Already in UniVarse with different details; the import doesn’t change it.',
+  'catalogue.session_invalid': 'Write a session as two years in a row, such as 2025/2026.',
+  'catalogue.programme.code_invalid': 'A programme code is 2 to 20 letters, digits and hyphens, such as BSC-CSC.',
+  'catalogue.programme.owner_kind': 'A programme belongs to an academic or research unit, usually a department.',
+  'catalogue.programme.owner_inactive': 'That unit isn’t active.',
+  'catalogue.programme.duration_invalid': 'A duration is from 1 to 30 semesters.',
+  'catalogue.programme.duration_order': 'The minimum can’t be longer than the normal duration, nor the normal longer than the maximum.',
+  'catalogue.programme.too_few_levels': 'The qualification doesn’t have enough levels for that duration.',
+  'catalogue.programme.entry_mode_family': 'That entry mode isn’t for this qualification.',
+  'catalogue.programme.entry_level_invalid': 'That entry mode would enter at a level the programme doesn’t have.',
+  'catalogue.programme.route_duration_invalid': 'An entry mode takes from 1 semester to the programme’s normal duration.',
+  'catalogue.programme.not_ready': 'It can’t start as an active programme.',
+  'catalogue.programme.limit_reached': 'The institution would pass its limit of programmes.',
+  'catalogue.course.code_invalid': 'A course code is 2 to 6 letters, then 2 to 4 digits, and a last letter if it has one, such as CSC 101.',
+  'catalogue.course.units_invalid': 'Credit units are a whole number from 0 to 60.',
+  'catalogue.course.owner_root': 'A course belongs to a unit, not to the institution as a whole.',
+  'catalogue.course.owner_inactive': 'That unit isn’t active.',
+  'catalogue.course.limit_reached': 'The institution would pass its limit of courses.',
 } as const;
 export type ImportNoteCode = keyof typeof IMPORT_NOTE_MESSAGES;
 export const importNoteMessage = (code: string): string =>
@@ -406,7 +549,7 @@ export const ImportOps = defineOperations({
     success: 202,
     response: ImportView,
     etag: true,
-    rateLimit: 'export/import',
+    rateLimit: 'import',
     errors: { 404: ['import.importer_unknown', 'import.file_not_found'], 409: ['import.file_not_ready', 'import.file_in_use'], 422: ['import.file_not_import'] },
   },
   listImports: { operationId: 'listImports', summary: 'Imports you made, or every import of an importer you may use across the institution', tag: 'imports', query: ImportsQuery, success: 200, response: ImportList },
@@ -484,7 +627,7 @@ export const ImportOps = defineOperations({
     response: ImportView,
     etag: true,
     ifMatch: true,
-    rateLimit: 'export/import',
+    rateLimit: 'import',
     errors: {
       409: ['import.wrong_state', 'import.commit_busy', 'import.key_reused'],
       422: [
@@ -492,6 +635,7 @@ export const ImportOps = defineOperations({
         'import.nothing_to_commit',
         'import.values_unmapped',
         'import.names_unconfirmed',
+        'import.struck_unanswered',
         'org.unit.effective_date_invalid',
         'org.unit.effective_date_future',
       ],

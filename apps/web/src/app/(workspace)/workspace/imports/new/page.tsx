@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { NewImport } from '../NewImport';
-import { recordsOf } from '../words';
+import { hasScreens, recordsOf } from '../words';
 import '../imports.css';
 
 /** The tab says what's imported: units unless the link asks for staff. */
@@ -20,7 +20,7 @@ export default async function NewImportPage({ searchParams }: { searchParams: Pr
   const key = typeof sp.importer === 'string' ? sp.importer : 'org.units';
   const importers = await serverGet((api) => api.GET('/api/v1/importers'));
   const importer = importers.status === 200 && importers.data ? importers.data.data.find((i) => i.key === key) : undefined;
-  if (!importer) notFound();
+  if (!importer || !hasScreens(key)) notFound();
   return (
     <div className="page page--wide imp">
       <Link className="imp__back" href="/workspace/imports">

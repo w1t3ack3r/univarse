@@ -963,7 +963,7 @@ describe('[F2, F3] mapped again, and names confirmed', () => {
     const reg = await person(i, 'REGISTRAR');
     const sid = await signIn(i, reg);
     const id = await previewed(i, reg, sid, csv(guessed('G1'), guessed('G2'), guessed('G3')));
-    expect((await job(i, id)).held).toEqual({ values: 0, names: 3 });
+    expect((await job(i, id)).held).toEqual({ values: 0, names: 3, struck: 0 });
     const before = await rowsOf(i, id);
 
     await remap(i, sid, id, 0, 2);
@@ -1007,7 +1007,7 @@ describe('[F2, F3] mapped again, and names confirmed', () => {
     const match = { 'if-match': await etag(i, sid, id) };
     expect((await call(i.host, 'POST', `/api/v1/imports/${id}/names`, { cookie: sid, body: { all: true }, headers: match })).status).toBe(500);
     spy.mockRestore();
-    expect((await job(i, id)).held).toEqual({ values: 0, names: 2 });
+    expect((await job(i, id)).held).toEqual({ values: 0, names: 2, struck: 0 });
     expect((await commit(i, sid, id)).body.code).toBe('import.names_unconfirmed');
 
     expect((await names(i, sid, id, { all: true })).body).toMatchObject({ held: null });

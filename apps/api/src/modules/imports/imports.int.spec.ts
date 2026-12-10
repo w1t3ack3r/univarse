@@ -23,7 +23,7 @@ import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import { hashPassword } from '../identity/password.js';
 import { ImportRunner } from './import-runner.js';
-import { STAGE_ROWS } from './imports.service.js';
+import { IMPORTS_PER_HOUR, STAGE_ROWS } from './imports.service.js';
 import { readXlsx } from './read/xlsx.js';
 import { writeXlsx } from './xlsx-write.js';
 
@@ -442,6 +442,22 @@ describe('[Q13] who may see and do what', () => {
     const missing = await call(b.host, 'GET', `/api/v1/imports/${randomUUID()}`, { cookie: bSid });
     expect([elsewhere.status, elsewhere.body.code]).toEqual([missing.status, missing.body.code]);
     expect(elsewhere.status).toBe(404);
+  });
+});
+
+describe('[06 §7, spec 0047 C10] imports have a limit of their own', () => {
+  it('30 starts an hour for each person, counted before the file is looked at; another person has their own', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const start = (cookie: string) => call(i.host, 'POST', '/api/v1/imports', { cookie, body: { importer: 'org.units', fileId: randomUUID() } });
+    for (let n = 0; n < IMPORTS_PER_HOUR; n++) expect((await start(sid)).body.code).toBe('import.file_not_found');
+    const refused = await start(sid);
+    expect([refused.status, refused.body.code]).toEqual([429, 'request.rate_limited']);
+    expect(IMPORTS_PER_HOUR).toBe(30);
+
+    const other = await person(i, 'REGISTRAR');
+    expect((await start(await signIn(i, other))).body.code).toBe('import.file_not_found');
   });
 });
 

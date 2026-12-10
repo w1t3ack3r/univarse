@@ -53,6 +53,8 @@ export const staff = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 's
 
 /** The staff importer's key (the API's `StaffImporter.key`). */
 export const STAFF_IMPORTER = 'staff.profiles';
+/** The importers these screens know. Spec 0047's programmes and courses get theirs in its PR D; until then they have none. */
+export const hasScreens = (importer: string): boolean => importer === 'org.units' || importer === STAFF_IMPORTER;
 
 /** What an importer brings in, in words: its title, its counted noun, where its records live afterwards. */
 export function recordsOf(importer: string) {

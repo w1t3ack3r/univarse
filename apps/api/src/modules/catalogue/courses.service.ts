@@ -189,8 +189,17 @@ export class CoursesService {
     return { view: await this.view(tenant, actor, id, null, now), replayed };
   }
 
-  /** A new course inside a transaction the caller holds (the importer's commit will write through this too, PR C). */
-  async createWithin(tx: TenantTx, tenant: { readonly tenantId: string }, actor: Actor, body: CreateCourse, opts: { creationKey: string | null; meta: SessionMeta | undefined; now: Date }): Promise<string> {
+  /**
+   * A new course inside a transaction the caller holds. The importer's commit (Q28) writes through this too: `importId` marks
+   * the audit as the import's, and `status` is the one it begins with, which no request gives.
+   */
+  async createWithin(
+    tx: TenantTx,
+    tenant: { readonly tenantId: string },
+    actor: Actor,
+    body: CreateCourse,
+    opts: { creationKey: string | null; meta: SessionMeta | undefined; now: Date; importId?: string; status?: CourseStatus },
+  ): Promise<string> {
     const { tenantId } = tenant;
     await lockListsShared(tx, tenantId);
     const owner = await this.owner(tx, actor, body.ownerId);
@@ -215,6 +224,7 @@ export class CoursesService {
         levelId,
         usualSemester: body.usualSemester ?? null,
         ownerId: owner.id,
+        status: opts.status ?? 'ACTIVE',
         creationKey: opts.creationKey,
       },
       select: { id: true },
@@ -229,7 +239,7 @@ export class CoursesService {
       action: 'catalogue.course.created',
       entityType: 'course',
       entityId: id,
-      after: { ...forAudit(state), effectiveFrom: day },
+      after: { ...forAudit(state), effectiveFrom: day, ...(opts.importId ? { importId: opts.importId } : {}) },
       reason: body.reason ?? null,
       ...SessionService.auditMeta(opts.meta),
     });

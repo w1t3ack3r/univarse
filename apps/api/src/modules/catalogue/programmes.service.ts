@@ -4,6 +4,7 @@
 import { Injectable } from '@nestjs/common';
 import { calendarDay, type TenantTx } from '@univarse/db';
 import {
+  activationProblem,
   CATALOGUE_LIMITS,
   durationProblem,
   entryRoutesProblem,
@@ -251,8 +252,17 @@ export class ProgrammesService {
     return { view: await this.view(tenant, actor, id, null, now), replayed };
   }
 
-  /** A new programme inside a transaction the caller holds (the importer's commit will write through this too, PR C). */
-  async createWithin(tx: TenantTx, tenant: { readonly tenantId: string }, actor: Actor, body: CreateProgramme, opts: { creationKey: string | null; meta: SessionMeta | undefined; now: Date }): Promise<string> {
+  /**
+   * A new programme inside a transaction the caller holds. The importer's commit (Q28) writes through this too: `importId`
+   * marks the audit as the import's, and `start` is the status and the entry routes it begins with, which no request gives.
+   */
+  async createWithin(
+    tx: TenantTx,
+    tenant: { readonly tenantId: string },
+    actor: Actor,
+    body: CreateProgramme,
+    opts: { creationKey: string | null; meta: SessionMeta | undefined; now: Date; importId?: string; start?: { readonly status: ProgrammeStatus; readonly routes: readonly EntryRoute[] } },
+  ): Promise<string> {
     const { tenantId } = tenant;
     await lockListsShared(tx, tenantId);
     const [owner] = await holdUnits(tx, [body.ownerId]);
@@ -272,6 +282,9 @@ export class ProgrammesService {
     const code = this.code(body.code);
     if (body.firstSession) check(sessionProblem(body.firstSession));
     const day = effectiveDay(body.effectiveFrom, opts.now, null);
+    const { status, routes } = opts.start ?? { status: 'PLANNED', routes: [] };
+    if (opts.start) await this.checkRoutes(tx, { status, routes: [] }, routes, qualification.family, durations.normal);
+    if (status === 'ACTIVE') check(activationProblem({ code, qualificationOffered: qualification.offered, owner, routes: routes.length }));
     await this.refuseDuplicate(tx, null, { qualificationId: qualification.id, name: body.name, studyMode: body.studyMode });
     const { id } = await tx.programme.create({
       data: {
@@ -287,11 +300,13 @@ export class ProgrammesService {
         maxSemesters: durations.maximum,
         graduationUnits: body.graduationUnits ?? null,
         firstSession: body.firstSession || null,
+        status,
         creationKey: opts.creationKey,
       },
       select: { id: true },
     });
     if (code) await this.reserve(tx, tenantId, code, id);
+    if (routes.length > 0) await tx.programmeEntryRoute.createMany({ data: routes.map((r) => ({ tenantId, programmeId: id, ...r })) });
     const state = stateOf(await this.find(tx, id));
     await this.record(tx, tenantId, id, state, ['CREATED'], day, actor.userId, body.reason ?? null);
     await this.audit.write(tx, tenantId, {
@@ -300,7 +315,7 @@ export class ProgrammesService {
       action: 'catalogue.programme.created',
       entityType: 'programme',
       entityId: id,
-      after: { ...forAudit(state), effectiveFrom: day },
+      after: { ...forAudit(state), effectiveFrom: day, ...(opts.importId ? { importId: opts.importId } : {}) },
       reason: body.reason ?? null,
       ...SessionService.auditMeta(opts.meta),
     });
@@ -566,7 +581,7 @@ export class ProgrammesService {
     if (same.some((x) => x.id !== self)) throw duplicate();
   }
 
-  private async checkRoutes(tx: TenantTx, p: LoadedProgramme, routes: readonly EntryRoute[], family: string, normal: number): Promise<void> {
+  private async checkRoutes(tx: TenantTx, p: Pick<LoadedProgramme, 'routes' | 'status'>, routes: readonly EntryRoute[], family: string, normal: number): Promise<void> {
     const ids = [...new Set(routes.map((r) => r.entryModeId))].filter((x) => UUID.test(x));
     const modes = await tx.entryMode.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, families: true, status: true } });
     const kept = new Set(p.routes.map((r) => r.entryModeId));

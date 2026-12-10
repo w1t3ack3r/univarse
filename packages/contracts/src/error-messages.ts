@@ -160,10 +160,12 @@ export const ERROR_MESSAGES = {
     'Some values aren’t the institution’s entries yet. Map each one (or to nothing), then commit.',
   'import.names_unconfirmed':
     'Some names were split by UniVarse’s guess. Confirm the splits, or map separate name columns, then commit.',
+  // Spec 0047 Q28.
+  'import.struck_unanswered': 'Some rows are struck through in the file. Say whether they’re retired courses, then commit.',
   'import.committer_inactive':
     'The import stopped: the account of the person who committed it can’t be used now. The batches already written stay.',
   'import.committer_not_permitted':
-    'The import stopped: the person who committed it may no longer import staff. The batches already written stay.',
+    'The import stopped: the person who committed it may no longer import these records. The batches already written stay.',
   'precondition.required': 'Reload the page and try again.',
   'precondition.failed': 'Someone else changed this while you were editing. Here are the latest values.',
   'request.invalid': 'Some details are missing or not valid.',

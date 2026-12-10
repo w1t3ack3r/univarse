@@ -104,7 +104,8 @@ Error `code`s are stable, namespaced and listed in `packages/contracts/errors.ts
 | `public-verify` | 30/min | IP |
 | `read` | 300/min | session |
 | `write` | 60/min | session |
-| `export/import` | 10/hour | user |
+| `import` (starting or committing an import) | 30/hour | user |
+| `export` | 10/hour | user |
 | `webhook` | 600/min | gateway + tenant |
 
 Returned as `RateLimit-*` headers (IETF draft) and `429` with `Retry-After`.
@@ -128,7 +129,7 @@ POST /api/v1/imports/{id}/names            → 200 ImportView: the proposed name
 POST /api/v1/imports/{id}/commit           → 202 { state: "COMMITTING" } (Idempotency-Key, If-Match, step-up)
 ```
 
-A file that is the importer's template filled in goes from `READING` straight to `VALIDATING`, with `mapping.fromTemplate` set (spec 0043 Q-B2). An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5). A commit is held (422) while a value isn't mapped (`import.values_unmapped`) or a proposed name split isn't confirmed (`import.names_unconfirmed`); a batched commit may be cancelled between batches, and stops back at the preview (`commitProblem`) or failed (`failure`) as [spec 0044](specs/0044-staff.md) Q24 and Q25 say.
+A file that is the importer's template filled in goes from `READING` straight to `VALIDATING`, with `mapping.fromTemplate` set (spec 0043 Q-B2). An import's routes are for a signed-in person; the use case decides by the importer's permission, and answers 404 to anyone who may not use it or see the import (spec 0043 Q13, Q-A5). A commit is held (422) while a value isn't mapped (`import.values_unmapped`), a proposed name split isn't confirmed (`import.names_unconfirmed`), or nobody has said whether a sheet's struck-through rows are retired courses (`import.struck_unanswered`, answered in the mapping's `struckRetired`; [spec 0047](specs/0047-programmes-and-courses.md) Q28); a batched commit may be cancelled between batches, and stops back at the preview (`commitProblem`) or failed (`failure`) as [spec 0044](specs/0044-staff.md) Q24 and Q25 say. A workbook's next sheet is another import of the same `fileId`, once the first has ended.
 
 ## 9. Files
 

@@ -2,7 +2,7 @@
 // use case it commits through); the engine runs it and never reads or writes another product's tables. Importers
 // register themselves with the registry when their module starts.
 import { Injectable } from '@nestjs/common';
-import type { Permission } from '@univarse/contracts';
+import type { IMPORT_LAYOUT_KINDS, Permission } from '@univarse/contracts';
 import type { TenantTx } from '@univarse/db';
 import type { SourceRow } from '@univarse/domain';
 import type { z } from 'zod';
@@ -15,6 +15,7 @@ export interface ImportNote {
   readonly detail?: string;
 }
 
+export type ImportPreview = 'unit' | 'staff' | 'programme' | 'course';
 export type RowOutcome = 'CREATE' | 'EXISTS' | 'SKIPPED' | 'ERROR';
 
 /** One row's outcome, as the preview shows it. `preview` is the record as it would be written. */
@@ -28,18 +29,31 @@ export interface CheckedRow {
   readonly proposal?: unknown;
 }
 
-/** Spec 0044 Q23: what holds a commit back until the person acts, as counts. */
+/** What holds a commit back until the person acts, as counts: one an importer leaves out is 0. */
 export interface Held {
-  readonly values: number;
-  readonly names: number;
+  /** Spec 0044 Q23: values not mapped, and name splits not confirmed. */
+  readonly values?: number;
+  readonly names?: number;
+  /** Spec 0047 Q28: struck-through rows nobody has said the meaning of. */
+  readonly struck?: number;
 }
+
+/** The counts as an import's view shows them, or null when nothing holds the commit. */
+export function heldCounts(held: Held | null | undefined): Required<Held> | null {
+  const h = { values: held?.values ?? 0, names: held?.names ?? 0, struck: held?.struck ?? 0 };
+  return h.values + h.names + h.struck > 0 ? h : null;
+}
+
+/** Why a commit can't go on, as a code; null when nothing holds it. */
+export const heldProblem = (held: Held | null | undefined): string | null =>
+  held?.values ? 'import.values_unmapped' : held?.names ? 'import.names_unconfirmed' : held?.struck ? 'import.struck_unanswered' : null;
 
 export interface Checked<P> {
   readonly rows: readonly CheckedRow[];
   readonly counts: { readonly rows: number; readonly toCreate: number; readonly existing: number; readonly skipped: number; readonly errors: number };
   /** What the commit writes, decided by the check (Q10: the engine writes nothing the check didn't decide). */
   readonly plan: P;
-  /** Spec 0044 Q23: values not mapped and names not confirmed. Absent: nothing holds the commit. */
+  /** Absent: nothing holds the commit. */
   readonly held?: Held;
   /** Spec 0044 Q23: each distinct value of the mapped catalogue fields, for the bridge. */
   readonly values?: readonly unknown[];
@@ -100,13 +114,13 @@ export interface Importer<L = unknown, P = unknown> {
   readonly maxRows: number;
   /** Q11: all at once (one transaction) or in resumable batches. */
   readonly mode: 'atomic' | 'batched';
-  readonly layouts: readonly ('list' | 'levels' | 'staff')[];
+  readonly layouts: readonly (typeof IMPORT_LAYOUT_KINDS)[number][];
   readonly fields: readonly ImporterField[];
   /** The layout's shape (the contract's). */
   readonly layout: z.ZodType<L>;
   readonly template?: ImporterTemplate<L>;
-  /** What a row's preview is, for the preview's rows: a unit (the org tree) or a staff member (spec 0044). */
-  readonly preview?: 'unit' | 'staff';
+  /** What a row's preview is: a unit (the org tree) unless it says otherwise. */
+  readonly preview?: ImportPreview;
   /** Q7–Q9, Q13: each row's outcome against the data as it is in `ctx.tx`, and the plan to write. */
   check(ctx: ImportContext, rows: readonly SourceRow[], layout: L): Promise<Checked<P>>;
   /** Q10: writes the plan through the records' own use case, in `ctx.tx`. Returns what each row created. */

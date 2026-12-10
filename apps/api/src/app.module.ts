@@ -44,9 +44,11 @@ import { AppointmentsService } from './modules/staff/appointments.service.js';
 import { AccreditationService } from './modules/catalogue/accreditation.service.js';
 import { CatalogueController } from './modules/catalogue/catalogue.controller.js';
 import { CoursesController } from './modules/catalogue/courses.controller.js';
+import { CoursesImporter } from './modules/catalogue/courses.importer.js';
 import { CoursesService } from './modules/catalogue/courses.service.js';
 import { EquivalencesService } from './modules/catalogue/equivalences.service.js';
 import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
+import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
 import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
 import { UnitUses } from './modules/org/unit-uses.js';
@@ -192,6 +194,8 @@ export class AppModule {
         GovernanceService,
         // Spec 0044 Q23: the staff importer, registered with the import framework.
         StaffImporter,
+        ProgrammesImporter,
+        CoursesImporter,
         overrides.settingsRegistry
           ? { provide: SETTINGS_REGISTRY, useValue: overrides.settingsRegistry }
           : settingsRegistryProvider,

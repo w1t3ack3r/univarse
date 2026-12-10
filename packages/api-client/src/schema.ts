@@ -14327,7 +14327,7 @@ export interface operations {
                                 required: boolean;
                                 synonyms: string[];
                             }[];
-                            layouts: ("list" | "levels" | "staff")[];
+                            layouts: ("list" | "levels" | "staff" | "programmes" | "courses")[];
                         }[];
                     };
                 };
@@ -14611,6 +14611,8 @@ export interface operations {
                             importer: string;
                             /** @enum {string} */
                             state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                            /** Format: uuid */
+                            fileId: string;
                             fileName: string;
                             /** Format: date-time */
                             createdAt: string;
@@ -14642,6 +14644,7 @@ export interface operations {
                             held: {
                                 values: number;
                                 names: number;
+                                struck: number;
                             } | null;
                             batches: {
                                 total: number;
@@ -14803,6 +14806,8 @@ export interface operations {
                         importer: string;
                         /** @enum {string} */
                         state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        /** Format: uuid */
+                        fileId: string;
                         fileName: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -15046,6 +15051,215 @@ export interface operations {
                                         to: string | null;
                                     }[];
                                 };
+                            } | {
+                                /** @constant */
+                                kind: "programmes";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                qualification: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                studyMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** @enum {string} */
+                                defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                duration: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                minDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                maxDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                entryMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                directEntryDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                graduationUnits?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstSession?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "courses";
+                                code: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                creditUnits: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                tag?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                struckRetired?: boolean;
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -15072,6 +15286,7 @@ export interface operations {
                         held: {
                             values: number;
                             names: number;
+                            struck: number;
                         } | null;
                         batches: {
                             total: number;
@@ -15266,6 +15481,8 @@ export interface operations {
                         importer: string;
                         /** @enum {string} */
                         state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        /** Format: uuid */
+                        fileId: string;
                         fileName: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -15509,6 +15726,215 @@ export interface operations {
                                         to: string | null;
                                     }[];
                                 };
+                            } | {
+                                /** @constant */
+                                kind: "programmes";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                qualification: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                studyMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** @enum {string} */
+                                defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                duration: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                minDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                maxDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                entryMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                directEntryDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                graduationUnits?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstSession?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "courses";
+                                code: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                creditUnits: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                tag?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                struckRetired?: boolean;
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -15535,6 +15961,7 @@ export interface operations {
                         held: {
                             values: number;
                             names: number;
+                            struck: number;
                         } | null;
                         batches: {
                             total: number;
@@ -15671,6 +16098,8 @@ export interface operations {
                         importer: string;
                         /** @enum {string} */
                         state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        /** Format: uuid */
+                        fileId: string;
                         fileName: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -15914,6 +16343,215 @@ export interface operations {
                                         to: string | null;
                                     }[];
                                 };
+                            } | {
+                                /** @constant */
+                                kind: "programmes";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                qualification: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                studyMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** @enum {string} */
+                                defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                duration: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                minDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                maxDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                entryMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                directEntryDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                graduationUnits?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstSession?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "courses";
+                                code: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                creditUnits: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                tag?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                struckRetired?: boolean;
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -15940,6 +16578,7 @@ export interface operations {
                         held: {
                             values: number;
                             names: number;
+                            struck: number;
                         } | null;
                         batches: {
                             total: number;
@@ -16101,6 +16740,8 @@ export interface operations {
                         importer: string;
                         /** @enum {string} */
                         state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        /** Format: uuid */
+                        fileId: string;
                         fileName: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -16344,6 +16985,215 @@ export interface operations {
                                         to: string | null;
                                     }[];
                                 };
+                            } | {
+                                /** @constant */
+                                kind: "programmes";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                qualification: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                studyMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** @enum {string} */
+                                defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                duration: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                minDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                maxDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                entryMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                directEntryDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                graduationUnits?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstSession?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "courses";
+                                code: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                creditUnits: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                tag?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                struckRetired?: boolean;
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -16370,6 +17220,7 @@ export interface operations {
                         held: {
                             values: number;
                             names: number;
+                            struck: number;
                         } | null;
                         batches: {
                             total: number;
@@ -16476,7 +17327,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description import.has_errors, import.names_unconfirmed, import.nothing_to_commit, import.values_unmapped, org.unit.effective_date_future, org.unit.effective_date_invalid */
+            /** @description import.has_errors, import.names_unconfirmed, import.nothing_to_commit, import.struck_unanswered, import.values_unmapped, org.unit.effective_date_future, org.unit.effective_date_invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -16486,7 +17337,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "import.has_errors" | "import.names_unconfirmed" | "import.nothing_to_commit" | "import.values_unmapped" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
+                        code?: "import.has_errors" | "import.names_unconfirmed" | "import.nothing_to_commit" | "import.struck_unanswered" | "import.values_unmapped" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -16809,6 +17660,215 @@ export interface operations {
                                 to: string | null;
                             }[];
                         };
+                    } | {
+                        /** @constant */
+                        kind: "programmes";
+                        name: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        qualification: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        unit: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        unitOtherwise?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        code?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        studyMode?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        /** @enum {string} */
+                        defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                        duration: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        minDuration?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        maxDuration?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        entryMode?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        directEntryDuration?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        graduationUnits?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        firstSession?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        status?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        description?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                    } | {
+                        /** @constant */
+                        kind: "courses";
+                        code: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        title: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        creditUnits: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        unit: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        unitOtherwise?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        level?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        semester?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        tag?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        status?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        description?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        struckRetired?: boolean;
                     };
                     saveAs?: string;
                 };
@@ -16829,6 +17889,8 @@ export interface operations {
                         importer: string;
                         /** @enum {string} */
                         state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        /** Format: uuid */
+                        fileId: string;
                         fileName: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -17072,6 +18134,215 @@ export interface operations {
                                         to: string | null;
                                     }[];
                                 };
+                            } | {
+                                /** @constant */
+                                kind: "programmes";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                qualification: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                studyMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** @enum {string} */
+                                defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                duration: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                minDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                maxDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                entryMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                directEntryDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                graduationUnits?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstSession?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "courses";
+                                code: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                creditUnits: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                tag?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                struckRetired?: boolean;
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -17098,6 +18369,7 @@ export interface operations {
                         held: {
                             values: number;
                             names: number;
+                            struck: number;
                         } | null;
                         batches: {
                             total: number;
@@ -17316,6 +18588,8 @@ export interface operations {
                         importer: string;
                         /** @enum {string} */
                         state: "READING" | "MAPPING" | "VALIDATING" | "PREVIEW_READY" | "COMMITTING" | "DONE" | "FAILED" | "CANCELLED" | "EXPIRED";
+                        /** Format: uuid */
+                        fileId: string;
                         fileName: string;
                         /** Format: date-time */
                         createdAt: string;
@@ -17559,6 +18833,215 @@ export interface operations {
                                         to: string | null;
                                     }[];
                                 };
+                            } | {
+                                /** @constant */
+                                kind: "programmes";
+                                name: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                qualification: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                code?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                studyMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                /** @enum {string} */
+                                defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                duration: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                minDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                maxDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                entryMode?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                directEntryDuration?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                graduationUnits?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                firstSession?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "courses";
+                                code: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                title: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                creditUnits: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unit: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                unitOtherwise?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                tag?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                status?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                description?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                struckRetired?: boolean;
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -17585,6 +19068,7 @@ export interface operations {
                         held: {
                             values: number;
                             names: number;
+                            struck: number;
                         } | null;
                         batches: {
                             total: number;
@@ -17959,6 +19443,45 @@ export interface operations {
                                         name: string;
                                     } | null;
                                 }[];
+                            } | null;
+                            programme: {
+                                code: string | null;
+                                name: string;
+                                qualification: string | null;
+                                studyMode: ("FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE") | null;
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                normalSemesters: number | null;
+                                minSemesters: number | null;
+                                maxSemesters: number | null;
+                                routes: {
+                                    mode: string;
+                                    level: string;
+                                    durationSemesters: number;
+                                }[];
+                                graduationUnits: number | null;
+                                firstSession: string | null;
+                                /** @enum {string} */
+                                status: "PLANNED" | "ACTIVE" | "PHASING_OUT" | "CLOSED";
+                            } | null;
+                            course: {
+                                code: string;
+                                title: string | null;
+                                creditUnits: number | null;
+                                level: string | null;
+                                semester: number | null;
+                                owner: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                tags: string[];
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                                struck: boolean;
                             } | null;
                             errors: {
                                 code: string;
@@ -18372,6 +19895,215 @@ export interface operations {
                                             to: string | null;
                                         }[];
                                     };
+                                } | {
+                                    /** @constant */
+                                    kind: "programmes";
+                                    name: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    qualification: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    unit: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    unitOtherwise?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    code?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    studyMode?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    /** @enum {string} */
+                                    defaultStudyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
+                                    duration: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    minDuration?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    maxDuration?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    entryMode?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    directEntryDuration?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    graduationUnits?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    firstSession?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    description?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                } | {
+                                    /** @constant */
+                                    kind: "courses";
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    creditUnits: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    unit: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    unitOtherwise?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    level?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    semester?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    tag?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    description?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    struckRetired?: boolean;
                                 };
                             };
                         } | null;
@@ -18515,7 +20247,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             /** @enum {string} */
-                            field: "unit" | "category" | "cadre" | "rank" | "grade" | "employmentType" | "status" | "office";
+                            field: "unit" | "category" | "cadre" | "rank" | "grade" | "employmentType" | "status" | "office" | "unitOtherwise" | "qualification" | "studyMode" | "entryMode" | "level" | "semester" | "tag";
                             value: string;
                             rows: number;
                             /** @enum {string} */
