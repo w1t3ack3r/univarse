@@ -1,0 +1,750 @@
+/*
+ * Spec 0047 PR D: the academic catalogue, "the desk first" (the surface brief). The workspace's world (DESIGN.md):
+ * white cards on sage, deep-green ink, Poppins, lime only on the one thing to press now. A programme's levels are
+ * drawn as a ladder; standings are words and an icon, the colour third.
+ */
+
+.page--wide {
+  max-width: 1320px;
+}
+
+/* ---------- Head and tools ---------- */
+.catalogue__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--uv-space-4) var(--uv-space-6);
+}
+.catalogue__head > div {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+/* The title and its lede: the shell's lede pulls itself up for the page's grid gap, which a block of its own hasn't. */
+.catalogue__head > div,
+.catalogue__intro {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.catalogue .page__lede {
+  margin: 0;
+}
+.catalogue__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-3);
+}
+
+/* ---------- Standing and status chips: words and an icon, the colour third ---------- */
+.standing,
+.pstatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--uv-radius-pill);
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--uv-deep);
+}
+.standing--good {
+  background: var(--uv-lime-wash);
+}
+.standing--fair {
+  background: var(--uv-deep-soft);
+}
+.standing--bad {
+  background: var(--uv-danger-bg);
+  color: var(--uv-danger);
+}
+.standing--none {
+  /* Dashed: nothing is there yet. The border takes the padding's place, so the chip keeps its size. */
+  padding: 2.5px 8.5px;
+  background: transparent;
+  color: var(--uv-text-muted);
+  border: 1.5px dashed var(--uv-input-border);
+}
+.pstatus--active {
+  background: var(--uv-lime-wash);
+}
+.pstatus--planned,
+.pstatus--phasing_out {
+  background: var(--uv-deep-soft);
+}
+.pstatus--closed {
+  background: transparent;
+  color: var(--uv-text-muted);
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+}
+
+/* ---------- The list ---------- */
+.plist {
+  display: grid;
+  gap: var(--uv-space-4);
+}
+.plist__form {
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) 1fr;
+  align-items: end;
+  gap: var(--uv-space-3) var(--uv-space-4);
+}
+.plist__search {
+  position: relative;
+}
+.plist__search .uv-field__input {
+  padding-left: 44px;
+}
+.plist__search-icon {
+  position: absolute;
+  left: 14px;
+  bottom: 15px;
+  color: var(--uv-text-muted);
+  pointer-events: none;
+}
+.plist__filters {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-items: end;
+  gap: var(--uv-space-3) var(--uv-space-4);
+}
+.plist__fold {
+  display: none;
+}
+.plist__go {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-4);
+  grid-column: 1 / -1;
+}
+.plist__clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 var(--uv-space-2);
+  color: var(--uv-deep);
+  font-size: var(--uv-text-sm);
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+.plist__focus {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--uv-space-2);
+  margin: 0;
+  padding: 4px 4px 4px var(--uv-space-4);
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+  color: var(--uv-offwhite);
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.plist__focus-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--uv-offwhite);
+}
+@media (hover: hover) {
+  .plist__focus-clear:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+}
+.plist__focus-clear:focus-visible {
+  outline: 3px solid var(--uv-lime);
+  outline-offset: 2px;
+}
+.plist__card {
+  padding-top: var(--uv-space-4);
+  padding-bottom: var(--uv-space-2);
+  overflow-x: auto;
+}
+.plist__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--uv-text-sm);
+}
+.plist__table th {
+  padding: 0 var(--uv-space-3) var(--uv-space-3);
+  text-align: left;
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+  color: var(--uv-text-muted);
+}
+.plist__table td {
+  padding: var(--uv-space-3);
+  border-top: 1px solid var(--uv-border);
+  vertical-align: middle;
+}
+.plist__who {
+  display: grid;
+  gap: 1px;
+  min-width: 220px;
+}
+.plist__table td.plist__who {
+  display: table-cell;
+}
+.plist__name {
+  display: block;
+  width: fit-content;
+  color: var(--uv-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .plist__name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.plist__award {
+  display: block;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.plist__none {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.plist__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plist__empty {
+  display: grid;
+  gap: var(--uv-space-1);
+  padding: var(--uv-space-6) var(--uv-space-2);
+  text-align: center;
+}
+.plist__empty-title {
+  margin: 0;
+  font-weight: 600;
+}
+.plist__empty p {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+
+@media (max-width: 699px) {
+  .plist__form {
+    grid-template-columns: 1fr auto;
+  }
+  .plist__search {
+    grid-column: 1 / -1;
+  }
+  .plist__fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 var(--uv-space-4);
+    border: 0;
+    border-radius: var(--uv-radius);
+    background: var(--uv-deep-soft);
+    color: var(--uv-deep);
+    font: 600 1rem/1 var(--uv-font);
+    cursor: pointer;
+  }
+  .plist__fold[aria-expanded='true'] {
+    box-shadow: inset 0 0 0 2px var(--uv-deep);
+  }
+  .plist__filters[data-folded] {
+    display: none;
+  }
+  .plist__filters {
+    grid-template-columns: 1fr;
+  }
+  .plist__go {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .plist__filters:not([data-folded]) ~ .plist__go {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  /* Each row stacks: the name over its award, then the owner and mode, the status and standing beneath. */
+  .plist__card {
+    overflow-x: visible;
+  }
+  .plist__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .plist__table,
+  .plist__table tbody,
+  .plist__table td {
+    display: block;
+  }
+  .plist__table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--uv-space-3);
+    row-gap: 4px;
+    padding: var(--uv-space-3) 0;
+    border-top: 1px solid var(--uv-border);
+  }
+  .plist__table tbody tr:first-child {
+    border-top: 0;
+  }
+  .plist__table td {
+    padding: 0;
+    border-top: 0;
+    grid-column: 1;
+  }
+  .plist__table td.plist__who {
+    display: block;
+    min-width: 0;
+  }
+  .plist__table td.plist__code {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .plist__table td.plist__owner,
+  .plist__table td.plist__mode {
+    color: var(--uv-text-muted);
+    font-size: var(--uv-text-xs);
+  }
+  .plist__table td.plist__status,
+  .plist__table td.plist__acc {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- A programme's page ---------- */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 calc(-1 * var(--uv-space-2));
+  font-size: var(--uv-text-sm);
+  color: var(--uv-text-muted);
+}
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--uv-deep);
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+.crumbs [aria-current='page'] {
+  overflow: hidden;
+  max-width: 48ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phead {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.phead__title {
+  display: grid;
+  gap: 2px;
+}
+.phead__name {
+  margin: 0;
+  font-size: var(--uv-text-2xl, clamp(1.5rem, 1.2rem + 1.2vw, 2rem));
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.phead__award {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.phead__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uv-space-2);
+}
+.phead__fact {
+  padding: 4px 10px;
+  border-radius: var(--uv-radius-pill);
+  box-shadow: inset 0 0 0 1px var(--uv-border);
+  font-size: var(--uv-text-xs);
+  font-weight: 500;
+}
+.phead__owner,
+.phead__about {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--uv-text-sm);
+}
+.phead__about {
+  color: var(--uv-text-muted);
+}
+.pactions {
+  display: grid;
+  gap: var(--uv-space-3);
+  padding-top: var(--uv-space-3);
+  border-top: 1px solid var(--uv-border);
+}
+.pactions__menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2);
+}
+.pactions__radio,
+.pactions__check {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-3);
+  min-height: 44px;
+  font-size: var(--uv-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.pactions__radio input,
+.pactions__check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--uv-deep);
+}
+.pactions__checks {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.prow-list {
+  display: grid;
+  gap: var(--uv-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: var(--uv-space-3);
+  padding: var(--uv-space-3);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+}
+.prow[data-archived] {
+  opacity: 0.72;
+}
+.pgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: var(--uv-space-6);
+}
+.pside {
+  display: grid;
+  gap: var(--uv-space-6);
+}
+.pcard {
+  display: grid;
+  gap: var(--uv-space-4);
+}
+.pcard__title {
+  margin: 0;
+  font-size: var(--uv-text-lg);
+  font-weight: 600;
+}
+.pfacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--uv-space-3) var(--uv-space-4);
+  margin: 0;
+}
+.pfacts div {
+  display: grid;
+  gap: 2px;
+}
+.pfacts dt {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.pfacts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.plain-row[data-archived] .plain-row__main,
+.plain-row[data-voided] .plain-row__main {
+  color: var(--uv-text-muted);
+}
+
+/* ---------- The ladder (signature): one rung per level, each route arriving at its rung ---------- */
+.ladder {
+  --rail: 4px;
+  --rail-x: 11px;
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.ladder__rungs {
+  position: relative;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The rail: deep green, from the first level to graduation. */
+.ladder__rungs::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: var(--rail-x);
+  width: var(--rail);
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+}
+.ladder__rung,
+.ladder__top {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--uv-space-3);
+  min-height: 56px;
+  padding-left: calc(var(--rail-x) * 2 + var(--rail) + var(--uv-space-3));
+}
+.ladder__rung + .ladder__rung {
+  border-top: 1px dashed var(--uv-border);
+}
+/* A rung: a deep bar across the rail. */
+.ladder__rung::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: calc(var(--rail-x) * 2 + var(--rail));
+  height: 4px;
+  margin-top: -2px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+}
+.ladder__top::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--uv-lime-wash);
+  box-shadow: inset 0 0 0 2px var(--uv-deep);
+}
+.ladder__label {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ladder__top .ladder__label {
+  color: var(--uv-text-muted);
+  font-weight: 500;
+}
+.ladder__note {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.ladder__routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A route arrives from the right: an arrowhead pointing at the rung, then the mode and what's left from there. */
+.ladder__route {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uv-space-2);
+  min-height: 36px;
+  padding: 4px 12px 4px 22px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-lime-wash);
+  box-shadow: inset 0 0 0 1.5px var(--uv-deep);
+  font-size: var(--uv-text-sm);
+}
+.ladder__route::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 7px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--uv-deep);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.ladder__mode {
+  font-weight: 600;
+}
+.ladder__left {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ladder__empty {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+
+/* ---------- Beyond the programme: ND → HND, a bridge to another programme, never a rung ---------- */
+.bridge {
+  display: grid;
+  gap: var(--uv-space-2);
+  padding: var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+}
+.bridge__title {
+  margin: 0;
+  font-size: var(--uv-text-base, 1rem);
+  font-weight: 600;
+}
+.bridge__lede {
+  margin: -4px 0 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.bridge__links {
+  display: grid;
+  gap: var(--uv-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bridge__link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--uv-space-2);
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.bridge__dir {
+  color: var(--uv-text-muted);
+  font-weight: 500;
+}
+.bridge__conditions {
+  flex-basis: 100%;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-weight: 400;
+}
+
+/* ---------- Accreditation and the coordinator ---------- */
+.acc,
+.coord {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.acc__standings {
+  display: grid;
+  gap: var(--uv-space-2);
+}
+.acc__standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uv-space-2) var(--uv-space-3);
+}
+.acc__regulator {
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.acc__until {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.acc__records summary,
+.phistory summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.acc__voided {
+  padding: 2px 8px;
+  border-radius: var(--uv-radius-pill);
+  box-shadow: inset 0 0 0 1px var(--uv-input-border);
+  font-size: var(--uv-text-xs);
+}
+.acc__none,
+.coord__none {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+
+@media (max-width: 1099px) {
+  .pgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  .ladder__rung,
+  .ladder__top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--uv-space-2);
+    padding-top: var(--uv-space-2);
+    padding-bottom: var(--uv-space-2);
+  }
+  .pfacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Academic settings ---------- */
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  align-items: start;
+  gap: var(--uv-space-6);
+}
+.settings > .uv-notice {
+  grid-column: 1 / -1;
+}
+.settings__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uv-space-2);
+}
+.settings__why {
+  margin: -8px 0 0;
+  max-width: 60ch;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.settings__levels {
+  min-height: 120px;
+  padding-top: var(--uv-space-3);
+  font: inherit;
+  font-size: 1rem;
+}
+.settings__families {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}

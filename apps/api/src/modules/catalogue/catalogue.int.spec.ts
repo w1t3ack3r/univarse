@@ -555,6 +555,11 @@ describe('[6][7] the PROGRAMME scope and the coordinator (Q22 to Q26)', () => {
     expect(r).toMatchObject({ unit: null, programme: { id: mine.id, name: mine.name }, office: { key: 'programme_coordinator' } });
     expect(await grants(i, s.userId)).toEqual([['PROGRAMME_COORDINATOR', 'PROGRAMME', mine.id]]);
     const cookie = await signIn(i, s.userId, s.username);
+    // Spec 0047 PR D1: /auth/me lists what the programme grant holds apart (with everyone's own documents, spec 0010 D2),
+    // and nothing institution- or unit-wide.
+    const me = ok(await call(i.host, 'GET', '/api/v1/auth/me', { cookie })).body;
+    expect([me.permissions, me.unitPermissions]).toEqual([[], []]);
+    expect(me.programmePermissions).toEqual(['catalogue.accreditation.view', 'catalogue.course.view', 'catalogue.programme.view', 'files.file.delete', 'files.file.read', 'files.file.upload']);
     const seen = ok(await accreditation(i, mine.id, cookie)).body;
     expect([seen.data.map((x: { id: string }) => x.id), seen.canManage, seen.data[0].recordedBy]).toEqual([[a], false, null]);
     refused(await accreditation(i, other.id, cookie), 404, 'resource.not_found');
@@ -763,6 +768,71 @@ describe('[6][7] the PROGRAMME scope and the coordinator (Q22 to Q26)', () => {
     expect(await grants(i, s.userId)).toEqual([]);
     expect(ok(await office('programme_coordinator', { roleKey: 'PROGRAMME_COORDINATOR' })).body.holdersAffected).toBe(1);
     expect(await grants(i, s.userId)).toEqual([['PROGRAMME_COORDINATOR', 'PROGRAMME', p.id]]);
+  });
+});
+
+describe('[D1] the desk and what needs attention (the screens)', () => {
+  const record = (i: Inst, programmeId: string, over: Body) =>
+    call(i.host, 'POST', '/api/v1/accreditation', { cookie: i.admin, headers: key(), body: { programmeId, regulator: 'nuc', decision: 'FULL', decidedOn: daysAgo(400), validFrom: daysAgo(400), ...over } });
+  const desk = async (i: Inst, cookie: string) => ok(await call(i.host, 'GET', '/api/v1/catalogue/desk', { cookie })).body;
+  const flagged = async (i: Inst, attention: string, cookie = i.admin) =>
+    (ok(await call(i.host, 'GET', `/api/v1/programmes?attention=${attention}&limit=100`, { cookie })).body.data as { id: string }[]).map((p) => p.id).sort();
+
+  it('ending within 180 days or ended, and active with nothing recorded, in the caller’s scope', async () => {
+    const i = await institution();
+    const ending = await active(i);
+    ok(await record(i, ending.id, { validTo: daysAhead(180) }), 201);
+    const later = await active(i);
+    ok(await record(i, later.id, { validTo: daysAhead(181) }), 201);
+    const ended = await active(i, { ownerId: i.units.phy });
+    ok(await record(i, ended.id, { validTo: daysAgo(1) }), 201);
+    const none = await active(i);
+    const planned = await made(i);
+    // A phasing-out programme still needs its accreditation; it isn't asked for one it never had.
+    const phasing = await active(i, { ownerId: i.units.phy });
+    ok(await record(i, phasing.id, { validTo: daysAhead(10) }), 201);
+    ok(await status(i, phasing.id, 'PHASING_OUT'));
+    const quiet = await active(i);
+    ok(await status(i, quiet.id, 'PHASING_OUT'));
+
+    expect(await flagged(i, 'ACCREDITATION_ENDING')).toEqual([ending.id, ended.id, phasing.id].sort());
+    expect(await flagged(i, 'ACCREDITATION_NONE')).toEqual([none.id]);
+    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 1 });
+    expect([planned.status, later.id]).not.toContain('ACTIVE');
+
+    // An HOD sees their own department's, and acts on none of them; a lecturer gets nothing; neither is told a count.
+    const hod = await person(i, 'HOD', i.units.phy);
+    expect(await flagged(i, 'ACCREDITATION_ENDING', hod.session)).toEqual([ended.id, phasing.id].sort());
+    expect(await flagged(i, 'ACCREDITATION_NONE', hod.session)).toEqual([]);
+    expect(await desk(i, hod.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
+    const lecturer = await person(i, 'LECTURER', i.units.csc);
+    expect(await desk(i, lecturer.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
+    expect(await flagged(i, 'ACCREDITATION_ENDING', lecturer.session)).toEqual([]);
+
+    // An institution's own role may record in one department and read everywhere: the desk counts what its lists show.
+    const recorder = await db(i).role.create({
+      data: { tenantId: i.id, key: `D1_RECORDER_${String(++named)}`, name: 'Physics accreditation', permissions: ['catalogue.programme.view', 'catalogue.accreditation.view', 'catalogue.accreditation.manage'], grantableAt: ['ORG_UNIT'] },
+      select: { id: true },
+    });
+    const reader = await db(i).role.create({
+      data: { tenantId: i.id, key: `D1_READER_${String(++named)}`, name: 'Accreditation reader', permissions: ['catalogue.programme.view', 'catalogue.accreditation.view'] },
+      select: { id: true },
+    });
+    const split = await person(i, null);
+    await db(i).roleAssignment.createMany({
+      data: [
+        { tenantId: i.id, userId: split.id, roleId: recorder.id, scopeType: 'ORG_UNIT', scopeId: i.units.phy ?? '' },
+        { tenantId: i.id, userId: split.id, roleId: reader.id, scopeType: 'INSTITUTION' },
+      ],
+    });
+    const splitDesk = await desk(i, split.session);
+    expect([splitDesk.accreditationEnding, splitDesk.accreditationNone]).toEqual([(await flagged(i, 'ACCREDITATION_ENDING', split.session)).length, (await flagged(i, 'ACCREDITATION_NONE', split.session)).length]);
+    expect(splitDesk).toEqual({ accreditationEnding: 3, accreditationNone: 1 });
+
+    // Recording a current decision clears it; another institution's registrar sees none of these.
+    ok(await record(i, none.id, { validTo: daysAhead(800) }), 201);
+    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 0 });
+    expect(await flagged(poly, 'ACCREDITATION_ENDING')).not.toContain(ending.id);
   });
 });
 

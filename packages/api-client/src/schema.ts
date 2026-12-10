@@ -432,6 +432,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalogue/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What waits on you in the catalogue: counts in your scope, null where you can’t act */
+        get: operations["getCatalogueDesk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalogue/settings": {
         parameters: {
             query?: never;
@@ -5482,6 +5499,7 @@ export interface operations {
                         restricted: boolean;
                         permissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage")[];
                         unitPermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage")[];
+                        programmePermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage")[];
                     };
                 };
             };
@@ -6806,6 +6824,129 @@ export interface operations {
                         status?: 429;
                         /** @enum {unknown} */
                         code?: "request.rate_limited";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCatalogueDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accreditationEnding: number | null;
+                        accreditationNone: number | null;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -23725,6 +23866,8 @@ export interface operations {
                 studyMode?: "FULL_TIME" | "PART_TIME" | "SANDWICH" | "DISTANCE";
                 /** @description Left out: every programme that isn’t closed. */
                 status?: "PLANNED" | "ACTIVE" | "PHASING_OUT" | "CLOSED";
+                /** @description Only programmes needing attention, among those whose accreditation you may see (PR D1): ACCREDITATION_ENDING, active or phasing out with a regulator’s accreditation ending within 180 days or ended; ACCREDITATION_NONE, active with a regulator that has nothing recorded. Only where the qualification has a regulator. */
+                attention?: "ACCREDITATION_ENDING" | "ACCREDITATION_NONE";
                 /** @description Opaque: the `nextCursor` of the previous page. */
                 cursor?: string;
                 /** @description Rows per page, 1–200. Default 50. */

@@ -7885,6 +7885,45 @@
                           "catalogue.settings.manage"
                         ]
                       }
+                    },
+                    "programmePermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "identity.user.view",
+                          "identity.user.manage",
+                          "identity.user.contact.manage",
+                          "identity.role.assign",
+                          "org.unit.view",
+                          "org.unit.manage",
+                          "org.unit.restructure",
+                          "org.unit_type.manage",
+                          "settings.tenant.view",
+                          "settings.tenant.manage",
+                          "settings.registration.manage",
+                          "settings.product.manage",
+                          "audit.event.view",
+                          "data.export.request",
+                          "files.file.upload",
+                          "files.file.read",
+                          "files.file.delete",
+                          "staff.profile.view",
+                          "staff.profile.manage",
+                          "staff.appointment.manage",
+                          "staff.catalogue.manage",
+                          "governance.body.manage",
+                          "catalogue.programme.view",
+                          "catalogue.programme.manage",
+                          "catalogue.accreditation.view",
+                          "catalogue.accreditation.manage",
+                          "catalogue.course.view",
+                          "catalogue.course.manage",
+                          "catalogue.equivalence.propose",
+                          "catalogue.equivalence.approve",
+                          "catalogue.settings.manage"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -7894,7 +7933,8 @@
                     "mfa",
                     "restricted",
                     "permissions",
-                    "unitPermissions"
+                    "unitPermissions",
+                    "programmePermissions"
                   ],
                   "additionalProperties": false
                 }
@@ -10606,6 +10646,254 @@
             "__Host-uv_sid"
           ]
         }
+      }
+    },
+    "/api/v1/catalogue/desk": {
+      "get": {
+        "operationId": "getCatalogueDesk",
+        "summary": "What waits on you in the catalogue: counts in your scope, null where you can’t act",
+        "tags": [
+          "catalogue"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accreditationEnding": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "accreditationNone": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accreditationEnding",
+                    "accreditationNone"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth.unauthenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 401
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.unauthenticated"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden, auth.mfa_enrolment_required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 403
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.forbidden",
+                        "auth.mfa_enrolment_required"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "tenant.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 404
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.not_found"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "tenant.archived",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 410
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.archived"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "tenant.suspended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 423
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.suspended"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "server.internal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 500
+                    },
+                    "code": {
+                      "enum": [
+                        "server.internal"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "server.busy, tenant.maintenance",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 503
+                    },
+                    "code": {
+                      "enum": [
+                        "server.busy",
+                        "tenant.maintenance"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-product": "core",
+        "x-permission": "catalogue.programme.view",
+        "x-scope": "resource",
+        "x-step-up": false
       }
     },
     "/api/v1/catalogue/settings": {
@@ -68152,6 +68440,19 @@
                 "ACTIVE",
                 "PHASING_OUT",
                 "CLOSED"
+              ]
+            }
+          },
+          {
+            "name": "attention",
+            "in": "query",
+            "required": false,
+            "description": "Only programmes needing attention, among those whose accreditation you may see (PR D1): ACCREDITATION_ENDING, active or phasing out with a regulator’s accreditation ending within 180 days or ended; ACCREDITATION_NONE, active with a regulator that has nothing recorded. Only where the qualification has a regulator.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACCREDITATION_ENDING",
+                "ACCREDITATION_NONE"
               ]
             }
           },

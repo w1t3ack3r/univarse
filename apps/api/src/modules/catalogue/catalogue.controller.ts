@@ -76,6 +76,13 @@ export class CatalogueController {
 
   // ─── Programmes
 
+  @Contract(CatalogueOps.getCatalogueDesk)
+  @Get('catalogue/desk')
+  @RequireScopedPermission('catalogue.programme.view')
+  desk(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
+    return this.programmes.desk(tenant, actor);
+  }
+
   @Contract(CatalogueOps.listProgrammes)
   @Get('programmes')
   @RequireScopedPermission('catalogue.programme.view')

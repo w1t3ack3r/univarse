@@ -7,6 +7,7 @@ import { requireSession } from '@/lib/session';
 import { Desk } from './Desk';
 import { RollView } from './RollView';
 import { isUuid, param } from './words';
+import '../worklist.css';
 import './staff.css';
 
 export const metadata: Metadata = { title: 'Staff' };

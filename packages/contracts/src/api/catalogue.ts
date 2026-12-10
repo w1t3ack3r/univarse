@@ -83,6 +83,14 @@ export const SaveTeachingSubjectBody = z
 
 // ─── Programmes (Q5 to Q13)
 
+/** PR D1: what a programme may need attention for. D2's equivalences are on the desk, not here. */
+export const ProgrammeAttention = z.enum(['ACCREDITATION_ENDING', 'ACCREDITATION_NONE']);
+/**
+ * The Programmes page's desk (PR D1): what waits on the caller, as counts in their scope. Null where they can't act on
+ * it: both need catalogue.accreditation.manage. D2 adds equivalences waiting for the caller's decision, additively.
+ */
+export const CatalogueDesk = z.object({ accreditationEnding: z.number().int().nullable(), accreditationNone: z.number().int().nullable() }).strict();
+
 export const ProgrammesQuery = z
   .object({
     q: z.string().trim().min(1).max(100).optional().meta({ description: 'Programmes whose name or code contains this.' }),
@@ -90,6 +98,10 @@ export const ProgrammesQuery = z
     unitId: Uuid.optional().meta({ description: 'Owned by this unit or one under it.' }),
     studyMode: StudyMode.optional(),
     status: ProgrammeStatus.optional().meta({ description: 'Left out: every programme that isn’t closed.' }),
+    attention: ProgrammeAttention.optional().meta({
+      description:
+        'Only programmes needing attention, among those whose accreditation you may see (PR D1): ACCREDITATION_ENDING, active or phasing out with a regulator’s accreditation ending within 180 days or ended; ACCREDITATION_NONE, active with a regulator that has nothing recorded. Only where the qualification has a regulator.',
+    }),
     cursor: Cursor.optional(),
     limit: PageLimit.optional(),
   })
@@ -438,6 +450,13 @@ export const CatalogueOps = defineOperations({
       404: ['catalogue.unit_not_found'],
       422: ['catalogue.settings.name_taken', 'catalogue.settings.code_taken', 'catalogue.settings.code_invalid', 'catalogue.settings.subject_unit'],
     },
+  },
+  getCatalogueDesk: {
+    operationId: 'getCatalogueDesk',
+    summary: 'What waits on you in the catalogue: counts in your scope, null where you can’t act',
+    tag: 'catalogue',
+    success: 200,
+    response: CatalogueDesk,
   },
   listProgrammes: {
     operationId: 'listProgrammes',

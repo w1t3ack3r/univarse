@@ -291,6 +291,13 @@ export const Filter = (p: IconProps) => (
     <path d="M4 6h16M7 12h10M10 18h4" />
   </Icon>
 );
+/** A mortarboard: programmes and the academic catalogue (spec 0047 PR D1). */
+export const Mortarboard = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.5 9.5 12 5l9.5 4.5L12 14 2.5 9.5Z" />
+    <path d="M6.5 11.6V16c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3v-4.4M21.5 9.5v5.5" />
+  </Icon>
+);
 export const Briefcase = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3.5" y="7" width="17" height="12.5" rx="2.5" />

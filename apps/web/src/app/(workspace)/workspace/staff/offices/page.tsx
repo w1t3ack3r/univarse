@@ -10,6 +10,7 @@ import { addDays, count, ENDING_DAYS, instant, isUuid, param, place, today, type
 import { Appoint, AppointHere } from './Appoint';
 import { OfficeFilter } from './OfficeFilter';
 import { underOf } from './under';
+import '../../worklist.css';
 import '../staff.css';
 
 export const metadata: Metadata = { title: 'Offices' };
