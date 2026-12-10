@@ -30,7 +30,7 @@ export const GRYPE_IMAGE =
   'anchore/grype:v0.120.1@sha256:e4a44ef45d285b829ce6efe2642980329661bd2d18eab5fc539138d4adaebbbe';
 /** Reads the database's import metadata out of a cache volume (the distroless Node runtime the API image pins). */
 export const READER_IMAGE =
-  'gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6';
+  'gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe';
 export const MAX_DB_AGE_MS = 48 * 60 * 60 * 1000;
 /** Every scan reuses the one checked database: no updates, age and hash validated. */
 export const SCAN_ENV = {
