@@ -12,9 +12,12 @@ export const metadata: Metadata = { title: 'Import' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Spec 0043: one import, from its file to the units it added. The page follows the import's state. */
-export default async function ImportPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireSession();
+export default async function ImportPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sheet?: string | string[] }> }) {
+  const me = await requireSession();
   const { id } = await params;
+  const { sheet } = await searchParams;
+  // Spec 0047 PR D2 (E10): the workbook's sheet to open first, when this import is another sheet of a file imported before.
+  const startSheet = typeof sheet === 'string' && /^[0-9]{1,3}$/.test(sheet) ? Number(sheet) : undefined;
   if (!UUID.test(id)) notFound();
   const [view, types] = await Promise.all([serverGet((api) => api.GET('/api/v1/imports/{id}', { params: { path: { id } } })), serverGet((api) => api.GET('/api/v1/org/unit-types'))]);
   if (view.status !== 200 || !view.data || !hasScreens(view.data.importer)) notFound();
@@ -23,7 +26,7 @@ export default async function ImportPage({ params }: { params: Promise<{ id: str
       <Link className="imp__back" href="/workspace/imports">
         Imports
       </Link>
-      <ImportFlow initial={view.data} types={types.status === 200 && types.data ? types.data.data : []} />
+      <ImportFlow initial={view.data} types={types.status === 200 && types.data ? types.data.data : []} mine={view.data.createdBy.id === me.id} startSheet={startSheet} />
     </div>
   );
 }

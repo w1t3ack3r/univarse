@@ -6877,6 +6877,7 @@ export interface operations {
                     "application/json": {
                         accreditationEnding: number | null;
                         accreditationNone: number | null;
+                        equivalencesToDecide: number | null;
                     };
                 };
             };
@@ -9804,8 +9805,8 @@ export interface operations {
             query?: {
                 /** @description Those with this course on either side. */
                 courseId?: string;
-                /** @description Waiting for a decision; approved and not ended; ended from a session; rejected or withdrawn. Left out: all but the last. */
-                show?: "WAITING" | "APPROVED" | "ENDED" | "TURNED_DOWN";
+                /** @description Waiting for a decision; waiting for yours (someone else’s proposal, and you approve: PR D2); approved and not ended; ended from a session; rejected or withdrawn. Left out: all but those turned down or withdrawn. */
+                show?: "WAITING" | "TO_DECIDE" | "APPROVED" | "ENDED" | "TURNED_DOWN";
                 /** @description Opaque: the `nextCursor` of the previous page. */
                 cursor?: string;
                 /** @description Rows per page, 1–200. Default 50. */

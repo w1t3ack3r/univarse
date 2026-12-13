@@ -1,6 +1,7 @@
 import { ArrowRight, Check } from '@univarse/ui';
 import Link from 'next/link';
 import { serverGet } from '@/lib/server-api';
+import { DecideCard } from '../courses/DecideCard';
 import { attentionOf, count, ENDING_DAYS, ending, fullName, regulatorShort, type ProgrammeRow } from './words';
 
 const PREVIEW = 3;
@@ -8,6 +9,7 @@ const PREVIEW = 3;
 interface Counts {
   accreditationEnding: number | null;
   accreditationNone: number | null;
+  equivalencesToDecide: number | null;
 }
 
 /**
@@ -16,21 +18,30 @@ interface Counts {
  * otherwise) and only while something waits; when nothing does, one calm line says so. The rows are the content.
  */
 export async function Desk({ counts }: { counts: Counts }) {
-  if (counts.accreditationEnding === null && counts.accreditationNone === null) return null;
-  const want = { ending: (counts.accreditationEnding ?? 0) > 0, none: (counts.accreditationNone ?? 0) > 0 };
+  if (counts.accreditationEnding === null && counts.accreditationNone === null && counts.equivalencesToDecide === null) return null;
+  const want = { ending: (counts.accreditationEnding ?? 0) > 0, none: (counts.accreditationNone ?? 0) > 0, decide: (counts.equivalencesToDecide ?? 0) > 0 };
   const rows = (attention: 'ACCREDITATION_ENDING' | 'ACCREDITATION_NONE') =>
     serverGet((api) => api.GET('/api/v1/programmes', { params: { query: { attention, limit: String(PREVIEW) } } }));
   const [ending$, none$] = await Promise.all([want.ending ? rows('ACCREDITATION_ENDING') : null, want.none ? rows('ACCREDITATION_NONE') : null]);
   const endingRows: readonly ProgrammeRow[] = ending$?.data?.data ?? [];
   const noneRows: readonly ProgrammeRow[] = none$?.data?.data ?? [];
 
-  if (!want.ending && !want.none) {
+  if (!want.ending && !want.none && !want.decide) {
+    // Only what this person could be shown is named (PR D2): an approver who records no accreditation isn't told of it.
+    const accreditation = counts.accreditationEnding !== null;
+    const decide = counts.equivalencesToDecide !== null;
+    const what =
+      accreditation && decide
+        ? 'Accreditation ending soon, active programmes with none recorded, and equivalences for your decision'
+        : accreditation
+          ? 'Accreditation ending soon, and active programmes with none recorded,'
+          : 'Equivalences for your decision';
     return (
       <p className="desk__clear">
         <span className="desk__clear-mark" aria-hidden="true">
           <Check size={18} />
         </span>
-        Nothing is waiting on you. Accreditation ending soon, and active programmes with none recorded, appear here.
+        Nothing is waiting on you. {what} appear here.
       </p>
     );
   }
@@ -93,6 +104,8 @@ export async function Desk({ counts }: { counts: Counts }) {
           </Link>
         </article>
       ) : null}
+
+      {want.decide ? <DecideCard waiting={counts.equivalencesToDecide ?? 0} /> : null}
     </section>
   );
 }

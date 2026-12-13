@@ -53,7 +53,8 @@ const recoveryHash = (userId: string, code: string) =>
 /** An ACTIVE user with a known password (or PENDING_ACTIVATION with none), optionally with TOTP. */
 export async function makeUser(
   slug: Slug,
-  opts: { role: string; mfa?: boolean; recoveryCode?: boolean; pending?: boolean },
+  /** `unitId`: where a unit-only role is granted (spec 0047 PR D2: the run's own department); CSC if left out. */
+  opts: { role: string; mfa?: boolean; recoveryCode?: boolean; pending?: boolean; unitId?: string },
 ): Promise<TestUser & { email: string }> {
   const tid = await tenantId(slug);
   const db = forTenant(shard, tid);
@@ -75,8 +76,8 @@ export async function makeUser(
   if (role.grantableAt.includes('INSTITUTION')) {
     await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION' } });
   } else {
-    const dept = await db.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { id: true } });
-    await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'ORG_UNIT', scopeId: dept.id } });
+    const dept = opts.unitId ?? (await db.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { id: true } })).id;
+    await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'ORG_UNIT', scopeId: dept } });
   }
   created.push({ tenantId: tid, userId: user.id });
   if (E2E.stack && (opts.mfa || opts.recoveryCode)) {

@@ -216,9 +216,12 @@ export const EquivalencesQuery = z
   .object({
     courseId: Uuid.optional().meta({ description: 'Those with this course on either side.' }),
     show: z
-      .enum(['WAITING', 'APPROVED', 'ENDED', 'TURNED_DOWN'])
+      .enum(['WAITING', 'TO_DECIDE', 'APPROVED', 'ENDED', 'TURNED_DOWN'])
       .optional()
-      .meta({ description: 'Waiting for a decision; approved and not ended; ended from a session; rejected or withdrawn. Left out: all but the last.' }),
+      .meta({
+        description:
+          'Waiting for a decision; waiting for yours (someone else’s proposal, and you approve: PR D2); approved and not ended; ended from a session; rejected or withdrawn. Left out: all but those turned down or withdrawn.',
+      }),
     cursor: Cursor.optional(),
     limit: PageLimit.optional(),
   })

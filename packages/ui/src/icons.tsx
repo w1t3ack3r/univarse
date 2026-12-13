@@ -310,3 +310,17 @@ export const Calendar = (p: IconProps) => (
     <path d="M3.5 10h17M8 3v4M16 3v4" />
   </Icon>
 );
+/** Spec 0047 PR D2: a course, an open book. */
+export const Book = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 6.5C10.2 5.3 7.6 4.8 4 5v13c3.6-.2 6.2.3 8 1.5 1.8-1.2 4.4-1.7 8-1.5V5c-3.6-.2-6.2.3-8 1.5Z" />
+    <path d="M12 6.5v13" />
+  </Icon>
+);
+/** Spec 0047 PR D2: an equivalence, one side counting for the other and back. */
+export const Swap = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 8.5h14.5M15 5l3.5 3.5L15 12" />
+    <path d="M20 15.5H5.5M9 12l-3.5 3.5L9 19" />
+  </Icon>
+);

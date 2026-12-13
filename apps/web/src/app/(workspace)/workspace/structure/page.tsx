@@ -20,6 +20,7 @@ export default async function StructurePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const me = await requireSession();
+  const held = (p: string) => me.permissions.includes(p) || (me.unitPermissions ?? []).includes(p) || (me.programmePermissions ?? []).includes(p);
   const sp = await searchParams;
   const asAt = typeof sp.asAt === 'string' && DAY.test(sp.asAt) ? sp.asAt : undefined;
   const archived = sp.archived === '1';
@@ -49,6 +50,7 @@ export default async function StructurePage({
         canManageTypes={types.status === 200 && types.data ? types.data.canManage : false}
         canManage={me.permissions.includes('org.unit.manage')}
         canSeeStaff={me.permissions.includes('staff.profile.view') || (me.unitPermissions ?? []).includes('staff.profile.view')}
+        canSeeCatalogue={{ programmes: held('catalogue.programme.view'), courses: held('catalogue.course.view') }}
         asAt={units.status === 200 && units.data ? units.data.asAt : null}
         showArchived={archived}
       />

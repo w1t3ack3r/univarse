@@ -7,10 +7,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useStepUp } from '@/components/StepUp';
 import { ApiError, client, importReportUrl, unwrap } from '@/lib/client-api';
 import type { UnitType } from './ImportFlow';
+import { CourseCells, courseChoices, COURSE_VALUE_FIELDS, StruckQuestion } from './course-import';
 import { HeldValues } from './HeldValues';
 import { ProgrammeCells, programmeChoices, PROGRAMME_VALUE_FIELDS } from './programme-import';
 import { StaffHeld } from './StaffHeld';
-import { at, OUTCOME_WORDS, PROGRAMME_IMPORTER, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
+import { at, COURSE_IMPORTER, OUTCOME_WORDS, PROGRAMME_IMPORTER, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
 
 const PAGE = 100;
 const FILTERS: readonly (Outcome | 'ALL')[] = ['ALL', 'CREATE', 'EXISTS', 'SKIPPED', 'ERROR'];
@@ -38,7 +39,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
   const words = recordsOf(view.importer);
   const isStaff = view.importer === STAFF_IMPORTER;
   const isProgrammes = view.importer === PROGRAMME_IMPORTER;
-  const held = (view.held?.values ?? 0) + (view.held?.names ?? 0);
+  const isCourses = view.importer === COURSE_IMPORTER;
+  const held = (view.held?.values ?? 0) + (view.held?.names ?? 0) + (view.held?.struck ?? 0);
 
   const load = (outcome: Outcome | 'ALL', after: string | null) => {
     setLoading(true);
@@ -97,11 +99,13 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
         ) : null}
         {view.sameFileBefore ? (
           <Notice tone="info">
-            This file was imported before, on {at(view.sameFileBefore.at)}. {isStaff ? 'Staff' : isProgrammes ? 'Programmes' : 'Units'} already in UniVarse are left as they are.
+            This file was imported before, on {at(view.sameFileBefore.at)}. {isStaff ? 'Staff' : isProgrammes ? 'Programmes' : isCourses ? 'Courses' : 'Units'} already in UniVarse are left as they are.
           </Notice>
         ) : null}
         {isStaff && view.held ? <StaffHeld view={view} onChanged={onChanged} /> : null}
         {isProgrammes && view.held && view.held.values > 0 ? <HeldValues view={view} fields={PROGRAMME_VALUE_FIELDS} load={programmeChoices} onChanged={onChanged} /> : null}
+        {isCourses && view.held && view.held.values > 0 ? <HeldValues view={view} fields={COURSE_VALUE_FIELDS} load={courseChoices} onChanged={onChanged} /> : null}
+        {isCourses ? <StruckQuestion view={view} onChanged={onChanged} /> : null}
 
         <div className="check__filters" role="group" aria-label="Show rows">
           {FILTERS.map((f) => (
@@ -118,8 +122,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
             <thead>
               <tr role="row">
                 <th scope="col" role="columnheader">Row</th>
-                <th scope="col" role="columnheader">{isStaff ? 'Person' : isProgrammes ? 'Programme' : 'Unit'}</th>
-                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : isProgrammes ? 'Owner, duration and ways in' : 'Type'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Person' : isProgrammes ? 'Programme' : isCourses ? 'Course' : 'Unit'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : isProgrammes ? 'Owner, duration and ways in' : isCourses ? 'Owner, units and level' : 'Type'}</th>
                 <th scope="col" role="columnheader">What happens</th>
               </tr>
             </thead>
@@ -131,6 +135,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
                     <StaffCells s={r.staff} />
                   ) : r.programme ? (
                     <ProgrammeCells p={r.programme} />
+                  ) : r.course ? (
+                    <CourseCells c={r.course} />
                   ) : (
                     <>
                   <td role="cell">
@@ -208,9 +214,11 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
           <TextField label={words.since} type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} hint="Today, or an earlier day." />
           {held > 0 ? (
             <p className="check__hold">
-              First {view.held?.values ? 'match the values above' : ''}
-              {view.held?.values && view.held.names ? ' and ' : ''}
-              {view.held?.names ? 'confirm the names above' : ''}.
+              First{' '}
+              {[view.held?.values ? 'match the values above' : null, view.held?.names ? 'confirm the names above' : null, view.held?.struck ? 'say what the struck-through rows mean' : null]
+                .filter(Boolean)
+                .join(' and ')}
+              .
             </p>
           ) : blocked && counts.toCreate ? (
             <p className="check__hold">First choose to leave out the {rowsWord(counts.errors)} that can’t be imported, or fix your file and upload it again.</p>
