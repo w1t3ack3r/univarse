@@ -354,7 +354,7 @@ Updated by the PR that builds each part:
 | D10 | An ND programme's links to HND programmes are drawn apart from its ladder, as "Beyond this programme". "Leads to an HND" is offered only on an ND programme. | The owner asked for ND → HND to stay a link between programmes, never a level (Q13). |
 | D11 | The Academic settings link shows only to those who can change the lists. Anyone who reads programmes can still open the page and read them. | One more button helps only those who edit. |
 
-**PR D2 (awaiting the owner's approval):**
+**PR D2 (approved by the owner on 2026-12-13):**
 
 | # | Decision | Why |
 | --- | --- | --- |
