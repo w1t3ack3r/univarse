@@ -1,6 +1,6 @@
 # Spec 0048: Phase 2's P2-S5, curricula
 
-**Status:** **For the owner's approval** (Q1 to Q26, the threat rows T48 and T49).
+**Status:** **Approved by the owner on 2026-12-13, all as written** (Q1 to Q26, the threat rows T48 and T49). The questions for the pilot institution use the defaults from public practice set out here, until the owner's official meeting with it.
 **Phase:** 2, slice **P2-S5** of [spec 0040](0040-phase-2-institution-setup.md) ("Curricula").
 **Builds on:**
 
@@ -32,7 +32,7 @@ S5 records curricula, takes them through the institution's approval chain, and p
 - **The Academics product** exists (ADR-020) and has one setting, the units a student may register in a semester (`registration.unitLimits`, 15 to 24 by default). It has no module yet.
 - **No academic session exists.** Sessions are S6's; S4 writes them as text (`2025/2026`).
 
-## Decisions (for approval)
+## Decisions (approved)
 
 ### The boundary
 
@@ -177,18 +177,18 @@ Every write is audited, with its outbox event, in its own transaction. Out of sc
 
 ## The owner's steps
 
-- **Approve or change Q1 to Q26, T48 and T49.** **The ones hardest to undo later:**
+- ~~Approve or change Q1 to Q26, T48 and T49.~~ Approved 2026-12-13. **The ones hardest to undo later:**
   - **Q4:** a version applies from its cohort onward, until a newer one;
   - **Q10:** a curriculum never gives a course its own units, and publishing keeps them;
   - **Q17:** who decides a stage, and one stage per person;
   - **Q19 and Q20:** publishing is its own step, and doesn't wait for a regulator;
   - **Q26:** a curriculum desk of its own.
-- **Check with the pilot institution, when you can:**
+- **For the owner's official meeting with the pilot institution** (until then, the defaults written here stand):
   - who prepares a curriculum, and whether Senate approves curricula there (Q16, the stage that starts off);
   - whether a course ever carries different units in two curricula (Q10);
   - whether "required" (General Studies) is treated differently from "compulsory" in their results (Q9).
 
-  Nothing in PR A waits for these.
+  Nothing in S5 waits for these.
 
 ## Affected docs
 
