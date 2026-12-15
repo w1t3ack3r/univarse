@@ -1,0 +1,211 @@
+# Spec 0048: Phase 2's P2-S5, curricula
+
+**Status:** **Approved by the owner on 2026-12-13, all as written** (Q1 to Q26, the threat rows T48 and T49). The questions for the pilot institution use the defaults from public practice set out here, until the owner's official meeting with it.
+**Phase:** 2, slice **P2-S5** of [spec 0040](0040-phase-2-institution-setup.md) ("Curricula").
+**Builds on:**
+
+- [spec 0040](0040-phase-2-institution-setup.md) (approved 2026-11-26):
+  - Q4, a curriculum applies by admission cohort, and a published version can't change;
+  - Q5, a configurable approval chain, with external approval recorded on its own;
+  - Q8, NCE subject combinations, and Teaching Practice as a requirement;
+  - Q9, regulatory specifics are `[VERIFY]` reference data;
+  - Q13, curricula are one of the import framework's first importers;
+  - Q15, prerequisites are rules, evaluated by a pure function;
+  - T40, a published curriculum changed after students are bound to it;
+- [spec 0041](0041-institution-profiles.md): the profile snapshot holds each type's **default approval chain** and its **period types** (semester, summer, SIWES, industrial attachment, Teaching Practice). **S5 projects the chain;**
+- [spec 0044](0044-staff.md): offices and appointments (substantive and acting), governance bodies and their members with a position (chair, secretary, member);
+- [spec 0047](0047-programmes-and-courses.md): programmes, their qualification's level labels, options and NCE combinations, units to graduate; courses and their code lock; sessions written `2025/2026` until S6 (Q21); ADR-041, which keeps curricula in Academics;
+- **the owner's Phase 2 guidance documents (2026-11-26), kept locally:** their parts on curriculum structure, core and elective groups, prerequisites, the approval workflow, the immutable rule, practical, SIWES, project and Teaching Practice requirements, and regulator compliance;
+- **the owner's synthetic pilot set (2026-11-26), kept locally:** a curricula workbook with one layout per department, a hidden legacy sheet, a prerequisites sheet, and a curriculum held only in a Word handbook, with an answer key (5 curricula, 252 entries, 37 prerequisite links).
+
+## Why
+
+A student's programme says what they're studying; the **curriculum** says what they must pass to finish it. Registration (Phase 4) offers a student their curriculum's courses, checks its prerequisites and its elective rules; the degree audit (Phase 5) judges a graduate against it. A curriculum is the rulebook a whole cohort is held to for four or five years, so it has to be approved by the right people, and it can't change under them once it's published.
+
+S5 records curricula, takes them through the institution's approval chain, and publishes them. Nothing yet applies them to a student: there are no students until Phase 4.
+
+## What exists today
+
+- **Programmes and courses** (S4): every curriculum's programme and courses exist, with the qualification's level labels (`100 Level` … `500 Level`, `ND1`, `ND2`, `NCE 100 Level` …), options and NCE combinations, units to graduate, and the course code lock (an approved equivalence sets it).
+- **The profile snapshot's approval chains** (spec 0041): university HOD → Dean → Senate (Senate off until the institution turns it on); polytechnic and college of education HOD → Dean → Academic Board. **Nothing reads them yet.**
+- **Offices and governance bodies** (S3) are the institution's own tables. A body's members have positions; Senate's secretary is usually the Registrar.
+- **The Academics product** exists (ADR-020) and has one setting, the units a student may register in a semester (`registration.unitLimits`, 15 to 24 by default). It has no module yet.
+- **No academic session exists.** Sessions are S6's; S4 writes them as text (`2025/2026`).
+
+## Decisions (approved)
+
+### The boundary
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q1 | **What S5 builds:**<ul><li>curriculum versions, one programme's each, for an admission cohort and the ones after it;</li><li>their contents: courses by level and period, elective groups and their rules, prerequisite and corequisite rules, and SIWES, Teaching Practice, project and practical requirements;</li><li>the institution's approval chain, the decisions on each version, publishing, and regulators' approvals recorded on their own;</li><li>a new draft copied from any version;</li><li>the curriculum importer and the screens.</li></ul>**Not S5:** binding a student to a version or moving one between versions (Phase 4); offerings and registration (Phase 4); the degree audit (Phase 5); SIWES, Teaching Practice and project operations (later phases); the compliance views against CCMAS, NBTE or NCCE (later, spec 0040). | Spec 0040's slice, and nothing that needs a student. |
+| Q2 | **A new module, `curriculum`, in Academics** (`@Product('academics')`, ADR-041). It reads programmes and courses only through the catalogue's exported service, and asks the catalogue to lock course codes through an exported function, in the same transaction (Q19). Its tables point at `programme` and `course` with foreign keys, which the catalogue never deletes. **If Academics is off,** every curriculum route answers 404, and the catalogue is unaffected: a course in a curriculum can still be read and edited, and its locked code stays locked. | The foreign key is the one honest guarantee that a curriculum names courses that exist. Reading through the exported service keeps the catalogue's rules (scope, `asAt`) in one place. |
+
+### Versions
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q3 | **A version** belongs to one programme, and has:<ul><li>**a label,** unique within the programme (`2025.1`). The next is suggested from the cohort;</li><li>**the cohort it applies from,** a session written `2025/2026` (S6 links it to a session, as spec 0047 Q21);</li><li>an optional **regulator edition** it follows, as text (`CCMAS 2023`, `NBTE 2024`) `[VERIFY]`;</li><li>notes, and the version it was copied from (Q7).</li></ul>ND and HND are separate programmes, so they never share a version. | Every guidance document names the same fields. The edition is the start of the compliance view, without claiming compliance. |
+| Q4 | **A published version applies to its cohort and every later one, until a newer version is published for a later cohort.** The version for a programme and cohort is the latest published one whose cohort is that cohort or earlier: a pure function in `packages/domain`. **Two published versions of one programme can't share a cohort.** A cohort before the first published version has none, and says so. | Institutions don't republish an unchanged curriculum every year: "effective from the 2025/2026 admissions" means from then on. Students are bound to their version when they're admitted (Phase 4), so a newer version never moves them (spec 0040 Q4). |
+| Q5 | **Six states:**<ul><li>**`DRAFT`:** being prepared; its contents can change;</li><li>**`IN_REVIEW`:** submitted, moving through the chain's stages; its contents are frozen;</li><li>**`RETURNED`:** sent back for correction, with a comment; it can change again, and be resubmitted;</li><li>**`REJECTED`:** turned down, with a reason. It stays as it was; a new draft can be copied from it;</li><li>**`APPROVED`:** every stage approved; waiting to be published;</li><li>**`PUBLISHED`:** in force from its cohort.</li></ul>The submitter can **withdraw** a version in review, which returns it to `DRAFT`. **A draft that was never submitted can be deleted;** nothing else can. | Spec 0040's list, with `SUBMITTED` and `IN_REVIEW` as one state (a version in review is at a stage), and without `RETIRED` (Q4: a newer version supersedes, and the older one stays for its cohorts). Deleting an unsubmitted draft keeps abandoned attempts from piling up; anything a reviewer saw stays. |
+| Q6 | **What a reviewer saw is what gets published.** Once submitted, a version's contents can't change until it's returned. **A published version can never change:** the database refuses any change to it or to its contents (a trigger, T40), for every role, the app's own included. An approved one is frozen the same way. | A reviewer must approve what will be published. T40's control. |
+| Q7 | **A change is a new draft copied from any version** (published, rejected or another draft): its contents, groups, rules and requirements, with "copied from" kept. **The version page shows what changed** from the one it was copied from: courses added and removed, requirement and group changes, rules changed. | The documents' rule. Reviewers mostly need the difference, not the whole curriculum again. |
+
+### What a version holds
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q8 | **Levels and periods:**<ul><li>**the levels are the programme's qualification's level labels,** in their order (S4): a B.Sc. has 100 to 400 or 500 Level, an ND has ND1 and ND2. Never typed;</li><li>**a period is a semester by number** (first, second, third) **or a special period** of one of the institution's period types (SIWES, Teaching Practice, summer, industrial attachment). S6 creates the actual periods in each session; a curriculum names their kind.</li></ul>Direct Entry and other entry routes start at their level (spec 0047 Q9); what a direct-entry student is credited for below it is Phase 4's. | The labels already exist per qualification; typing them again invites mismatches. |
+| Q9 | **An entry is a course at a level and a period, with what it is to this programme:**<ul><li>**`COMPULSORY`:** must be taken and passed (core);</li><li>**`REQUIRED`:** must be taken and passed, and is set by the institution for every programme (General Studies, Entrepreneurship) rather than by the department;</li><li>**`ELECTIVE`:** chosen, within one of the level and period's elective groups (Q11).</li></ul>**A course appears at most once in a version.** It must be active when the version is submitted; a retired course in a copied draft is flagged. | The pilot set's three status letters (C, R, E) and words. Spec 0047 Q16 left core and elective to the curriculum. "Required" is kept apart from "compulsory" because the degree audit and the CGPA rules treat them differently at some institutions `[VERIFY]`. |
+| Q10 | **A course's units are the catalogue's; a curriculum never gives a course its own units.** When a version is **published**, each entry keeps the course's code, title and units as they were that day: a later change in the catalogue doesn't change what a cohort was held to. A draft shows today's catalogue values. **The importer flags a curriculum that gives a course other units than the catalogue,** and holds the row until the person says which is right (Q24). | One fact, one place: the pilot set's real conflict (a course with 3 units in the catalogue and 2 in one curriculum) is a mistake in one of them, which the institution should correct, not a feature to keep. The snapshot is T40's other half: a published curriculum can't drift through its courses either. **The alternative,** a per-curriculum override, would make every unit count depend on which curriculum is asking. |
+| Q11 | **An elective group** belongs to one level and period, has a name ("Elective Group A"), and **at least one bound:** a minimum and maximum number of courses, and a minimum and maximum of units. Its entries are the version's elective entries for that level and period. A group can be **limited to options** (Q12). Each bound must be reachable: a minimum of 2 courses needs at least 2 entries. **Mandatory choices inside a group aren't a separate rule:** a course every student must take is `COMPULSORY`. | The documents' rules. A mandatory selection inside an elective group is a compulsory course by another name, so one way to say it is kept. |
+| Q12 | **Options and NCE combinations:** an entry or a group can be **limited to some of the programme's options** (a specialisation, or an NCE combination's subjects). With no limit, it applies to every option. **An NCE version lists each combination's courses this way,** rather than a version per combination. | One version per programme and cohort, as Q4. An NCE programme has many combinations sharing most of their Education and General Studies courses. |
+| Q13 | **Prerequisites and corequisites are rules on an entry** (spec 0040 Q15):<ul><li>**the conditions:** passed a course; taken a course (registered and sat it, docs/04 §5); passed one of several; at least a number of units passed; a level completed;</li><li>**combined with AND and OR,** at most three deep;</li><li>**a corequisite** is a course taken in the same period, or passed before.</li></ul>A rule may name a course outside the version (a Mathematics course for a Computer Science programme). Validation refuses a rule that names its own course, and **a cycle** among the version's rules. A pure function in `packages/domain` evaluates a rule against a record of passes and attempts; S5 tests it with fixtures, and registration uses it in Phase 4. | The pilot set's prerequisites are mostly one course, sometimes two with "&", and sometimes "one of" with "/". A tree of three levels covers every case in the documents and the pilot set, and stays readable on a screen. |
+| Q14 | **Requirements:** SIWES, Teaching Practice, a project, or a practical, each with:<ul><li>the level and period (usually a special period, Q8);</li><li>**a duration as stated, in weeks or months,** never converted;</li><li>an optional linked entry, when the requirement is also a course with units (a SIWES course, a project course);</li><li>conditions, as text.</li></ul>**Configuration only:** nothing is placed, supervised or assessed in S5, and a requirement is never "complete" because its dates passed (docs/04 §16). Durations from regulators are `[VERIFY]` hints, never limits. | The documents' list for each kind. Their operations are later phases (spec 0040). |
+| Q15 | **The checks before submission,** a pure function, in two kinds:<ul><li>**errors stop submission:** a course that isn't active; a level not in the qualification's labels; an elective group with no entries or a bound it can't reach; a rule that names its own course or forms a cycle; an elective entry outside every group;</li><li>**warnings go to the reviewers:** a level and period whose compulsory and required units exceed the registration limit (`registration.unitLimits`); a curriculum whose least-units path is under the programme's units to graduate; a prerequisite at a later level than its course; a level with no entries.</li></ul>Warnings are shown on the version for every stage, and never block. | The errors make the curriculum impossible to follow; the warnings are judgements the HOD and Dean make, with the facts in front of them. |
+
+### The approval chain
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q16 | **The chain is the institution's own,** projected from its profile (spec 0041): a list of stages in order, each held by **an office** (HOD, Dean) or **a governance body** (Senate, Academic Board, a Faculty Board), and each on or off. A university's Senate stage starts off. **Changing the chain** needs `curriculum.chain.manage` and step-up, and at least one stage stays on. **A submission keeps the chain it was submitted with:** a change applies to later submissions only. | Spec 0040 Q5 and the profiles. Changing the rules of a review already under way would let someone skip a stage. |
+| Q17 | **Who decides a stage:**<ul><li>**an office's stage:** a current holder of that office, substantive or acting, **at the programme's owning unit or the nearest unit above it** that has the office. The HOD's stage goes to the department's HOD; the Dean's to the faculty's Dean;</li><li>**a governance body's stage:** its current **chair or secretary records the body's decision,** with the meeting's date and its reference (as an equivalence records Senate's, spec 0047 Q20).</li></ul>**Nobody decides a stage of a version they submitted, and nobody decides two stages of one submission** (an HOD who is also acting Dean decides one). **A stage with no one to decide it waits,** and the desk shows it to those who manage appointments: there is no override. Each decision needs step-up. | Authority follows the offices S3 built, so the chain needs no list of named people to maintain. The "two stages" rule is what makes a chain more than one person's say. An override is a way round the chain; an acting appointment (S3) is the honest one. |
+| Q18 | **The decisions at a stage:**<ul><li>**approve:** on to the next stage that's on; after the last, the version is `APPROVED`;</li><li>**return for correction,** with a comment: the version is `RETURNED`. **Resubmitting starts again at the first stage,** since its contents may have changed;</li><li>**reject,** with a reason: final.</li></ul>A decision can carry a comment and **documents** (uploaded through the file scanner: a Faculty Board's minutes, a memo). **Every decision is kept, never edited,** with who, when and at which stage, and audited with its outbox event in the same transaction. | The documents' list. Restarting after a return is what makes "what a reviewer saw" true for every stage (Q6). |
+| Q19 | **Publishing is its own step,** after approval, by the Registry (`curriculum.version.publish`, step-up). It's refused while another published version of the programme has the same cohort. **Publishing, in one transaction:** sets `PUBLISHED`; keeps each entry's code, title and units (Q10); **locks the code of every course it names, and the programme's code,** through the catalogue's exported function (docs/04 §16: from S5, a published curriculum locks a code); audits; and writes its outbox event. | The documents put publishing after the last approval. Keeping it a separate act lets the Registry choose when a version goes into force (after the regulator has been told, say) without another stage. The lock is the rule S4 wrote down for S5. |
+| Q20 | **A regulator's decision on a version is recorded, never a stage:** the regulator (from the programme's qualification), the decision (approved, approved with conditions, not approved), its date, its reference and a document. **It never stands in for internal approval, nor the reverse** (spec 0040 Q5). **Publishing doesn't require one;** the version shows "No regulator decision recorded" until one is. | Many curriculum changes need no regulator's approval, and others are notified after the fact `[VERIFY]`. Requiring it would block the common case; showing its absence keeps it honest. **The alternative,** a setting that makes a regulator's approval required to publish, can be added per institution later without changing what's stored. |
+
+### Authority
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q21 | **Six permissions:**<ul><li>**`curriculum.version.view`:** read published versions, and the drafts and reviews in scope;</li><li>**`curriculum.version.prepare`:** create, edit, copy, import, submit and withdraw versions of programmes in scope (on the programme's owning unit, or the programme itself);</li><li>**`curriculum.version.decide`:** decide a stage, when Q17 also says the person holds it;</li><li>**`curriculum.version.publish`** (privileged): publish an approved version;</li><li>**`curriculum.regulator.record`:** record a regulator's decision;</li><li>**`curriculum.chain.manage`** (privileged): change the chain.</li></ul> | Deciding needs both the permission and the office: the permission says the role may decide at all, the office says which versions. |
+| Q22 | **Reading published versions isn't limited by scope:** `curriculum.version.view` held anywhere shows every programme's published curricula (a lecturer reads another department's, as courses, spec 0047 Q24). **Drafts and versions in review** are shown to those who may prepare them (in scope), to whoever holds a stage of their chain, and to holders of `curriculum.version.publish`. Out of scope is 404. | A published curriculum is public inside the institution; a draft isn't, until it's someone's to decide. |
+| Q23 | **The roles after S5:**<ul><li>**`REGISTRAR`:** view, publish, record a regulator's decision, decide (Senate's secretary), and manage the chain;</li><li>**`INSTITUTION_ADMIN`:** view and manage the chain;</li><li>**`DEAN` and `HOD`:** view, prepare (in their unit) and decide;</li><li>**`PROGRAMME_COORDINATOR`:** view, and prepare their programme's;</li><li>**`LECTURER`:** view.</li></ul>The office's role carries `decide`; an HOD who is away and covered by an acting HOD (S3) decides nothing meanwhile. | Departments prepare curricula (the HOD or a coordinator); the offices decide; the Registry publishes and records the regulator. |
+
+### The importer, the screens, the desk
+
+| # | Decision | Recommendation, and why |
+| --- | --- | --- |
+| Q24 | **The curriculum importer** (spec 0043's engine), `curriculum.versions`: **one sheet is one programme's draft.** The person picks the programme and the cohort; the importer reads:<ul><li>**the layouts in the pilot set:** semesters side by side in two blocks; one long table with level and semester merged down; stacked blocks under a "200 LEVEL — FIRST SEMESTER" row with repeated headers;</li><li>**the status as letters or words** (C, E, R; Compulsory, Elective, Required; Core; GST/ENT), or **an asterisk on the code** with a footnote, which the person confirms;</li><li>**prerequisites** in a column ("-", "Nil", "&", "/"), **in the title** ("(Pre-req: …)"), or **on another sheet;**</li><li>skipping total and subtotal rows and repeated headers.</li></ul>**It only ever makes a draft.** Electives become **one group per level and period,** whose bounds the person states before the draft is made (a rule typed as a note can't be read reliably). A course not in the catalogue, a retired one, and **units different from the catalogue's** (Q10) are held for the person. **A hidden sheet is offered, marked hidden, never chosen first.** A Word handbook isn't read: its table goes into the template. | The pilot set's four layouts are the test; their answer key is the expected result. A draft still goes through the chain, so an import can't make anything approved (T49). |
+| Q25 | **The screens** (the catalogue's language, D1 and D2):<ul><li>**a programme's page gains "Curricula":** its versions by cohort, which one applies to new students now, and those in progress;</li><li>**a version's page:** the levels as a column of cards, each with its periods; per period, the entries (code, title, units, what it is), its groups with their bounds, and its units in all; the rules beside their entries; the requirements; the warnings; and "what changed" from the version it was copied from;</li><li>**editing a draft** on that page, one period at a time;</li><li>**the review:** the chain as a trail of stages (the equivalence's two-person design, for several stages), with each decision, comment and document;</li><li>**the curriculum import,** with the bridge, the values to match, and the elective bounds.</li></ul> | Desktop first, for the department and the Registry; a phone reads a version and decides a stage. |
+| Q26 | **The desk** (D1's `GET /catalogue/desk` stays the catalogue's): **a curriculum desk of its own, `GET /curriculum/desk`,** with the versions waiting at a stage the person holds, the approved ones waiting to be published (to the Registry), and stages waiting with no one to decide them (to those who manage appointments). The Programmes page shows both desks. | The catalogue is Core and curricula are Academics (ADR-020): one desk across two products would tie them together. The page can show both. |
+
+## Threats
+
+**Two new rows, T48 and T49:**
+
+| # | Threat | Vector | Controls |
+| --- | --- | --- | --- |
+| T48 | **A curriculum approved by the wrong people** | A submitter deciding their own; one person deciding two stages; the chain changed during a review; a vacant office bypassed; an edit after a stage approved | The submitter and one-stage-per-person rules in the use case and a database trigger; the chain kept with the submission; no override for a vacant stage; contents frozen in review, and resubmission restarts the chain; step-up and audit on every decision |
+| T49 | **An import that makes a curriculum look approved** | A spreadsheet saying "Approved", a status column read as a decision, a hidden legacy sheet read as current | The importer only makes drafts, never reads an approval; hidden sheets are never chosen by default; spec 0043's controls |
+
+**And spec 0040's T40** (a published curriculum changed after students are bound to it): Q6's trigger, Q10's snapshot, and Q19's code lock.
+
+**Personal data:** none beyond who prepared, submitted and decided, and the documents attached to decisions, which are read only by those who may see the version.
+
+## The API (`@Product('academics')`)
+
+| Route | Permission | Notes |
+| --- | --- | --- |
+| `GET /curricula?programmeId=`, `GET /curricula/:id` | `curriculum.version.view` | Published to all; drafts and reviews as Q22. `GET /curricula/:id/changes` compares it with the version it was copied from |
+| `GET /curricula/for?programmeId=&cohort=` | `curriculum.version.view` | The version that applies to a cohort (Q4) |
+| `POST /curricula`, `POST /curricula/:id/copy` | `curriculum.version.prepare` | `Idempotency-Key` |
+| `PUT /curricula/:id/entries`, `/groups`, `/rules`, `/requirements`; `PATCH /curricula/:id`; `DELETE /curricula/:id` | `curriculum.version.prepare` | `If-Match`; only `DRAFT` or `RETURNED`; delete only if never submitted |
+| `POST /curricula/:id/submit`, `/withdraw` | `curriculum.version.prepare` | Submit runs Q15's checks; only the submitter withdraws |
+| `POST /curricula/:id/approve`, `/return`, `/reject` | `curriculum.version.decide` | Q17 on the loaded version; step-up |
+| `POST /curricula/:id/publish` | `curriculum.version.publish` | Step-up |
+| `POST /curricula/:id/regulator-decisions` | `curriculum.regulator.record` | |
+| `GET /curriculum/chain`, `PUT /curriculum/chain` | `curriculum.version.view`; `curriculum.chain.manage` | Step-up to change |
+| `GET /curriculum/desk` | `curriculum.version.view` | Counts, null where the person can't act |
+
+Every write is audited, with its outbox event, in its own transaction. Out of scope is 404.
+
+## The data (tenant, forced RLS)
+
+- **`curriculum_version`:** programme, label, cohort, edition, notes, copied from, status, version.
+- **`curriculum_entry`** (course, level, period, kind, group, option limits, and at publishing the course's code, title and units); **`curriculum_group`**; **`curriculum_rule`** (the condition tree as JSON, checked by `packages/domain`); **`curriculum_requirement`**.
+- **`approval_chain`** and **`approval_stage`:** the institution's, keyed `curriculum` (later chains, such as results', get their own key).
+- **`curriculum_submission`** (the chain's stages as they were) and **`curriculum_decision`** (append-only), with document links to `file_object`.
+- **`curriculum_regulator_decision`:** append-only.
+- **Triggers:** a published or approved version and its contents can't change, and a version in review can't change its contents (Q6); a decision by its submitter, or a second stage by one person, is refused (Q17); a published version can't be deleted.
+
+**Safe to roll back (expand only):** new tables, new permissions, and a new import key. Every table joins `rls:check`, the isolation sweep, the export catalogue and the purge.
+
+## Acceptance criteria
+
+**PR A, versions and their contents:**
+
+1. **Versions:** labels are unique per programme; the cohort is checked as spec 0047 Q21; a never-submitted draft deletes, and nothing else does.
+2. **Contents:** each refusal in Q8, Q9 and Q11 to Q13 is tested, including a level outside the qualification's labels, a course twice, an unreachable group bound, a rule naming its own course, and a cycle of three.
+3. **The domain:** the prerequisite evaluator passes a fixture set covering every condition and AND/OR nesting; the cohort rule (Q4) picks the right version across three published ones; Q15's checks give each error and warning.
+4. **Copying:** a copy holds everything its source did, and "what changed" lists an added course, a removed one and a changed group.
+5. **The trigger:** the app's role can't change a frozen version or its contents, through the database.
+
+**PR B, the chain, decisions and publishing:**
+
+6. **The chain:** projected for all three types, live and new; Senate starts off for a university; a change applies only to later submissions.
+7. **Who decides:** the department's HOD and the faculty's Dean decide their stages, and another department's HOD gets 404; an acting HOD decides while the HOD is away; **the submitter can't decide, and one person can't decide two stages,** through the API or the database; a vacant stage waits.
+8. **Decisions:** approve through every stage to `APPROVED`; return, change, resubmit, and restart at the first stage; reject; withdraw. Each is audited, with its documents scanned.
+9. **Publishing:** keeps the courses' units as they were, so a later catalogue change doesn't show on the version; locks the course and programme codes; refuses a second version for the same cohort; and needs step-up.
+10. **Academics off:** every curriculum route answers 404, and the catalogue still works.
+
+**PR A and PR B each** also have a cross-tenant test for every new table, and every new route in the sweep with its permission.
+
+**PR C, the importer:**
+
+11. **The pilot's curricula** import as drafts as the answer key says (locally, not in CI): four sheets, their entries and prerequisite links; the hidden legacy sheet isn't offered first; the course whose units differ is held.
+12. A second import of a sheet makes nothing new. A worker stopped between batches resumes.
+
+**PR D, the screens, in two PRs:**
+
+13. **PR D1, versions:** E2E on desktop and phone, with axe: a draft prepared by an HOD from the template, edited, copied, and "what changed" read.
+14. **PR D2, review and publishing:** E2E on desktop and phone, with axe: **one journey across S4 and S5:** a programme and its courses imported, a curriculum imported for it, prepared by a Programme Coordinator, approved by the HOD, returned by the Dean, corrected, resubmitted and approved by the HOD and the Dean, recorded for Senate by its secretary, published by the Registrar, and read by a lecturer, who can change nothing; the desks show each step to the right person.
+
+**After the release:**
+
+15. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a curriculum, take it through the chain and publish it.
+
+## The PRs and the size
+
+- **PR A:** versions, contents, the domain functions and the triggers (1 to 5).
+- **PR B:** the chain, decisions, publishing, regulators' decisions and the desk's API (6 to 10).
+- **PR C:** the importer (11, 12).
+- **PR D1:** the programme's curricula, a version's page and the editor (13).
+- **PR D2:** the review, publishing, the regulator, the chain's settings, the curriculum import's screens and the desk (14).
+
+**L, about 5 weeks:** S4's size, with a harder importer (four layouts and prerequisites written three ways) and a several-stage review.
+
+## The owner's steps
+
+- ~~Approve or change Q1 to Q26, T48 and T49.~~ Approved 2026-12-13. **The ones hardest to undo later:**
+  - **Q4:** a version applies from its cohort onward, until a newer one;
+  - **Q10:** a curriculum never gives a course its own units, and publishing keeps them;
+  - **Q17:** who decides a stage, and one stage per person;
+  - **Q19 and Q20:** publishing is its own step, and doesn't wait for a regulator;
+  - **Q26:** a curriculum desk of its own.
+- **For the owner's official meeting with the pilot institution** (until then, the defaults written here stand):
+  - who prepares a curriculum, and whether Senate approves curricula there (Q16, the stage that starts off);
+  - whether a course ever carries different units in two curricula (Q10);
+  - whether "required" (General Studies) is treated differently from "compulsory" in their results (Q9).
+
+  Nothing in S5 waits for these.
+
+## Affected docs
+
+- [00](../00-glossary.md): curriculum entry, elective group, stage, the cohort a version applies from.
+- [03 §4](../03-domain-model.md): the curriculum entities as built (Q5's six states replace the seven listed).
+- [04 §16](../04-business-rules.md): Q4's "from its cohort onward", Q10, Q17 and Q19.
+- [05 §4](../05-modules-and-features.md): what's built.
+- [06](../06-api-guidelines.md): the routes.
+- [08](../08-security.md): T48 and T49.
+- [12](../12-testing-strategy.md): the E2E and the pilot's import test.
+- [18](../18-roadmap.md): P2-S5.
+
+## Out of scope
+
+- Binding a student to a version, and moving one between versions (Phase 4, spec 0040 Q4).
+- Offerings, registration and prerequisites applied to students (Phase 4); the degree audit (Phase 5).
+- SIWES, Teaching Practice and project operations (later phases).
+- Compliance views against CCMAS, NBTE or NCCE (later, spec 0040).
+- Other approval chains (results, Phase 5), which will reuse `approval_chain` under their own key.
+- Reading a Word document.
