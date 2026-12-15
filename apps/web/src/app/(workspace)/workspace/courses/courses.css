@@ -1,0 +1,391 @@
+/* Spec 0047 PR D2: courses and equivalences. The programme pages' language (catalogue.css, worklist.css): sage ground,
+   white cards, deep green for what's chosen, lime only for the page's one primary action. */
+
+/* ---------- The course list ---------- */
+.clist__table tr[data-retired] .plist__name {
+  color: var(--uv-text-muted);
+}
+.clist__units {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tag-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--uv-border);
+  border-radius: var(--uv-radius-pill);
+  font-size: var(--uv-text-xs);
+  white-space: nowrap;
+}
+@media (max-width: 699px) {
+  .plist__table.clist__table td.clist__units {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .plist__table.clist__table td.clist__level,
+  .plist__table.clist__table td.plist__owner {
+    color: var(--uv-text-muted);
+    font-size: var(--uv-text-xs);
+  }
+  .plist__table.clist__table td.clist__tags {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- A course's page ---------- */
+.chead__code {
+  font-size: var(--uv-text-sm);
+  vertical-align: 0.3em;
+}
+.pcard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uv-space-3);
+}
+.cfacts__hours {
+  display: block;
+}
+.cfields__set {
+  display: grid;
+  gap: var(--uv-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cfields__legend {
+  padding: 0;
+  font-weight: 600;
+}
+.cfields__hint {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.cfields__hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--uv-space-3);
+}
+
+/* ---------- Equivalences in a list ---------- */
+.eqitems {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eqitem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--uv-space-3);
+  padding: var(--uv-space-3) 0;
+  border-top: 1px solid var(--uv-border);
+}
+.eqitem:first-child {
+  border-top: 0;
+}
+.eqitem__name {
+  color: var(--uv-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .eqitem__name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.eqitem__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.eqitem__meta {
+  grid-column: 1 / -1;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+@media (max-width: 699px) {
+  .eqitem {
+    grid-template-columns: 1fr;
+  }
+  .eqitem__chips {
+    justify-content: flex-start;
+  }
+}
+
+/* The lists, one at a time: tabs that are links, the current one held in deep green. */
+.eqtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2);
+  margin-bottom: var(--uv-space-5);
+}
+.eqtabs__tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--uv-space-4);
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-surface);
+  color: var(--uv-text);
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--uv-border);
+}
+.eqtabs__tab[aria-current='page'] {
+  background: var(--uv-deep);
+  color: var(--uv-white);
+  box-shadow: none;
+}
+.eqtabs__tab:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- One equivalence: its two sides (the owner's Option 1) ---------- */
+.eqsides {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.eqsides__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--uv-space-3);
+}
+.eqside {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--uv-space-2);
+  padding: var(--uv-space-4);
+  border: 1px solid var(--uv-border);
+  border-radius: var(--uv-radius);
+}
+.eqside__title {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.eqside__courses {
+  display: grid;
+  gap: var(--uv-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eqside__course {
+  display: grid;
+  gap: 2px;
+}
+.eqside__link {
+  color: var(--uv-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .eqside__link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.eqside__meta {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.eqside__total {
+  margin: 0;
+  padding-top: var(--uv-space-2);
+  border-top: 1px solid var(--uv-border);
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.eqsides__way {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--uv-deep-soft);
+  color: var(--uv-deep);
+}
+.eqsides__words {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+}
+@media (max-width: 699px) {
+  .eqsides__pair {
+    grid-template-columns: 1fr;
+  }
+  .eqsides__way {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
+
+/* The terms sit in the narrow side card: one fact under another, so long programme names don't push their neighbours. */
+.pfacts.eqterms {
+  grid-template-columns: 1fr;
+}
+
+/* Two people, two steps: who proposed and why, then who decided. The rail joins the steps of one proposal. */
+.eqtrail {
+  display: grid;
+  gap: var(--uv-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eqtrail__item {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.eqtrail__step {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-left: var(--uv-space-6);
+}
+.eqtrail__step::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--uv-deep);
+}
+.eqtrail__step + .eqtrail__step::after {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--uv-space-3) - 2px);
+  left: 9px;
+  width: 2px;
+  height: calc(var(--uv-space-3) + 8px);
+  background: var(--uv-border);
+}
+.eqtrail__step[data-step='approved']::before {
+  background: var(--uv-success);
+}
+.eqtrail__step[data-step='rejected']::before,
+.eqtrail__step[data-step='withdrawn']::before {
+  background: var(--uv-text-muted);
+}
+.eqtrail__step[data-step='proposed'] + .eqtrail__step[data-step='proposed']::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--uv-deep);
+}
+.eqtrail__who,
+.eqtrail__meta,
+.eqtrail__reason {
+  margin: 0;
+}
+.eqtrail__who {
+  font-weight: 600;
+}
+.eqtrail__role {
+  color: var(--uv-text-muted);
+  font-weight: 400;
+}
+.eqtrail__meta {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.eqtrail__reason {
+  font-size: var(--uv-text-sm);
+}
+
+/* ---------- Proposing one ---------- */
+.eqpropose {
+  gap: var(--uv-space-5);
+}
+.eqpropose__sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--uv-space-5);
+}
+@media (max-width: 799px) {
+  .eqpropose__sides {
+    grid-template-columns: 1fr;
+  }
+}
+.eqpick {
+  display: grid;
+  align-content: start;
+  gap: var(--uv-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--uv-space-4);
+  border: 1px solid var(--uv-border);
+  border-radius: var(--uv-radius);
+}
+.eqpick__chosen,
+.eqpick__found {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eqpick__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--uv-space-2);
+  min-height: 48px;
+  border-top: 1px solid var(--uv-border);
+  font-size: var(--uv-text-sm);
+}
+.eqpick__item:first-child {
+  border-top: 0;
+}
+.eqpick__total {
+  padding-top: var(--uv-space-2);
+  border-top: 1px solid var(--uv-border);
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.eqpick__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--uv-radius-sm);
+  background: transparent;
+  color: var(--uv-text-muted);
+  cursor: pointer;
+}
+.eqpick__remove:hover {
+  background: var(--uv-deep-soft);
+  color: var(--uv-deep);
+}
+.eqpick__remove:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 1px;
+}
+.eqpick__find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--uv-space-2);
+}
+.eqpick__find > .uv-btn {
+  margin-top: 28px;
+}
+.eqpick__problem {
+  margin: 0;
+  color: var(--uv-danger);
+  font-size: var(--uv-text-sm);
+}

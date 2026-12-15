@@ -55,13 +55,28 @@ export const staff = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 's
 export const STAFF_IMPORTER = 'staff.profiles';
 /** Spec 0047: the programme importer's key (the API's `ProgrammeImporter.key`). */
 export const PROGRAMME_IMPORTER = 'catalogue.programmes';
-/** The importers these screens know. Spec 0047's courses get theirs in its PR D2; until then they have none. */
-export const hasScreens = (importer: string): boolean => importer === 'org.units' || importer === STAFF_IMPORTER || importer === PROGRAMME_IMPORTER;
+/** Spec 0047 PR D2: the course importer's key (the API's `CoursesImporter.key`). */
+export const COURSE_IMPORTER = 'catalogue.courses';
+/** The importers these screens know. */
+export const hasScreens = (importer: string): boolean => importer === 'org.units' || importer === STAFF_IMPORTER || importer === PROGRAMME_IMPORTER || importer === COURSE_IMPORTER;
 /** Spec 0047: "1 programme", "40 programmes". */
 export const programmes = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'programme' : 'programmes'}`;
+/** Spec 0047 PR D2: "1 course", "640 courses". */
+export const courses = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'course' : 'courses'}`;
 
 /** What an importer brings in, in words: its title, its counted noun, where its records live afterwards. */
 export function recordsOf(importer: string) {
+  if (importer === COURSE_IMPORTER)
+    return {
+      title: 'Import courses',
+      count: courses,
+      all: 'the courses',
+      where: 'See them in Courses',
+      href: '/workspace/courses',
+      adding: 'Adding the courses…',
+      checking: 'Checking every row against your units, levels and tags…',
+      since: 'They’re in the catalogue from',
+    };
   if (importer === PROGRAMME_IMPORTER)
     return {
       title: 'Import programmes',
