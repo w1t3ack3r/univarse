@@ -1158,6 +1158,7 @@ model Programme {
   accreditation AccreditationRecord[]
   appointments  Appointment[]
   equivalences  CourseEquivalenceProgramme[]
+  curricula     CurriculumVersion[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1409,12 +1410,13 @@ model Course {
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   version       Int          @default(0)
 
-  level        CourseLevel?              @relation(fields: [tenantId, levelId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  owner        OrgUnit                   @relation("CourseOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  tags         CourseTagLink[]
-  contactHours CourseContactHours[]
-  changes      CourseChange[]
-  equivalences CourseEquivalenceCourse[]
+  level             CourseLevel?              @relation(fields: [tenantId, levelId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner             OrgUnit                   @relation("CourseOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  tags              CourseTagLink[]
+  contactHours      CourseContactHours[]
+  changes           CourseChange[]
+  equivalences      CourseEquivalenceCourse[]
+  curriculumEntries CurriculumEntry[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1583,6 +1585,172 @@ model CourseEquivalenceDecision {
   @@unique([tenantId, id])
   @@index([tenantId, equivalenceId, proposedAt])
   @@map("course_equivalence_decision")
+}
+
+// ───────────────────────── Curricula (spec 0048, Academics) ─────────────────────────
+
+/// Q5: six states. A version in review, approved or published can't change its contents (a trigger, Q6, T40).
+enum CurriculumStatus {
+  DRAFT
+  IN_REVIEW
+  RETURNED
+  REJECTED
+  APPROVED
+  PUBLISHED
+}
+
+/// Q9: what an entry is to its programme.
+enum CurriculumEntryKind {
+  COMPULSORY
+  REQUIRED
+  ELECTIVE
+}
+
+enum CurriculumRuleKind {
+  PREREQUISITE
+  COREQUISITE
+}
+
+enum CurriculumRequirementKind {
+  SIWES
+  TEACHING_PRACTICE
+  PROJECT
+  PRACTICAL
+}
+
+enum CurriculumDurationUnit {
+  WEEKS
+  MONTHS
+}
+
+/// Q3, Q4: one programme's curriculum, from a cohort onward until a newer one is published.
+model CurriculumVersion {
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  programmeId  String           @map("programme_id") @db.Uuid
+  label        String
+  /// Q3: `2025/2026`, until S6 makes sessions (spec 0047 Q21).
+  cohort       String
+  /// The regulator's edition it follows, as text: `CCMAS 2023` [VERIFY].
+  edition      String?
+  notes        String?
+  /// Q7: the version it was copied from. Not a foreign key: a never-submitted draft can be deleted after it was copied.
+  copiedFromId String?          @map("copied_from_id") @db.Uuid
+  status       CurriculumStatus @default(DRAFT)
+  /// The first submission. A version never submitted can be deleted; one that was can't (Q5).
+  submittedAt  DateTime?        @map("submitted_at") @db.Timestamptz(3)
+  publishedAt  DateTime?        @map("published_at") @db.Timestamptz(3)
+  createdById  String           @map("created_by_id") @db.Uuid
+  creationKey  String?          @map("creation_key") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int              @default(0)
+
+  programme    Programme               @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  groups       CurriculumGroup[]
+  entries      CurriculumEntry[]
+  rules        CurriculumRule[]
+  requirements CurriculumRequirement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, programmeId, label])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, programmeId, status])
+  @@map("curriculum_version")
+}
+
+/// Q11: an elective group, by its key within the version. A period is a semester or a special period's type (Q8), one of the two.
+model CurriculumGroup {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  versionId  String   @map("version_id") @db.Uuid
+  key        String
+  name       String
+  level      Int
+  semester   Int?
+  periodType String?  @map("period_type")
+  minCourses Int?     @map("min_courses")
+  maxCourses Int?     @map("max_courses")
+  minUnits   Int?     @map("min_units")
+  maxUnits   Int?     @map("max_units")
+  /// Q12: limited to these options; empty is every option.
+  optionIds  String[] @default([]) @map("option_ids") @db.Uuid
+  sortOrder  Int      @map("sort_order")
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  entries           CurriculumEntry[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, versionId, key])
+  @@map("curriculum_group")
+}
+
+/// Q9, Q10: a course at a level and a period. Its code, title and units are kept when the version is published.
+model CurriculumEntry {
+  id             String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  versionId      String              @map("version_id") @db.Uuid
+  courseId       String              @map("course_id") @db.Uuid
+  level          Int
+  semester       Int?
+  periodType     String?             @map("period_type")
+  kind           CurriculumEntryKind
+  groupKey       String?             @map("group_key")
+  optionIds      String[]            @default([]) @map("option_ids") @db.Uuid
+  sortOrder      Int                 @map("sort_order")
+  publishedCode  String?             @map("published_code")
+  publishedTitle String?             @map("published_title")
+  publishedUnits Int?                @map("published_units")
+
+  curriculumVersion CurriculumVersion       @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  course            Course                  @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  group             CurriculumGroup?        @relation(fields: [tenantId, versionId, groupKey], references: [tenantId, versionId, key], onDelete: NoAction, onUpdate: Restrict)
+  rules             CurriculumRule[]
+  requirements      CurriculumRequirement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, versionId, courseId])
+  @@index([tenantId, courseId])
+  @@map("curriculum_entry")
+}
+
+/// Q13: a prerequisite or corequisite on one of the version's courses; the condition tree is checked by packages/domain.
+model CurriculumRule {
+  id        String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String             @map("tenant_id") @db.Uuid
+  versionId String             @map("version_id") @db.Uuid
+  courseId  String             @map("course_id") @db.Uuid
+  kind      CurriculumRuleKind
+  condition Json
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  entry             CurriculumEntry   @relation(fields: [tenantId, versionId, courseId], references: [tenantId, versionId, courseId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, versionId, kind, courseId])
+  @@map("curriculum_rule")
+}
+
+/// Q14: configuration only. The duration is as stated, never converted.
+model CurriculumRequirement {
+  id             String                    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String                    @map("tenant_id") @db.Uuid
+  versionId      String                    @map("version_id") @db.Uuid
+  kind           CurriculumRequirementKind
+  level          Int
+  semester       Int?
+  periodType     String?                   @map("period_type")
+  durationAmount Int?                      @map("duration_amount")
+  durationPer    CurriculumDurationUnit?   @map("duration_per")
+  courseId       String?                   @map("course_id") @db.Uuid
+  conditions     String?
+  sortOrder      Int                       @map("sort_order")
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  entry             CurriculumEntry?  @relation(fields: [tenantId, versionId, courseId], references: [tenantId, versionId, courseId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@map("curriculum_requirement")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────

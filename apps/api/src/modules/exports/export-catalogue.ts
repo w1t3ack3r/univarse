@@ -454,6 +454,47 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       SELECT id::text, tenant_id::text, equivalence_id::text, kind::text, status::text, ends_from, reason, proposed_by_id::text, proposed_at, decided_by_id::text, decided_at, body, to_char(decided_on, 'YYYY-MM-DD') AS decided_on, reference, rejection_reason
       FROM course_equivalence_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
+  // Spec 0048: curricula, Academics'.
+  {
+    table: 'curriculum_version',
+    columns: ['id', 'tenant_id', 'programme_id', 'label', 'cohort', 'edition', 'notes', 'copied_from_id', 'status', 'submitted_at', 'published_at', 'created_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, programme_id::text, label, cohort, edition, notes, copied_from_id::text, status::text, submitted_at, published_at, created_by_id::text, created_at, updated_at, version
+      FROM curriculum_version WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_group',
+    columns: ['id', 'tenant_id', 'version_id', 'key', 'name', 'level', 'semester', 'period_type', 'min_courses', 'max_courses', 'min_units', 'max_units', 'option_ids', 'sort_order'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, key, name, level, semester, period_type, min_courses, max_courses, min_units, max_units, option_ids::text[] AS option_ids, sort_order
+      FROM curriculum_group WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_entry',
+    columns: ['id', 'tenant_id', 'version_id', 'course_id', 'level', 'semester', 'period_type', 'kind', 'group_key', 'option_ids', 'sort_order', 'published_code', 'published_title', 'published_units'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, course_id::text, level, semester, period_type, kind::text, group_key, option_ids::text[] AS option_ids, sort_order, published_code, published_title, published_units
+      FROM curriculum_entry WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_rule',
+    columns: ['id', 'tenant_id', 'version_id', 'course_id', 'kind', 'condition'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, course_id::text, kind::text, condition
+      FROM curriculum_rule WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_requirement',
+    columns: ['id', 'tenant_id', 'version_id', 'kind', 'level', 'semester', 'period_type', 'duration_amount', 'duration_per', 'course_id', 'conditions', 'sort_order'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, kind::text, level, semester, period_type, duration_amount, duration_per::text, course_id::text, conditions, sort_order
+      FROM curriculum_requirement WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
   {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.
     table: 'audit_event',

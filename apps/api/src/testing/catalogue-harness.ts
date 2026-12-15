@@ -176,6 +176,11 @@ export async function staff(i: Inst, unitId: string): Promise<{ id: string; user
   return { id: r.body.id as string, userId, username };
 }
 
+/** Spec 0048: a product entitled and switched on for the institution (a missing row is off, ADR-020). */
+export async function enableProduct(i: Pick<Inst, 'id'>, product: string): Promise<void> {
+  await migrator.tenantProduct.create({ data: { tenantId: i.id, product, entitled: true, enabled: true } });
+}
+
 /** The API and the clients, for institutions whose slugs start with `slugPrefix` (one `tenant-cleanup.ts` allows). */
 export async function startCatalogueTests(slugPrefix: string): Promise<void> {
   prefix = slugPrefix;

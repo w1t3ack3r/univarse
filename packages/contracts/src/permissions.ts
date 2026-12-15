@@ -52,6 +52,10 @@ export const PERMISSIONS = {
   'catalogue.equivalence.propose': { description: 'Propose that courses stand for one another, or that an equivalence ends' },
   'catalogue.equivalence.approve': { description: 'Decide a proposed course equivalence, never one’s own', privileged: true, stepUp: true },
   'catalogue.settings.manage': { description: 'Edit the qualifications, entry modes, course levels, course tags and teaching subjects', privileged: true, stepUp: true },
+  // Spec 0048 Q21 (Academics): curricula. Reading published ones isn't limited by scope (Q22). Deciding, publishing and the
+  // chain come with PR B.
+  'curriculum.version.view': { description: 'See published curricula, and the drafts and reviews in scope' },
+  'curriculum.version.prepare': { description: 'Create, edit, copy, import and submit curricula for programmes in scope' },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -112,6 +116,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'catalogue.course.manage',
     'catalogue.equivalence.propose',
     'catalogue.settings.manage',
+    // Spec 0048 Q23: reads curricula; the chain comes with PR B.
+    'curriculum.version.view',
     'settings.tenant.view',
     'settings.tenant.manage',
     'settings.product.manage',
@@ -144,19 +150,23 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'catalogue.equivalence.propose',
     'catalogue.equivalence.approve',
     'catalogue.settings.manage',
+    // Spec 0048 Q23: reads curricula; publishing, the regulator, deciding (Senate's secretary) and the chain come with PR B.
+    'curriculum.version.view',
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',
   ],
   // Spec 0044 Q19: a Dean's or HOD's scoped management stays deferred, by name, to S5 and S7.
   // Spec 0047 Q25: they read the catalogue, see their unit's accreditation, and propose equivalences.
-  DEAN: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose'],
-  HOD: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose'],
+  // Spec 0048 Q23: and they prepare their units' curricula (deciding comes with PR B).
+  DEAN: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose', 'curriculum.version.view', 'curriculum.version.prepare'],
+  HOD: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose', 'curriculum.version.view', 'curriculum.version.prepare'],
   // Spec 0047 Q26: held on one programme, through the office. It reaches no unit, staff member or course (Q22).
-  PROGRAMME_COORDINATOR: ['catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view'],
-  LECTURER: ['org.unit.view', 'catalogue.programme.view', 'catalogue.course.view'],
+  // Spec 0048 Q23: and prepares their programme's curriculum.
+  PROGRAMME_COORDINATOR: ['catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'curriculum.version.view', 'curriculum.version.prepare'],
+  LECTURER: ['org.unit.view', 'catalogue.programme.view', 'catalogue.course.view', 'curriculum.version.view'],
   // Spec 0042 Q12: read-only, with the structure's history. Spec 0044 Q19: and the staff, at the institution.
-  MANAGEMENT_VIEWER: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view'],
+  MANAGEMENT_VIEWER: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'curriculum.version.view'],
 };
 
 /** Spec 0044 Q14: the scopes a role may be granted at (the `ScopeType` values). */

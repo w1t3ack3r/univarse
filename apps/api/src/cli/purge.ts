@@ -75,6 +75,12 @@ export const PURGE_TABLE_ORDER = [
   'employment_status',
   // Spec 0047: the catalogue, after the appointments on programmes. A programme's code reservations go with it (the
   // cascade, as a unit's do below), so their own step finds none; then the lists programmes used.
+  // Spec 0048: curricula first, children before their versions: they name courses and programmes.
+  'curriculum_rule',
+  'curriculum_requirement',
+  'curriculum_entry',
+  'curriculum_group',
+  'curriculum_version',
   // Equivalences and courses first: they name programmes, units and the lists.
   'course_equivalence_decision',
   'course_equivalence_programme',
@@ -153,6 +159,11 @@ const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org
   staff_grade: (tx, tenantId) => tx.staffGrade.deleteMany({ where: { tenantId } }),
   employment_type: (tx, tenantId) => tx.employmentType.deleteMany({ where: { tenantId } }),
   employment_status: (tx, tenantId) => tx.employmentStatus.deleteMany({ where: { tenantId } }),
+  curriculum_rule: (tx, tenantId) => tx.curriculumRule.deleteMany({ where: { tenantId } }),
+  curriculum_requirement: (tx, tenantId) => tx.curriculumRequirement.deleteMany({ where: { tenantId } }),
+  curriculum_entry: (tx, tenantId) => tx.curriculumEntry.deleteMany({ where: { tenantId } }),
+  curriculum_group: (tx, tenantId) => tx.curriculumGroup.deleteMany({ where: { tenantId } }),
+  curriculum_version: (tx, tenantId) => tx.curriculumVersion.deleteMany({ where: { tenantId } }),
   course_equivalence_decision: (tx, tenantId) => tx.courseEquivalenceDecision.deleteMany({ where: { tenantId } }),
   course_equivalence_programme: (tx, tenantId) => tx.courseEquivalenceProgramme.deleteMany({ where: { tenantId } }),
   course_equivalence_course: (tx, tenantId) => tx.courseEquivalenceCourse.deleteMany({ where: { tenantId } }),

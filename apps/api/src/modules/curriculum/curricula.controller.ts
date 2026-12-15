@@ -1,0 +1,115 @@
+// Spec 0048 (P2-S5 PR A, ADR-041): curriculum versions, Academics'. A read needs the permission somewhere (published
+// versions are everyone's who reads curricula, Q22); every write is decided by the use case on the programme it loads, and
+// out of scope is 404. If Academics is off, every route here answers 404 and the catalogue is unaffected.
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { CurriculumOps } from '@univarse/contracts';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { Contract } from '../../openapi/contract.js';
+import { etagOf, requireIfMatch } from '../../shared/http/etag.js';
+import { parse } from '../../shared/http/validate.js';
+import { CurrentTenant } from '../../shared/tenancy/tenant.guard.js';
+import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
+import { CurrentActor, RequireScopedPermission } from '../identity/access.guard.js';
+import type { Actor } from '../identity/actor.js';
+import { Product } from '../products/product.guard.js';
+import { ProblemError } from '../../shared/errors/problem.js';
+import { z } from 'zod';
+import { CurriculaService, type ContentsInput } from './curricula.service.js';
+
+const meta = (req: FastifyRequest) => ({ ip: req.ip, userAgent: req.headers['user-agent'], requestId: req.id });
+const ifMatch = (req: FastifyRequest) => requireIfMatch(req.headers['if-match']);
+const IdempotencyKey = z.uuid();
+function idempotencyKey(req: FastifyRequest): string {
+  const raw = req.headers['idempotency-key'];
+  const parsed = IdempotencyKey.safeParse(Array.isArray(raw) ? undefined : raw);
+  if (parsed.success) return parsed.data;
+  throw Object.assign(new ProblemError(400, 'request.invalid', 'An Idempotency-Key header (a UUID) is required'), {
+    errors: [{ path: 'Idempotency-Key', code: 'required', message: 'A UUID is required' }],
+  });
+}
+const tagged = <T extends { version: number }>(reply: FastifyReply, view: T): T => {
+  void reply.header('etag', etagOf(view.version));
+  return view;
+};
+function created(reply: FastifyReply, replayed: boolean): void {
+  void reply.status(201);
+  if (replayed) void reply.header('idempotent-replayed', 'true');
+}
+
+@Controller('api/v1')
+@Product('academics')
+export class CurriculaController {
+  constructor(private readonly curricula: CurriculaService) {}
+
+  @Contract(CurriculumOps.listCurricula)
+  @Get('curricula')
+  @RequireScopedPermission('curriculum.version.view')
+  list(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Query() query: unknown) {
+    return this.curricula.list(tenant, actor, parse(CurriculumOps.listCurricula.query, query));
+  }
+
+  @Contract(CurriculumOps.getCurriculumFor)
+  @Get('curricula/for')
+  @RequireScopedPermission('curriculum.version.view')
+  forCohort(@CurrentTenant() tenant: TenantContext, @Query() query: unknown) {
+    return this.curricula.forCohort(tenant, parse(CurriculumOps.getCurriculumFor.query, query));
+  }
+
+  @Contract(CurriculumOps.getCurriculum)
+  @Get('curricula/:id')
+  @RequireScopedPermission('curriculum.version.view')
+  async get(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply) {
+    return tagged(reply, await this.curricula.view(tenant, actor, id));
+  }
+
+  @Contract(CurriculumOps.getCurriculumChanges)
+  @Get('curricula/:id/changes')
+  @RequireScopedPermission('curriculum.version.view')
+  changes(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.curricula.changes(tenant, actor, id);
+  }
+
+  @Contract(CurriculumOps.createCurriculum)
+  @Post('curricula')
+  @RequireScopedPermission('curriculum.version.prepare')
+  async create(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const key = idempotencyKey(req);
+    const { view, replayed } = await this.curricula.create(tenant, actor, parse(CurriculumOps.createCurriculum.body, body), key, meta(req));
+    created(reply, replayed);
+    return tagged(reply, view);
+  }
+
+  @Contract(CurriculumOps.copyCurriculum)
+  @Post('curricula/:id/copy')
+  @RequireScopedPermission('curriculum.version.prepare')
+  async copy(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const key = idempotencyKey(req);
+    const { view, replayed } = await this.curricula.copy(tenant, actor, id, parse(CurriculumOps.copyCurriculum.body, body), key, meta(req));
+    created(reply, replayed);
+    return tagged(reply, view);
+  }
+
+  @Contract(CurriculumOps.updateCurriculum)
+  @Patch('curricula/:id')
+  @RequireScopedPermission('curriculum.version.prepare')
+  async update(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const parsed = parse(CurriculumOps.updateCurriculum.body, body);
+    return tagged(reply, await this.curricula.update(tenant, actor, id, ifMatch(req), parsed, meta(req)));
+  }
+
+  @Contract(CurriculumOps.putCurriculumContents)
+  @Put('curricula/:id/contents')
+  @RequireScopedPermission('curriculum.version.prepare')
+  async putContents(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const parsed = parse(CurriculumOps.putCurriculumContents.body, body) as ContentsInput;
+    return tagged(reply, await this.curricula.putContents(tenant, actor, id, ifMatch(req), parsed, meta(req)));
+  }
+
+  @Contract(CurriculumOps.deleteCurriculum)
+  @Delete('curricula/:id')
+  @HttpCode(204)
+  @RequireScopedPermission('curriculum.version.prepare')
+  async remove(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Req() req: FastifyRequest): Promise<void> {
+    await this.curricula.remove(tenant, actor, id, ifMatch(req), meta(req));
+  }
+}
