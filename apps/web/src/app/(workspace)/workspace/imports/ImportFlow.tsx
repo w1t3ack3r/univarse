@@ -1,16 +1,18 @@
 'use client';
 
 import { messageFor } from '@univarse/contracts';
-import { buttonClass, Card, Check, Notice, Steps } from '@univarse/ui';
+import { Button, buttonClass, Card, Check, Notice, Steps } from '@univarse/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import { Bridge } from './Bridge';
+import { COURSE_BRIDGE } from './course-import';
 import { FieldBridge } from './FieldBridge';
 import { PROGRAMME_BRIDGE } from './programme-import';
 import { Preview } from './Preview';
 import { StaffBridge } from './StaffBridge';
-import { BUSY, PROGRAMME_IMPORTER, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
+import { BUSY, COURSE_IMPORTER, PROGRAMME_IMPORTER, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
 
 export type UnitType = ResponseBody<'/api/v1/org/unit-types', 'get'>['data'][number];
 
@@ -22,7 +24,18 @@ const longDay = new Intl.DateTimeFormat('en-NG', { dateStyle: 'long', timeZone: 
  * Spec 0043: one import, following its state. The worker reads, checks and writes; the page polls while it does,
  * and shows the step that's the person's: matching the columns (the bridge), or the check and the add.
  */
-export function ImportFlow({ initial, types }: { initial: ImportView; types: readonly UnitType[] }) {
+export function ImportFlow({
+  initial,
+  types,
+  mine = false,
+  startSheet,
+}: {
+  initial: ImportView;
+  types: readonly UnitType[];
+  /** Spec 0047 PR D2: the person made this import, so its file is theirs to import another sheet from (E10). */
+  mine?: boolean;
+  startSheet?: number | undefined;
+}) {
   const [view, setView] = useState(initial);
   const [remapping, setRemapping] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
@@ -60,6 +73,23 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
   const words = recordsOf(view.importer);
   const isStaff = view.importer === STAFF_IMPORTER;
   const isProgrammes = view.importer === PROGRAMME_IMPORTER;
+  const isCourses = view.importer === COURSE_IMPORTER;
+  const router = useRouter();
+  // Q28: one sheet at a time; the workbook's next sheet with rows, after this import's, is another import of the same file.
+  // Only the person who uploaded it may use the file again.
+  const nextSheet = !mine ? null : (view.sheets ?? []).find((s) => s.rows > 0 && !s.hidden && s.index > (view.mapping?.sheet ?? -1)) ?? null;
+  const [another, setAnother] = useState(false);
+  const anotherSheet = async () => {
+    setAnother(true);
+    setProblem(null);
+    try {
+      const next = await unwrap(client.POST('/api/v1/imports', { body: { importer: view.importer, fileId: view.fileId } }));
+      router.push(`/workspace/imports/${next.id}${nextSheet ? `?sheet=${String(nextSheet.index)}` : ''}`);
+    } catch (err) {
+      setProblem(err instanceof ApiError ? err : new ApiError(0, undefined, undefined));
+      setAnother(false);
+    }
+  };
   const busy =
     view.state === 'READING'
       ? `Reading ${view.fileName || 'the file'}…`
@@ -96,7 +126,17 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
 
       {mapping && isStaff ? <StaffBridge view={view} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
       {mapping && isProgrammes ? <FieldBridge config={PROGRAMME_BRIDGE} view={view} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
-      {mapping && !isStaff && !isProgrammes ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
+      {mapping && isCourses ? (
+        <FieldBridge
+          config={COURSE_BRIDGE}
+          view={view}
+          onMapped={changed}
+          onCancel={remapping ? () => setRemapping(false) : () => void cancel()}
+          cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'}
+          startSheet={startSheet}
+        />
+      ) : null}
+      {mapping && !isStaff && !isProgrammes && !isCourses ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
 
       {view.state === 'PREVIEW_READY' && !remapping ? <Preview view={view} types={types} onChanged={changed} onRemap={() => setRemapping(true)} onCancel={() => void cancel()} /> : null}
 
@@ -114,10 +154,16 @@ export function ImportFlow({ initial, types }: { initial: ImportView; types: rea
             <Link className={buttonClass('action')} href={isStaff ? '/workspace/staff?invitable=true' : words.href}>
               {words.where}
             </Link>
+            {isCourses && nextSheet ? (
+              <Button type="button" variant="plain" pending={another} onClick={() => void anotherSheet()}>
+                Import another sheet from this file
+              </Button>
+            ) : null}
             <Link className={buttonClass('plain')} href={again}>
               Import another file
             </Link>
           </div>
+          {isCourses && nextSheet ? <p className="imp-done__next">Next in the workbook: “{nextSheet.name}”, {nextSheet.rows.toLocaleString('en-NG')} rows.</p> : null}
         </Card>
       ) : null}
 

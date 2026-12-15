@@ -170,7 +170,7 @@ Almost every later record points at a programme or a course, many of them append
 | Route | Permission | Notes |
 | --- | --- | --- |
 | `GET /programmes`, `GET /programmes/:id`, `GET /programmes/:id/history` | `catalogue.programme.view` | Held anywhere (Q24). `?asAt=` on one programme. `?attention=` (D1) lists only programmes needing attention whose accreditation the caller may see |
-| `GET /catalogue/desk` (D1) | `catalogue.programme.view` | What waits on the caller, as counts in their scope; null where they can't act. D2 adds equivalences to the same response |
+| `GET /catalogue/desk` (D1) | `catalogue.programme.view` | What waits on the caller, as counts in their scope; null where they can't act. D2 adds `equivalencesToDecide` to the same response (E1) |
 | `POST /programmes`, `PATCH /programmes/:id` | `catalogue.programme.manage` | On the owner; `If-Match`; an effective date |
 | `POST /programmes/:id/owner`, `/status`, `/code` | `catalogue.programme.manage` | Step-up for the owner, the status and a locked code |
 | `PUT /programmes/:id/participants`, `/entry-routes`, `/options`, `/progressions` | `catalogue.programme.manage` | `If-Match` |
@@ -178,7 +178,7 @@ Almost every later record points at a programme or a course, many of them append
 | `POST /accreditation`, `POST /accreditation/:id/void` | `catalogue.accreditation.manage` | |
 | `GET /courses`, `GET /courses/:id`, `GET /courses/:id/history` | `catalogue.course.view` | Held anywhere; cursor-paged |
 | `POST /courses`, `PATCH /courses/:id`, `POST /courses/:id/retire`, `/reactivate` | `catalogue.course.manage` | On the owner; a new owner needs both units |
-| `GET /equivalences`, `GET /equivalences/:id` | `catalogue.course.view` | Approved ones to all; proposals in scope |
+| `GET /equivalences`, `GET /equivalences/:id` | `catalogue.course.view` | Approved ones to all; proposals in scope. `?show=TO_DECIDE` (E1): someone else's open proposal, to those who approve |
 | `POST /equivalences`, `POST /equivalences/:id/withdraw`, `POST /equivalences/:id/propose-end` | `catalogue.equivalence.propose` | Only the proposer withdraws |
 | `POST /equivalences/:id/approve`, `/reject` | `catalogue.equivalence.approve` | Never one's own; also decides a proposed end |
 | `GET /catalogue/settings` | `catalogue.programme.view` | The lists |
@@ -338,7 +338,7 @@ Updated by the PR that builds each part:
 | C9 | The web pages for these two importers are PR D's. Until then the Imports pages leave them out. | They would be shown with the words for units. |
 | C10 | **Imports have a limit of their own: 30 an hour for each person** ([06 §7](../06-api-guidelines.md)). Exports keep 10. | Starting an import counts once, and committing it once, so the pilot's five sheets used all of the shared 10: a sixth sheet or a second try waited an hour. |
 
-**PR D1 (awaiting the owner's approval):**
+**PR D1 (approved by the owner on 2026-12-10, merged as #234):**
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -353,6 +353,23 @@ Updated by the PR that builds each part:
 | D9 | The coordinator card shows to those who may see staff, as the appointment routes ask. Appointing is for those who manage appointments. | Q26: a coordinator is an appointment, made where appointments are made. |
 | D10 | An ND programme's links to HND programmes are drawn apart from its ladder, as "Beyond this programme". "Leads to an HND" is offered only on an ND programme. | The owner asked for ND → HND to stay a link between programmes, never a level (Q13). |
 | D11 | The Academic settings link shows only to those who can change the lists. Anyone who reads programmes can still open the page and read them. | One more button helps only those who edit. |
+
+**PR D2 (approved by the owner on 2026-12-13):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| E1 | **What waits for a decision is someone else's open proposal, of an equivalence or of its end, shown to those who approve:** `GET /equivalences?show=TO_DECIDE`, and the desk's `equivalencesToDecide`, counted by the same filter. Null to anyone who can't approve. | The owner asked D2 to extend D1's desk answer, not to add another (D2). Nobody approves their own (Q20), so it's never on their list. |
+| E2 | The equivalence card is on the Programmes desk with the accreditation cards, and alone above the Courses list. | One desk; the Registrar who decides equivalences usually works from Courses. |
+| E3 | **Courses is in the menu; Equivalences isn't.** It's reached from the Courses page's head, the desk and each course's page. The Imports item also shows to those who manage programmes or courses. | The menu stays short; every way to an equivalence starts from a course or from what waits. |
+| E4 | The course list's search and filters go in the address, as the programme list's (D5). | A course's code and title aren't personal data. |
+| E5 | **The course form states every contact hour in one period,** a week or a semester. A course whose hours mix the two keeps them: the form leaves them out rather than state them again. | Q17: hours are never converted. Re-stating mixed hours in one period would change what they mean. |
+| E6 | Sessions are offered as a list around today's, today's taken to begin in September `[VERIFY]`; only a default. | Q21: sessions are text until S6 creates them. A list avoids a mistyped year. |
+| E7 | **Each person sees only the lists that can hold something for them:** approvers start at "Yours to decide", proposers at "Waiting", everyone else at "Approved". | A lecturer's "Waiting" would always be empty (Q24). |
+| E8 | The course search on a proposal finds active and retired courses. | A renumbered course's old code is usually retired, and an equivalence may name it (Q18). |
+| E9 | An equivalence is written in words, "A and B count for one another" or "A counts for B", never arrows. | The glossary's words, and a screen reader reads them as they are. |
+| E10 | "Import another sheet from this file" opens the workbook's next sheet with rows after this import's. Only the course importer offers it. | Q28: one sheet at a time, each office's with its own columns. |
+| E11 | The unit page lists up to 8 of its programmes and courses (its own and those of the units under it), each list linking to its page filtered to the unit. Closed programmes and retired courses are left out, as their lists leave them out. | The owner's Q2: the unit page gains its programmes and courses; the lists are where all of them live. |
+| E12 | **The struck-through question isn't in the E2E.** A CSV can't strike text through, and the E2E has no .xlsx writer; the API's import tests cover `struckRetired`. | Adding an .xlsx writer to the web app's tests for one step isn't worth its weight. |
 
 ## What PR C built
 

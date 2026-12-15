@@ -2328,10 +2328,11 @@ const DECLS: Record<RouteKey, Decl> = {
       req: { method: 'GET', host: A, url: '/api/v1/catalogue/desk', cookie: regA.session },
       verify: (r) => {
         expectStatus(r, 200);
-        // Counts only, never a programme; the registrar records accreditation, so neither is null.
-        const d = json(r) as { accreditationEnding: number; accreditationNone: number };
-        expect(Object.keys(d).sort()).toEqual(['accreditationEnding', 'accreditationNone']);
-        expect([typeof d.accreditationEnding, typeof d.accreditationNone]).toEqual(['number', 'number']);
+        // Counts only, never a programme or an equivalence; the registrar records accreditation and approves equivalences
+        // (spec 0047 PR D2), so none is null.
+        const d = json(r) as { accreditationEnding: number; accreditationNone: number; equivalencesToDecide: number };
+        expect(Object.keys(d).sort()).toEqual(['accreditationEnding', 'accreditationNone', 'equivalencesToDecide']);
+        expect([typeof d.accreditationEnding, typeof d.accreditationNone, typeof d.equivalencesToDecide]).toEqual(['number', 'number', 'number']);
       },
     }),
   },

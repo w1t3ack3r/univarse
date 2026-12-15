@@ -28,7 +28,7 @@ describe('[W6] navigation from permissions and active products', () => {
     expect(hrefs(buildNav(scoped, [], ['core'], ['org.unit.view', 'identity.user.view']))).toEqual(['/workspace', '/workspace/structure']);
     expect(hrefs(buildNav(scoped, ['org.unit.view'], ['core']))).toContain('/workspace/structure');
     expect(hrefs(buildNav(scoped, [], ['core']))).toEqual(['/workspace']);
-    expect(NAV.filter((i) => i.unitScoped).map((i) => i.href)).toEqual(['/workspace/documents', '/workspace/staff', '/workspace/structure', '/workspace/programmes', '/workspace/imports']);
+    expect(NAV.filter((i) => i.unitScoped).map((i) => i.href)).toEqual(['/workspace/documents', '/workspace/staff', '/workspace/structure', '/workspace/programmes', '/workspace/courses', '/workspace/imports']);
   });
 
   it('[spec 0044 PR C] an item needing any of several permissions shows for each of them, on a unit too', () => {
@@ -40,9 +40,18 @@ describe('[W6] navigation from permissions and active products', () => {
 
   it('[spec 0047 PR D1] Programmes shows on a programme grant (a coordinator); a programme grant shows nothing else', () => {
     const coordinator = ['catalogue.accreditation.view', 'catalogue.course.view', 'catalogue.programme.view', 'org.unit.view', 'staff.profile.view'];
-    expect(hrefs(buildNav(NAV, [], ['core'], [], coordinator))).toEqual(['/workspace', '/workspace/programmes']);
+    expect(hrefs(buildNav(NAV, [], ['core'], [], coordinator))).toEqual(['/workspace', '/workspace/programmes', '/workspace/courses']);
     expect(hrefs(buildNav(NAV, [], ['core'], ['catalogue.programme.view']))).toEqual(['/workspace', '/workspace/programmes']);
-    expect(NAV.filter((i) => i.programmeScoped).map((i) => i.href)).toEqual(['/workspace/programmes']);
+    expect(NAV.filter((i) => i.programmeScoped).map((i) => i.href)).toEqual(['/workspace/programmes', '/workspace/courses']);
+  });
+
+  it('[spec 0047 PR D2] Courses shows to anyone who reads courses somewhere; Imports to those who manage programmes or courses', () => {
+    expect(hrefs(buildNav(NAV, [], ['core'], ['catalogue.course.view']))).toEqual(['/workspace', '/workspace/courses']);
+    expect(hrefs(buildNav(NAV, ['catalogue.course.view'], ['core']))).toEqual(['/workspace', '/workspace/courses']);
+    const imports = NAV.filter((i) => i.href === '/workspace/imports');
+    expect(hrefs(buildNav(imports, [], ['core'], ['catalogue.course.manage']))).toEqual(['/workspace/imports']);
+    expect(hrefs(buildNav(imports, ['catalogue.programme.manage'], ['core']))).toEqual(['/workspace/imports']);
+    expect(hrefs(buildNav(imports, ['catalogue.course.view'], ['core']))).toEqual([]);
   });
 
   it('[spec 0044 PR C] Staff shows to a viewer on a unit (an HOD), never to someone without the permission', () => {

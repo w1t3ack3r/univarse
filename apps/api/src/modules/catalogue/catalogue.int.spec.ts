@@ -797,16 +797,16 @@ describe('[D1] the desk and what needs attention (the screens)', () => {
 
     expect(await flagged(i, 'ACCREDITATION_ENDING')).toEqual([ending.id, ended.id, phasing.id].sort());
     expect(await flagged(i, 'ACCREDITATION_NONE')).toEqual([none.id]);
-    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 1 });
+    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 1, equivalencesToDecide: null });
     expect([planned.status, later.id]).not.toContain('ACTIVE');
 
     // An HOD sees their own department's, and acts on none of them; a lecturer gets nothing; neither is told a count.
     const hod = await person(i, 'HOD', i.units.phy);
     expect(await flagged(i, 'ACCREDITATION_ENDING', hod.session)).toEqual([ended.id, phasing.id].sort());
     expect(await flagged(i, 'ACCREDITATION_NONE', hod.session)).toEqual([]);
-    expect(await desk(i, hod.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
+    expect(await desk(i, hod.session)).toEqual({ accreditationEnding: null, accreditationNone: null, equivalencesToDecide: null });
     const lecturer = await person(i, 'LECTURER', i.units.csc);
-    expect(await desk(i, lecturer.session)).toEqual({ accreditationEnding: null, accreditationNone: null });
+    expect(await desk(i, lecturer.session)).toEqual({ accreditationEnding: null, accreditationNone: null, equivalencesToDecide: null });
     expect(await flagged(i, 'ACCREDITATION_ENDING', lecturer.session)).toEqual([]);
 
     // An institution's own role may record in one department and read everywhere: the desk counts what its lists show.
@@ -827,11 +827,11 @@ describe('[D1] the desk and what needs attention (the screens)', () => {
     });
     const splitDesk = await desk(i, split.session);
     expect([splitDesk.accreditationEnding, splitDesk.accreditationNone]).toEqual([(await flagged(i, 'ACCREDITATION_ENDING', split.session)).length, (await flagged(i, 'ACCREDITATION_NONE', split.session)).length]);
-    expect(splitDesk).toEqual({ accreditationEnding: 3, accreditationNone: 1 });
+    expect(splitDesk).toEqual({ accreditationEnding: 3, accreditationNone: 1, equivalencesToDecide: null });
 
     // Recording a current decision clears it; another institution's registrar sees none of these.
     ok(await record(i, none.id, { validTo: daysAhead(800) }), 201);
-    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 0 });
+    expect(await desk(i, i.admin)).toEqual({ accreditationEnding: 3, accreditationNone: 0, equivalencesToDecide: null });
     expect(await flagged(poly, 'ACCREDITATION_ENDING')).not.toContain(ending.id);
   });
 });
