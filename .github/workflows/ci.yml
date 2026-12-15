@@ -165,7 +165,7 @@ jobs:
 
   build-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 55 # spec 0013 adds two image builds and their checks; a green run takes 32 to 40 minutes
+    timeout-minutes: 75 # a green run takes 49 to 51 minutes (2026-12-15); at 55, a slow runner cancelled a green run
     services:
       postgres:
         image: postgres:18
