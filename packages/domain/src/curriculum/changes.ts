@@ -70,8 +70,8 @@ export function contentChanges(before: Contents, after: Contents): ContentChange
   const rulesChanged = [...new Set([...rWas.keys(), ...rNow.keys()])].sort().flatMap((k) => {
     const b = rWas.get(k) ?? null;
     const a = rNow.get(k) ?? null;
-    if (b && a && canonical(b.condition) === canonical(a.condition)) return [];
-    const r = (a ?? b)!;
+    const r = a ?? b;
+    if (r === null || (b && a && canonical(b.condition) === canonical(a.condition))) return [];
     return [{ courseId: r.courseId, kind: r.kind, before: b, after: a }];
   });
 

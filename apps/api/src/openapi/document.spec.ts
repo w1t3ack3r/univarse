@@ -362,7 +362,7 @@ describe('[OA4] every response, including every error', () => {
 describe('[OA5][OA6] headers, cookies, ETags, binary and empty responses', () => {
   it('[OA6] 204 responses document no content', () => {
     for (const { op } of ops) expect(responses(op)['204']?.content, op.operationId).toBeUndefined();
-    expect(ids((o) => '204' in responses(o))).toEqual(['confirmActivation', 'confirmContactChange', 'confirmContactCorrection', 'confirmPasswordReset', 'deleteFile', 'deleteImportMapping', 'dismissNotice', 'logout', 'undoContactChange']);
+    expect(ids((o) => '204' in responses(o))).toEqual(['confirmActivation', 'confirmContactChange', 'confirmContactCorrection', 'confirmPasswordReset', 'deleteCurriculum', 'deleteFile', 'deleteImportMapping', 'dismissNotice', 'logout', 'undoContactChange']);
   });
 
   it('[OA6] the download is binary: PDF, PNG or JPEG, attachment, verified length, sandboxed', () => {

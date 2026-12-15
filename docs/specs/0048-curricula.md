@@ -201,6 +201,25 @@ Every write is audited, with its outbox event, in its own transaction. Out of sc
 - [12](../12-testing-strategy.md): the E2E and the pilot's import test.
 - [18](../18-roadmap.md): P2-S5.
 
+## Decisions made while building
+
+**PR A (awaiting the owner's approval):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A1 | **A version's contents are written whole,** in one `PUT /curricula/{id}/contents`, instead of four separate routes for entries, groups, rules and requirements. | An elective names its group and a rule names an entry: written apart, a half-saved state would break those links. One write is checked whole and is never half done. |
+| A2 | **An elective names its group when it's saved,** not only at submission (Q15 listed it there). | The database holds the link (a foreign key), so an elective outside every group can't exist even in a draft. The editor adds electives inside a group. |
+| A3 | **A level is stored by its position** in the qualification's labels (1 for 100 Level), never by its label or its row. | A label can be renamed in Academic settings; the position stays. |
+| A4 | The **Management (read-only)** role reads curricula, as it reads the catalogue. Q23 didn't list it. | It's the read-only role for the institution's leadership. |
+| A5 | **"Current"** (the version new students get now) takes the cohort being admitted today, with a session starting in September `[VERIFY]`, until S6 makes sessions. | Only a mark on the page; nothing is decided by it. The same default as S4's E6. |
+| A6 | **The special period types** (SIWES, Teaching Practice, summer…) are read from the institution's profile snapshot until S6 projects them into a table. An institution without a profile has only semesters. | They exist only in the snapshot today (spec 0041). |
+| A7 | **"Copied from" is the source's id, not a foreign key.** A never-submitted draft can be deleted after it was copied; its copies then show no source. | A foreign key would stop that deletion, or, with the tenant in the key, clear more than the link. |
+| A8 | **Only the tables' owner deletes a version that was submitted,** and its contents: the purge (spec 0038) and the tests' cleanup, which run as the migrator. Every other role, the app's included, is refused by the trigger. | An institution's purge must remove everything; nothing else may remove a submitted curriculum. |
+| A9 | **The app's role updates only a version's terms and state, and an entry's course as published.** Contents are replaced (deleted and written again), never updated in place. | Fewer columns the app can change means fewer ways round the triggers; it also keeps the isolation sweep's guarantees. |
+| A10 | **While a version is approved, each entry takes its course's code, title and units once,** and nothing else changes: the trigger's one exception, for PR B's publishing. | Q10's snapshot is written in the same transaction as publishing, before the version becomes published and nothing may change. |
+| A11 | **A rule may name a course outside the version**, checked only against the catalogue. A prerequisite taught later than its course is a warning, not an error. | Q13: a Mathematics prerequisite for a Computer Science course is normal. |
+| A12 | **The route sweep knows an Academics route:** on a host whose institution lacks Academics, it answers 404 before any credential is read (ADR-020; the product guard runs ahead of authentication). | Curricula are the first routes outside Core. |
+
 ## Out of scope
 
 - Binding a student to a version, and moving one between versions (Phase 4, spec 0040 Q4).

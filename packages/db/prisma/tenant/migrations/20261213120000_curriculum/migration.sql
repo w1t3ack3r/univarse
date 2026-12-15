@@ -273,8 +273,11 @@ BEGIN
     RAISE EXCEPTION '%: a row stays in its version', TG_TABLE_NAME USING ERRCODE = 'check_violation';
   END IF;
   SELECT v."status" INTO v_status FROM "curriculum_version" v WHERE v."tenant_id" = row_tenant AND v."id" = row_version;
-  IF v_status IS NULL AND TG_OP = 'DELETE' THEN
-    RETURN OLD;
+  -- No version this institution can see: row-level security refuses another institution's row, and the foreign key a version
+  -- that doesn't exist (a BEFORE trigger runs ahead of both, so it mustn't answer for them). A cascade from a deleted version
+  -- passes too: its own guard decided.
+  IF v_status IS NULL THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   END IF;
   IF v_status IN ('DRAFT', 'RETURNED') THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -306,7 +309,9 @@ GRANT UPDATE ("label", "cohort", "edition", "notes", "status", "submitted_at", "
 GRANT UPDATE ("published_code", "published_title", "published_units") ON curriculum_entry TO univarse_app;
 
 -- Q21, Q23: reading and preparing, for the seeded system roles (packages/contracts' SYSTEM_ROLE_PERMISSIONS says the same).
--- Deciding, publishing and the chain come with PR B.
+-- Deciding, publishing and the chain come with PR B. FORCE RLS binds the owner too, so it's lifted for this statement and
+-- restored below in the same transaction (as the staff and catalogue migrations did).
+ALTER TABLE "role" NO FORCE ROW LEVEL SECURITY;
 UPDATE "role" r
 SET "permissions" = r."permissions" || ARRAY(SELECT p FROM unnest(g.add) AS p WHERE NOT (p = ANY (r."permissions"))), "updated_at" = CURRENT_TIMESTAMP
 FROM (VALUES
@@ -319,5 +324,6 @@ FROM (VALUES
   ('MANAGEMENT_VIEWER', ARRAY['curriculum.version.view']::text[])
 ) AS g(key, add)
 WHERE r."key" = g.key AND r."is_system" AND NOT (g.add <@ r."permissions");
+ALTER TABLE "role" FORCE ROW LEVEL SECURITY;
 
 COMMIT;

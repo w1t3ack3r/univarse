@@ -108,7 +108,9 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **Phasing out** | A programme that admits no one while its students finish; closed afterwards, and kept (spec 0047 Q10) | `ProgrammeStatus` |
 | **Accreditation record / standing** | What a regulator decided, as the institution entered it: never edited, voided once if it was a mistake / where the records leave a programme on a day, worked out and never stored (spec 0047 Q14, T47) | `AccreditationRecord`, `standingOn` |
 | **Programme Coordinator** | The first office held on a programme. Its role covers that programme only (spec 0047 Q22, Q26) | `PROGRAMME_COORDINATOR` |
-| **Curriculum version** | A programme's curriculum for an admission cohort: immutable once published; a change is a new version | `CurriculumVersion` |
+| **Curriculum version** | A programme's curriculum for an admission cohort and the ones after it, until a newer one: immutable once published; a change is a new version | `CurriculumVersion` |
+| **Curriculum entry** | A course in a curriculum, at a level and a period, as compulsory, required (set for every programme: General Studies) or elective | `CurriculumEntry` |
+| **Elective group** | A level and period's electives, with how many courses or units to choose | `CurriculumGroup` |
 | **Course** | One body of learning with one code for ever (`CSC 101`), whoever uses it. Retired, never deleted ([spec 0047](specs/0047-programmes-and-courses.md) Q15) | `Course` |
 | **Course tag** | What kind of course it is (General Studies, Practical, SIWES). Never core or elective, which is the curriculum's to say (spec 0047 Q16) | `CourseTag` |
 | **Equivalence** | An approved decision that courses count for one another (one to one, one to several, several to one), both ways unless it says one way, from a session; never inferred from names or from two others (spec 0047 Q19) | `CourseEquivalence` |

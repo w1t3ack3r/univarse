@@ -526,6 +526,15 @@ const ownCreate = (url: string, as: () => Promise<string> | string, body: () => 
     },
   }),
 });
+// Spec 0048: curricula, Academics'. An HOD of the sweep's own department prepares them; the marker version is published
+// (by the tables' owner, as PR B's publishing will) so the Registrar, who only reads published ones, sees it. B's marker is
+// written directly: B has no Academics.
+let curA: Person;
+const cur = { programme: '', published: '', versionB: '', labelB: `Z${run}` };
+const sweepCurriculum = async () => made('/api/v1/curricula', curA.session, { programmeId: cur.programme, cohort: '2025/2026' });
+const curriculumBody = () => ({ programmeId: cur.programme, cohort: '2025/2026' });
+const EMPTY_CONTENTS = { entries: [], groups: [], rules: [], requirements: [] };
+
 /** One entry of an academic list, the sweep's own, archived (or not offered) from the start. */
 const listWrite = (list: string, body: (key: string) => object): Decl => ({
   auth: 'session',
@@ -596,6 +605,11 @@ interface Decl {
    * ignored). Must match the contract: set exactly where the OpenAPI document has query parameters (checked below).
    */
   strictQuery?: boolean;
+  /**
+   * Spec 0048 (ADR-020): an Academics route. B has no Academics, and a product that's off answers 404 before any credential
+   * is read (ProductGuard runs ahead of AccessGuard), so on B's host the RS2 probe is 404, not 401.
+   */
+  academics?: true;
 }
 
 const expectStatus = (res: InjectResult, status: number) => {
@@ -2406,6 +2420,37 @@ const DECLS: Record<RouteKey, Decl> = {
   'POST /api/v1/equivalences/:id/propose-end': ownWrite('POST', 'equivalences/:id/propose-end', approved, () => regA.session, { endsFrom: '2027/2028', reason: 'Replaced' }, { status: 'APPROVED', endsFrom: null, version: 2 }, '"v1"'),
   'POST /api/v1/equivalences/:id/approve': ownWrite('POST', 'equivalences/:id/approve', sweepEquivalence, catSession, approval, { status: 'APPROVED', approval, version: 1 }),
   'POST /api/v1/equivalences/:id/reject': ownWrite('POST', 'equivalences/:id/reject', sweepEquivalence, catSession, { reason: 'Not the same' }, { status: 'REJECTED', version: 1 }),
+  'GET /api/v1/curricula': { ...ownList('/api/v1/curricula', () => `/api/v1/curricula?programmeId=${cur.programme}`, () => cur.published, () => [cur.versionB, cur.labelB]), academics: true },
+  'GET /api/v1/curricula/for': { ...ownRead(() => `/api/v1/curricula/for?programmeId=${cur.programme}&cohort=2030%2F2031`, '/api/v1/curricula/for', () => ({ curriculum: { id: cur.published } }), true), academics: true },
+  'GET /api/v1/curricula/:id': { ...ownRead(() => `/api/v1/curricula/${cur.published}`, '/api/v1/curricula/:id', () => ({ id: cur.published, status: 'PUBLISHED', checks: null })), academics: true },
+  'GET /api/v1/curricula/:id/changes': { ...ownRead(() => `/api/v1/curricula/${cur.published}/changes`, '/api/v1/curricula/:id/changes', () => ({ from: null })), academics: true },
+  'POST /api/v1/curricula': { ...ownCreate('/api/v1/curricula', () => curA.session, curriculumBody, { programmeId: randomUUID(), cohort: '2025/2026' }, { status: 'DRAFT', cohort: '2025/2026' }), academics: true },
+  'POST /api/v1/curricula/:id/copy': {
+    academics: true,
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/curricula/${randomUUID()}/copy`, ...(cookie ? { cookie } : {}), body: { cohort: '2026/2027' }, headers: { 'idempotency-key': randomUUID() } }),
+    prepare: () => ({
+      req: { method: 'POST', host: A, url: `/api/v1/curricula/${cur.published}/copy`, cookie: curA.session, body: { cohort: '2026/2027' }, headers: { 'idempotency-key': randomUUID() } },
+      verify: (r) => {
+        expectStatus(r, 201);
+        expect(json(r)).toMatchObject({ status: 'DRAFT', copiedFrom: { id: cur.published } });
+      },
+    }),
+  },
+  'PATCH /api/v1/curricula/:id': { ...ownWrite('PATCH', 'curricula/:id', sweepCurriculum, () => curA.session, { notes: 'Changed' }, { notes: 'Changed', version: 1 }), academics: true },
+  'PUT /api/v1/curricula/:id/contents': { ...ownWrite('PUT', 'curricula/:id/contents', sweepCurriculum, () => curA.session, EMPTY_CONTENTS, { entries: [], version: 1 }), academics: true },
+  'DELETE /api/v1/curricula/:id': {
+    academics: true,
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'DELETE', host: A, url: `/api/v1/curricula/${randomUUID()}`, ...(cookie ? { cookie } : {}), headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const id = await sweepCurriculum();
+      return { req: { method: 'DELETE', host: A, url: `/api/v1/curricula/${id}`, cookie: curA.session, headers: { 'if-match': '"v0"' } }, verify: (r) => expectStatus(r, 204) };
+    },
+  },
   'GET /api/v1/accreditation': {
     auth: 'session',
     classes: ['collection'],
@@ -2556,6 +2601,23 @@ beforeAll(async () => {
   const courseB = () => inB('/api/v1/courses', { ...courseBody(), title: crs.titleB, ownerId: org.unitB });
   crs.courseB = await courseB();
   crs.equivalenceB = await inB('/api/v1/equivalences', { passed: [crs.courseB], countsAs: [await courseB()], oneWay: false, appliesFrom: '2025/2026', reason: crs.titleB });
+  // Spec 0048: an HOD of the sweep's own department, a programme of its own, and a published marker version.
+  curA = await mfaPerson('A', 'HOD');
+  const owner = forTenant(tenantMigrator, tenant.A);
+  // Grants are never edited (spec 0044), so the HOD gets a second one, on the sweep's own department.
+  const hodRole = await owner.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.A, key: 'HOD' } }, select: { id: true } });
+  await owner.roleAssignment.create({ data: { tenantId: tenant.A, userId: curA.id, roleId: hodRole.id, scopeType: 'ORG_UNIT', scopeId: stf.dept }, select: { id: true } });
+  cur.programme = await sweepProgramme();
+  cur.published = await sweepCurriculum();
+  await owner.curriculumVersion.update({ where: { id: cur.published }, data: { status: 'IN_REVIEW', submittedAt: new Date() }, select: { id: true } });
+  await owner.curriculumVersion.update({ where: { id: cur.published }, data: { status: 'APPROVED' }, select: { id: true } });
+  await owner.curriculumVersion.update({ where: { id: cur.published }, data: { status: 'PUBLISHED', publishedAt: new Date() }, select: { id: true } });
+  cur.versionB = (
+    await forTenant(tenantMigrator, tenant.B).curriculumVersion.create({
+      data: { tenantId: tenant.B, programmeId: cat.programmeB, label: cur.labelB, cohort: '2025/2026', createdById: randomUUID() },
+      select: { id: true },
+    })
+  ).id;
 
   // Keyed markers: A's setting through the API, B's directly (B has no Academics, so no API for it).
   const cookie = await stepUp(regA);
@@ -2581,6 +2643,8 @@ afterAll(async () => {
     const mine = { name: { startsWith: name } };
     const d = forTenant(tenantMigrator, tenant[t]);
     const title = t === 'A' ? crs.title : crs.titleB;
+    // Spec 0048: curricula first (their entries name courses), by the tables' owner, which alone deletes a published one.
+    await d.curriculumVersion.deleteMany({ where: { programme: mine } });
     await d.courseEquivalence.deleteMany({ where: { courses: { some: { course: { title } } } } });
     await d.course.deleteMany({ where: { title } });
     await d.programme.updateMany({ where: mine, data: { status: 'CLOSED' } });
@@ -2756,6 +2820,13 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'POST /api/v1/equivalences/:id/propose-end': { role: 'REGISTRAR', body: { endsFrom: '2027/2028', reason: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/equivalences/:id/approve': { role: 'REGISTRAR', stepUp: true, body: approval, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/equivalences/:id/reject': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    // Spec 0048: an HOD holds both curriculum permissions somewhere, so these reach the use case's 404.
+    'GET /api/v1/curricula/:id': { role: 'HOD' },
+    'GET /api/v1/curricula/:id/changes': { role: 'HOD' },
+    'PATCH /api/v1/curricula/:id': { role: 'HOD', body: { notes: 'x' }, headers: { 'if-match': '"v0"' } },
+    'PUT /api/v1/curricula/:id/contents': { role: 'HOD', body: EMPTY_CONTENTS, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/copy': { role: 'HOD', body: { cohort: '2026/2027' }, headers: { 'idempotency-key': randomUUID() } },
+    'DELETE /api/v1/curricula/:id': { role: 'HOD', headers: { 'if-match': '"v0"' } },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 
@@ -2836,7 +2907,7 @@ describe('[RS2] credentials by kind, exact answers', () => {
     const missing = await send(skel());
     expect([missing.statusCode, json(missing).code]).toEqual([401, 'auth.unauthenticated']);
     const crossHost = await send({ ...skel(adminA.session), host: B });
-    expect([crossHost.statusCode, json(crossHost).code]).toEqual([401, 'auth.unauthenticated']);
+    expect([crossHost.statusCode, json(crossHost).code]).toEqual(DECLS[route]!.academics ? [404, 'resource.not_found'] : [401, 'auth.unauthenticated']);
     count('RS2 credential probes');
   });
 

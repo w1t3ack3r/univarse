@@ -91,7 +91,7 @@ export const CURRICULUM_LIMITS = Object.freeze({
 // ─── Versions (Q3, Q4)
 
 /** `2025.1`: digits, a dot, digits; or anything the institution already uses, letters, digits, dots, hyphens. */
-const LABEL = /^[A-Za-z0-9][A-Za-z0-9.\-]{0,19}$/;
+const LABEL = /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/;
 
 export function versionLabelProblem(label: string): CurriculumProblem | null {
   return LABEL.test(label) ? null : curriculumProblem('curriculum.label_invalid', 'Give the version a label of letters, digits, dots and hyphens, such as 2025.1.');

@@ -249,7 +249,7 @@ export class CurriculaService {
       return {
         from: from ? { id: from.id, label: from.label, cohort: from.cohort } : null,
         added: c.added.map((e) => entry(e, v)),
-        removed: c.removed.map((e) => entry(e, from!)),
+        removed: from ? c.removed.map((e) => entry(e, from)) : [],
         moved: c.moved.map((m) => ({ course: course(m.courseId, v), before: placement(m.before), after: placement(m.after) })),
         groupsAdded: c.groupsAdded.map(group),
         groupsRemoved: c.groupsRemoved.map(group),
@@ -300,14 +300,13 @@ export class CurriculaService {
         programmeId: p.id,
         label,
         cohort: body.cohort,
-        edition: null,
+        // The source's edition; a copy that follows a newer one is changed by its preparer.
+        edition: source.edition,
         notes: body.notes ?? null,
         copiedFromId: source.id,
         createdById: actor.userId,
         creationKey,
       });
-      // The edition is the source's; a copy may follow a newer one, which the preparer sets.
-      if (source.edition !== null) await tx.curriculumVersion.update({ where: { id: newId }, data: { edition: source.edition }, select: { id: true } });
       await this.writeContents(tx, tenantId, newId, contentsOf(source));
       await this.record(tx, tenantId, actor, 'curriculum.version.copied', newId, null, { programmeId: p.id, label, cohort: body.cohort, copiedFrom: source.id }, meta);
       return { view: await this.toView(tx, tenant, actor, await this.find(tx, newId), p), replayed: false };
@@ -315,7 +314,7 @@ export class CurriculaService {
   }
 
   async update(tenant: TenantContext, actor: Actor, id: string, expected: number, body: UpdateCurriculum, meta: SessionMeta) {
-    return this.change(tenant, actor, id, expected, async (tx, v, p) => {
+    return this.change(tenant, actor, id, expected, async (tx, v) => {
       if (body.cohort !== undefined) check(cohortProblem(body.cohort));
       if (body.label !== undefined) check(versionLabelProblem(body.label));
       const data = {
@@ -331,7 +330,6 @@ export class CurriculaService {
         throw err;
       }
       await this.record(tx, tenant.tenantId, actor, 'curriculum.version.changed', v.id, { label: v.label, cohort: v.cohort, edition: v.edition, notes: v.notes }, data, meta);
-      void p;
     });
   }
 
@@ -474,7 +472,7 @@ export class CurriculaService {
       });
     }
     if (c.rules.length > 0) {
-      await tx.curriculumRule.createMany({ data: c.rules.map((r) => ({ tenantId, versionId, courseId: r.courseId, kind: r.kind, condition: r.condition as unknown as TenantModels.Prisma.InputJsonValue })) });
+      await tx.curriculumRule.createMany({ data: c.rules.map((r) => ({ tenantId, versionId, courseId: r.courseId, kind: r.kind, condition: r.condition })) });
     }
     if (c.requirements.length > 0) {
       await tx.curriculumRequirement.createMany({
@@ -562,7 +560,7 @@ export class CurriculaService {
 
   private async toView(tx: TenantTx, tenant: TenantContext, actor: Actor, v: Loaded, p: CurriculumProgramme) {
     const prepare = holds(actor, PREPARE, p.context);
-    const editable = EDITABLE_STATES.includes(v.status as CurriculumState);
+    const editable = EDITABLE_STATES.includes(v.status);
     const [facts, periodTypes, current, sources, creator] = await Promise.all([
       this.facts(tx, [v]),
       this.profile.specialPeriodTypes(tx),
