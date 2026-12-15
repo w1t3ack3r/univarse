@@ -55,7 +55,7 @@ flowchart LR
 
 - **Images ([spec 0013](specs/0013-container-images-scan-sign.md), [ADR-030](19-decision-log.md)):**
   - **In CI:** the read-only `build-test` job builds the API/worker and web images once. It verifies the base image's upstream signature, inspects the images, runs the Trivy gates (zero HIGH/CRITICAL, fixed or not; secrets; misconfiguration), produces SBOMs, and runs the hardened smoke run and the browser journeys against the containers.
-    - **Its time limit is 55 minutes** (2026-11-30). A green run takes 32 to 40 minutes, depending on the runner; at 40, slow runners were cancelling green runs.
+    - **Its time limit is 75 minutes** (2026-12-15). A green run takes 49 to 51 minutes, depending on the runner; at 55, a slow runner cancelled a green run in its last step (the image E2E). It was 40 until 2026-11-30, when slow runners cancelled green runs the same way.
     - **The smoke run fails fast** (`tools/images/smoke.mjs`, 2026-11-30):
       - every `docker` call has a 60-second limit;
       - each phase prints a line with the time so far;
