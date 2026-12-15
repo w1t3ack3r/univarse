@@ -219,8 +219,9 @@ Every write is audited, with its outbox event, in its own transaction. Out of sc
 | A10 | **While a version is approved, each entry takes its course's code, title and units once,** and nothing else changes: the trigger's one exception, for PR B's publishing. | Q10's snapshot is written in the same transaction as publishing, before the version becomes published and nothing may change. |
 | A11 | **A rule may name a course outside the version**, checked only against the catalogue. A prerequisite taught later than its course is a warning, not an error. | Q13: a Mathematics prerequisite for a Computer Science course is normal. |
 | A12 | **The route sweep knows an Academics route:** on a host whose institution lacks Academics, it answers 404 before any credential is read (ADR-020; the product guard runs ahead of authentication). | Curricula are the first routes outside Core. |
+| A13 | **CI's `build-test` job has a 75-minute limit,** up from 55 (docs/13). | A green run now takes 49 to 51 minutes; at 55, a slow runner cancelled this PR's green run in its last step. |
 
-**PR B (for the owner's approval):**
+**PR B (approved by the owner on 2026-12-15):**
 
 | # | Decision | Why |
 | --- | --- | --- |
