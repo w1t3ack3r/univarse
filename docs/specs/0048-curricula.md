@@ -203,7 +203,7 @@ Every write is audited, with its outbox event, in its own transaction. Out of sc
 
 ## Decisions made while building
 
-**PR A (awaiting the owner's approval):**
+**PR A (approved by the owner on 2026-12-15):**
 
 | # | Decision | Why |
 | --- | --- | --- |
