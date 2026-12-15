@@ -25,7 +25,11 @@ const db = new ScratchDatabase(process.env.TENANT_POOL_01_MIGRATOR_URL ?? '');
 const TYPES: readonly (readonly [TemplateId, string])[] = [['university', randomUUID()], ['polytechnic', randomUUID()], ['college-of-education', randomUUID()]];
 const [OWN_OFFICE, NO_OFFICES, NO_PROFILE] = [randomUUID(), randomUUID(), randomUUID()];
 const NEW_ROLE = 'PROGRAMME_COORDINATOR';
-const permissionsOf = (key: string) => [...new Set([...(SYSTEM_ROLE_PERMISSIONS[key] ?? []), ...EVERY_ROLE_PERMISSIONS])].sort();
+/**
+ * What the code seeds a role with, less what a later migration gives: this test runs the catalogue's migration alone, and
+ * spec 0048's curriculum permissions come with its own migrations (tested in curriculum-migration.int.spec.ts).
+ */
+const permissionsOf = (key: string) => [...new Set([...(SYSTEM_ROLE_PERMISSIONS[key] ?? []), ...EVERY_ROLE_PERMISSIONS])].filter((p) => !p.startsWith('curriculum.')).sort();
 
 /** An institution as the release before left it. */
 async function institution(t: string, template: TemplateId | null, office: { key: string; name: string } | null) {
