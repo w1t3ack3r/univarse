@@ -7,8 +7,8 @@
 ARG BUILD_IMAGE=debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f
 ARG RUNTIME_IMAGE=gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75
 # Upstream publishes a SHA-256 per release and no signature; this pin is the reviewed tarball.
-ARG PGBOUNCER_VERSION=1.26.1
-ARG PGBOUNCER_SHA256=00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9
+ARG PGBOUNCER_VERSION=1.26.2
+ARG PGBOUNCER_SHA256=bc3c7241160cda1648d34a89bea317b2a0be5db0a276b4232b4a880d603956d7
 
 # Spec 0024: two Checkov checks, by design (tools/security/exceptions.mjs requires each reason).
 # checkov:skip=CKV_DOCKER_2: distroless runtime (no shell). It is proved by use: the deploy runs the ledger recovery and the smoke check through it, and stack:pools reads it

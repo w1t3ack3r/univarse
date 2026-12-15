@@ -83,7 +83,7 @@ Gotenberg, ClamAV, Caddy, Valkey, SeaweedFS: official images **pinned by digest*
 - **Anything without a package record has an inventory entry with a CPE.** `tools/images/pgbouncer-inventory.mjs` writes a CycloneDX inventory from the final image (by ID): every regular file hashed, the base validated byte for byte against the pinned base image, and only the expected additions allowed.
 - **The inventory is tied to the build:** the binary's hash and the versions it reports must equal the inventory's.
 - **Scanner responsibility is fixed by provenance, never by whichever scanner reports less.** Genuine Debian packages are gated by Trivy. The source-built component is gated by Grype's CPE match against a freshness-checked database (`tools/images/pgbouncer-grype-gate.mjs`). Both fail on HIGH/CRITICAL, and severity disagreements are disclosed.
-- **Coverage controls** prove the gate catches what it should: a known-vulnerable version, lying metadata, edited inventories, and database failures. A check also fails when upstream publishes a newer release than the pin, as happened with PgBouncer 1.26.1, a security release (spec 0017 revision 5).
+- **Coverage controls** prove the gate catches what it should: a known-vulnerable version, lying metadata, edited inventories, and database failures. A check also fails when upstream publishes a newer release than the pin, as happened with PgBouncer 1.26.1 and 1.26.2, both security releases (spec 0017 revisions 5 and 6).
 
 ## 3. Build pipeline: scan, SBOM, sign, attest
 
