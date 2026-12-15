@@ -587,3 +587,51 @@ describe('[12] equivalences (Q19, Q20)', () => {
     expect(await list(head, `?limit=1&cursor=${page.page.nextCursor}`)).toEqual([done]);
   });
 });
+
+describe('[D2] what waits for someone’s decision (the desk)', () => {
+  it('counts what its list shows: someone else’s proposal, of an equivalence or its end, to those who approve', async () => {
+    const i = await institution('university');
+    const [head, first, second, lecturer] = [await person(i, 'HOD', i.units.csc), await person(i, 'REGISTRAR'), await person(i, 'REGISTRAR'), await person(i, 'LECTURER', i.units.csc)];
+    const course = async () => (await made(i)).id as string;
+    const propose = async (cookie: string) =>
+      ok(await call(i.host, 'POST', '/api/v1/equivalences', { cookie, headers: key(), body: { passed: [await course()], countsAs: [await course()], oneWay: false, appliesFrom: '2025/2026', reason: 'Renumbered' } }), 201).body
+        .id as string;
+    async function act(id: string, what: 'approve' | 'propose-end' | 'withdraw', body: Body | undefined, cookie: string) {
+      const { version } = await db(i).courseEquivalence.findUniqueOrThrow({ where: { id }, select: { version: true } });
+      return ok(await call(i.host, 'POST', `/api/v1/equivalences/${id}/${what}`, { cookie, ...(body ? { body } : {}), headers: { 'if-match': `"v${String(version)}"` } }));
+    }
+    const toDecide = async (p: Person) => (ok(await read(i, 'equivalences?show=TO_DECIDE&limit=100', p.session)).body.data as { id: string; can: { decide: boolean } }[]);
+    const desk = async (p: Person) => ok(await read(i, 'catalogue/desk', p.session)).body.equivalencesToDecide as number | null;
+    const agree = async (p: Person) => {
+      const rows = await toDecide(p);
+      expect(rows.every((r) => r.can.decide)).toBe(true);
+      expect(await desk(p)).toBe(rows.length);
+      return rows.map((r) => r.id).sort();
+    };
+
+    const byHead = await propose(head.session);
+    const byFirst = await propose(first.session);
+    // Each registrar is shown what someone else proposed, and never their own; the count and the list agree.
+    expect(await agree(first)).toEqual([byHead]);
+    expect(await agree(second)).toEqual([byHead, byFirst].sort());
+    // Those who don't approve are shown nothing and told no count.
+    expect([await toDecide(head), await desk(head)]).toEqual([[], null]);
+    expect([await toDecide(lecturer), await desk(lecturer)]).toEqual([[], null]);
+
+    // Decided, it's off the list; a proposed end of it is back on; withdrawn, it's gone.
+    await act(byHead, 'approve', { body: 'Senate', decidedOn: today(), reference: null }, first.session);
+    expect(await agree(second)).toEqual([byFirst]);
+    await act(byHead, 'propose-end', { endsFrom: '2027/2028', reason: 'Replaced' }, head.session);
+    expect(await agree(first)).toEqual([byHead]);
+    await act(byFirst, 'withdraw', undefined, first.session);
+    expect(await agree(second)).toEqual([byHead]);
+
+    // Another institution's registrar sees none of it: their session isn't this institution's, and their own list and
+    // count leave it out.
+    refused(await read(i, 'equivalences?show=TO_DECIDE', registrar.session), 401, 'auth.unauthenticated');
+    refused(await read(i, 'catalogue/desk', registrar.session), 401, 'auth.unauthenticated');
+    const theirs = ok(await read(uni, 'equivalences?show=TO_DECIDE&limit=100', registrar.session)).body.data as { id: string }[];
+    expect(theirs.map((r) => r.id)).not.toContain(byHead);
+    expect(ok(await read(uni, 'catalogue/desk', registrar.session)).body.equivalencesToDecide).toBe(theirs.length);
+  });
+});

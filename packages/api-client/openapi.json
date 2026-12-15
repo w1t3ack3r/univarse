@@ -10686,11 +10686,24 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "equivalencesToDecide": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "accreditationEnding",
-                    "accreditationNone"
+                    "accreditationNone",
+                    "equivalencesToDecide"
                   ],
                   "additionalProperties": false
                 }
@@ -18091,11 +18104,12 @@
             "name": "show",
             "in": "query",
             "required": false,
-            "description": "Waiting for a decision; approved and not ended; ended from a session; rejected or withdrawn. Left out: all but the last.",
+            "description": "Waiting for a decision; waiting for yours (someone else’s proposal, and you approve: PR D2); approved and not ended; ended from a session; rejected or withdrawn. Left out: all but those turned down or withdrawn.",
             "schema": {
               "type": "string",
               "enum": [
                 "WAITING",
+                "TO_DECIDE",
                 "APPROVED",
                 "ENDED",
                 "TURNED_DOWN"

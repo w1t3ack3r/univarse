@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'r
 import { useStepUp } from '@/components/StepUp';
 import { ApiError, client, unwrap } from '@/lib/client-api';
 import { allowedChildTypes, ancestorsOf, moveTargets, subtreeIds, type Tree } from './tree';
+import { UnitCatalogue } from './UnitCatalogue';
 import { UnitPeople } from './UnitPeople';
 import {
   CHANGE_WORD,
@@ -56,6 +57,8 @@ interface Props {
   flash?: string | null | undefined;
   /** Spec 0044 Q20: the person may see staff somewhere, so the panel asks for the unit's Leadership and Staff. */
   canSeeStaff?: boolean;
+  /** Spec 0047 PR D2: the person reads programmes or courses, so the unit panel lists the unit's (reading isn't scoped, Q24). */
+  canSeeCatalogue?: { programmes: boolean; courses: boolean };
 }
 
 const ifMatch = (v: UnitView) => ({ 'If-Match': `"v${String(v.version)}"` });
@@ -83,6 +86,7 @@ export function UnitPanel({
   onChanged,
   flash,
   canSeeStaff = false,
+  canSeeCatalogue = { programmes: false, courses: false },
 }: Props) {
   const [view, setView] = useState<UnitView | null>(null);
   const [history, setHistory] = useState<Change[] | null>(null);
@@ -316,6 +320,7 @@ export function UnitPanel({
             </div>
           ) : null}
           {canSeeStaff && !readOnly && !isRoot ? <UnitPeople unitId={view.id} /> : null}
+          {(canSeeCatalogue.programmes || canSeeCatalogue.courses) && !readOnly && !isRoot ? <UnitCatalogue unitId={view.id} programmes={canSeeCatalogue.programmes} courses={canSeeCatalogue.courses} /> : null}
           <HistoryList history={history} tree={tree} />
         </>
       )}

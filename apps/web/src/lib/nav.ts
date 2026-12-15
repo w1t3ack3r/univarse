@@ -2,7 +2,7 @@
 // the permission it needs. Items the user can't use are not rendered. The API stays the enforcement point.
 import type { Permission, ProductKey } from '@univarse/contracts';
 
-export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'programmes' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
+export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'programmes' | 'courses' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
 
 export interface NavItem {
   readonly href: string;
@@ -27,8 +27,9 @@ export const NAV: readonly NavItem[] = [
   // Spec 0042: the org tree, for everyone who may see it (a scoped grant sees its own part).
   { href: '/workspace/structure', label: 'Structure', icon: 'structure', product: 'core', requires: 'org.unit.view', unitScoped: true },
   { href: '/workspace/programmes', label: 'Programmes', icon: 'programmes', product: 'core', requires: 'catalogue.programme.view', unitScoped: true, programmeScoped: true },
+  { href: '/workspace/courses', label: 'Courses', icon: 'courses', product: 'core', requires: 'catalogue.course.view', unitScoped: true, programmeScoped: true },
   // Spec 0043: imports, for those who may use an importer (the structure's or, spec 0044, the staff's).
-  { href: '/workspace/imports', label: 'Imports', icon: 'imports', product: 'core', requires: ['org.unit.manage', 'staff.profile.manage'], unitScoped: true },
+  { href: '/workspace/imports', label: 'Imports', icon: 'imports', product: 'core', requires: ['org.unit.manage', 'staff.profile.manage', 'catalogue.programme.manage', 'catalogue.course.manage'], unitScoped: true },
   { href: '/workspace/products', label: 'Products', icon: 'products', product: 'core', requires: 'settings.product.manage' },
   { href: '/workspace/settings', label: 'Settings', icon: 'settings', product: 'core', requires: 'settings.tenant.view' },
   // Spec 0038 Q7: the institution's full export, for its IT Admins.

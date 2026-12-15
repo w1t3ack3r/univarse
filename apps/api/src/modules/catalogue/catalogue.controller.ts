@@ -13,6 +13,7 @@ import type { Actor } from '../identity/actor.js';
 import { Product } from '../products/product.guard.js';
 import { AccreditationService } from './accreditation.service.js';
 import { created, idempotencyKey, ifMatch, meta, tagged } from './catalogue-http.js';
+import { EquivalencesService } from './equivalences.service.js';
 import { ProgrammesService } from './programmes.service.js';
 import { CatalogueSettingsService } from './settings.service.js';
 
@@ -23,6 +24,7 @@ export class CatalogueController {
     private readonly settings: CatalogueSettingsService,
     private readonly programmes: ProgrammesService,
     private readonly accreditation: AccreditationService,
+    private readonly equivalences: EquivalencesService,
   ) {}
 
   // ─── The lists
@@ -79,8 +81,10 @@ export class CatalogueController {
   @Contract(CatalogueOps.getCatalogueDesk)
   @Get('catalogue/desk')
   @RequireScopedPermission('catalogue.programme.view')
-  desk(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
-    return this.programmes.desk(tenant, actor);
+  async desk(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
+    // One answer, extended by PR D2 (the owner, 2026-12-09): each count is its own service's, as its list is.
+    const [programmes, equivalencesToDecide] = await Promise.all([this.programmes.desk(tenant, actor), this.equivalences.toDecideCount(tenant, actor)]);
+    return { ...programmes, equivalencesToDecide };
   }
 
   @Contract(CatalogueOps.listProgrammes)

@@ -89,7 +89,14 @@ export const ProgrammeAttention = z.enum(['ACCREDITATION_ENDING', 'ACCREDITATION
  * The Programmes page's desk (PR D1): what waits on the caller, as counts in their scope. Null where they can't act on
  * it: both need catalogue.accreditation.manage. D2 adds equivalences waiting for the caller's decision, additively.
  */
-export const CatalogueDesk = z.object({ accreditationEnding: z.number().int().nullable(), accreditationNone: z.number().int().nullable() }).strict();
+export const CatalogueDesk = z
+  .object({
+    accreditationEnding: z.number().int().nullable(),
+    accreditationNone: z.number().int().nullable(),
+    /** PR D2: equivalences, or their ends, waiting for the caller's decision (`GET /equivalences?show=TO_DECIDE`); null to anyone who can't approve. */
+    equivalencesToDecide: z.number().int().nullable(),
+  })
+  .strict();
 
 export const ProgrammesQuery = z
   .object({

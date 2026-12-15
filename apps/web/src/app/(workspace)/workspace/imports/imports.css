@@ -832,3 +832,16 @@
 .imp-busy {
   flex-wrap: wrap;
 }
+
+/* Spec 0047 PR D2: the struck-through question's two answers, and the workbook's next sheet. */
+.held__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2);
+}
+.imp-done__next {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}

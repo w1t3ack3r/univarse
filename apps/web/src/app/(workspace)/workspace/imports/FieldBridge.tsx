@@ -63,12 +63,27 @@ const split = (l: Layout | undefined, kind: string): { cols: Cols; extras: Extra
  * shows). A field's value map is kept while its column stays the same (the check step maps values). The staff bridge
  * is its own (its names come in two ways); the catalogue's importers share this one.
  */
-export function FieldBridge({ config, view, onMapped, onCancel, cancelLabel }: { config: BridgeConfig; view: ImportView; onMapped: (v: ImportView) => void; onCancel: () => void; cancelLabel: string }) {
+export function FieldBridge({
+  config,
+  view,
+  onMapped,
+  onCancel,
+  cancelLabel,
+  startSheet,
+}: {
+  config: BridgeConfig;
+  view: ImportView;
+  onMapped: (v: ImportView) => void;
+  onCancel: () => void;
+  cancelLabel: string;
+  /** PR D2: the sheet to open first, for another sheet of a workbook imported before (Q28). */
+  startSheet?: number | undefined;
+}) {
   const sheets = (view.sheets ?? []).filter((s) => s.rows > 0);
   const firstVisible = sheets.find((s) => !s.hidden) ?? sheets[0];
   const kept = split(view.mapping?.layout, config.kind);
   const [importer, setImporter] = useState<Importer | null>(null);
-  const [sheet, setSheet] = useState<number>(view.mapping?.sheet ?? firstVisible?.index ?? 0);
+  const [sheet, setSheet] = useState<number>(view.mapping?.sheet ?? sheets.find((s) => s.index === startSheet)?.index ?? firstVisible?.index ?? 0);
   const [sv, setSv] = useState<SheetView | null>(null);
   const [headerRow, setHeaderRow] = useState<number | null>(view.mapping?.headerRow ?? null);
   const [cols, setCols] = useState<Cols | null>(kept?.cols ?? null);

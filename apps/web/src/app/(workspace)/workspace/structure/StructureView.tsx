@@ -37,6 +37,8 @@ interface Props {
   canManage: boolean;
   /** Spec 0044 Q20: staff.profile.view held somewhere: the unit panel shows Leadership and Staff (the API scopes them). */
   canSeeStaff?: boolean;
+  /** Spec 0047 PR D2: the person reads programmes or courses, so the unit panel lists the unit's (reading isn't scoped, Q24). */
+  canSeeCatalogue?: { programmes: boolean; courses: boolean };
   asAt: string | null;
   showArchived: boolean;
 }
@@ -53,6 +55,7 @@ export function StructureView({
   canManageTypes,
   canManage,
   canSeeStaff = false,
+  canSeeCatalogue = { programmes: false, courses: false },
   asAt,
   showArchived,
 }: Props) {
@@ -360,6 +363,7 @@ export function StructureView({
               setMode={setMode}
               readOnly={readOnly}
               canSeeStaff={canSeeStaff}
+              canSeeCatalogue={canSeeCatalogue}
               onChoose={choose}
               onClose={() => {
                 setSelected(null);

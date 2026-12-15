@@ -64,7 +64,7 @@ export interface ProposeEquivalence {
 }
 export interface EquivalenceFilter {
   courseId?: string | undefined;
-  show?: 'WAITING' | 'APPROVED' | 'ENDED' | 'TURNED_DOWN' | undefined;
+  show?: 'WAITING' | 'TO_DECIDE' | 'APPROVED' | 'ENDED' | 'TURNED_DOWN' | undefined;
   cursor?: string | undefined;
   limit?: number | undefined;
 }
@@ -84,6 +84,12 @@ const idOf = (id: string) => id.toLowerCase();
 /** Any one of its courses' units is enough to propose, as any one of a person's units is (spec 0044 Q22). */
 const contextOf = (e: Loaded): ResourceContext => orgUnits(e.courses.map((c) => c.course.owner));
 const openOf = (e: Loaded): Decision | null => e.decisions.find((d) => d.status === 'PROPOSED') ?? null;
+/**
+ * PR D2: what waits for this person's decision: an open proposal, of an equivalence or its end, that someone else made. Only
+ * an approver decides (institution only, Q23), and never their own (Q20); to anyone else it's nothing.
+ */
+const toDecide = (actor: Actor) =>
+  holds(actor, APPROVE, INSTITUTION) ? { decisions: { some: { status: 'PROPOSED' as const, proposedById: { not: actor.userId } } } } : { id: { in: [] as string[] } };
 const inScope = (actor: Actor, e: Loaded) => holds(actor, PROPOSE, contextOf(e)) || holds(actor, APPROVE, INSTITUTION);
 
 @Injectable()
@@ -103,6 +109,7 @@ export class EquivalencesService {
     const mine = roots === 'all' ? {} : { courses: { some: { course: { OR: roots.map((id) => ({ owner: { path: { contains: `/${id}/` } } })) } } } };
     const shown = {
       WAITING: { AND: [mine, { decisions: { some: { status: 'PROPOSED' as const } } }] },
+      TO_DECIDE: toDecide(actor),
       APPROVED: { status: 'APPROVED' as const, endsFrom: null },
       ENDED: { endsFrom: { not: null } },
       TURNED_DOWN: { AND: [mine, { status: { in: ['REJECTED' as const, 'WITHDRAWN' as const] } }] },
@@ -121,6 +128,12 @@ export class EquivalencesService {
         page: { nextCursor: rows.length > limit ? encodeCursor(page.at(-1)?.id ?? '') : null, limit, hasMore: rows.length > limit },
       };
     });
+  }
+
+  /** PR D2: the desk's count, of what `show=TO_DECIDE` lists; null to anyone who can't approve. */
+  async toDecideCount(tenant: TenantContext, actor: Actor): Promise<number | null> {
+    if (!holds(actor, APPROVE, INSTITUTION)) return null;
+    return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => tx.courseEquivalence.count({ where: toDecide(actor) }));
   }
 
   async view(tenant: TenantContext, actor: Actor, id: string) {
