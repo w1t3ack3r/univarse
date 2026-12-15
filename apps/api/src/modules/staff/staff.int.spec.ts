@@ -836,8 +836,9 @@ describe('[6] grant history (Q13)', () => {
     const s = await newStaff(i, sid, { effectiveOn: daysAgo(60) });
     await appoint(i, sid, { office: 'department_head', staffId: s.id, unitId: i.units.csc, startsOn: daysAgo(30) });
     await activate(i, s.userId);
-    // They act between the separation's day and its recording: a sign-in, audited.
-    const theirs = await signIn(i, { id: s.userId, username: s.staffNumber, secret: null }, false);
+    // They act between the separation's day and its recording: a sign-in, audited. An HOD's role is privileged (spec 0048:
+    // a curriculum's decisions), so they sign in with their factor.
+    const theirs = await signIn(i, { id: s.userId, username: s.staffNumber, secret: await enrolTestTotp(shard, i.id, s.userId) }, false);
     expect((await call(i.host, 'GET', `/api/v1/staff/${s.id}`, { cookie: theirs })).status).toBe(200);
     const before = Date.now();
     await setStatus(i, sid, s, 'resigned', daysAgo(9));
@@ -1002,7 +1003,7 @@ describe('[9] visibility (Q20, Q21, Q22)', () => {
     const ph = await newStaff(i, sid, { unit: i.units.phy });
     const joint = await newStaff(i, sid, { unit: i.units.phy });
     await call(i.host, 'POST', `/api/v1/staff/${joint.id}/units`, { cookie: sid, body: { unitId: i.units.csc, reason: 'Joint appointment' } });
-    const hodPerson = await person(i, 'HOD', { unit: i.units.csc, mfa: false });
+    const hodPerson = await person(i, 'HOD', { unit: i.units.csc });
     const hod = await signIn(i, hodPerson, false);
     const list = await call(i.host, 'GET', '/api/v1/staff', { cookie: hod });
     expect(list.status, JSON.stringify(list.body)).toBe(200);
@@ -1016,7 +1017,7 @@ describe('[9] visibility (Q20, Q21, Q22)', () => {
     expect(view.body.can).toEqual({ manage: false, appoint: false, grant: false });
     expect((await call(i.host, 'GET', `/api/v1/staff/${ph.id}`, { cookie: hod })).status).toBe(404);
     // The Physics HOD sees the joint appointee from their side too.
-    const phHod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy, mfa: false }), false);
+    const phHod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy }), false);
     expect((await call(i.host, 'GET', `/api/v1/staff/${joint.id}`, { cookie: phHod })).status).toBe(200);
     expect((await call(i.host, 'GET', `/api/v1/staff/${cs.id}`, { cookie: phHod })).status).toBe(404);
     // Without staff.profile.view, no people at all.
@@ -1176,7 +1177,7 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     expect((await desk(i, officer)).body).toEqual({ emailChanges: 0, termsEnding: 1, notInvited: 1 });
     expect((await desk(i, await signIn(i, await person(i, 'INSTITUTION_ADMIN')))).body).toEqual({ emailChanges: 1, termsEnding: 3, notInvited: 2 });
 
-    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc, mfa: false }), false);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc }), false);
     const viewed = await desk(i, hod);
     expect(viewed.status).toBe(200);
     expect(viewed.body).toEqual({ emailChanges: null, termsEnding: null, notInvited: null });
@@ -1214,7 +1215,7 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     expect(at(all, 'registrar', null)).toHaveLength(1);
 
     // The Physics HOD sees Physics only: no institution office, no Computer Science, no faculty above.
-    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy, mfa: false }), false);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy }), false);
     const theirs = await vacancies(hod);
     expect(theirs.map((v) => v.unit?.id ?? null)).toEqual(theirs.map(() => i.units.phy));
     expect(at(theirs, 'department_head', i.units.phy)).toHaveLength(1);
@@ -1259,7 +1260,7 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     const not = await ids(sid, 'invitable=false');
     expect(not).toEqual(expect.arrayContaining([invited.id, noEmail.id, active.id, separated.id]));
     expect(not).not.toContain(a.id);
-    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc, mfa: false }), false);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc }), false);
     expect(await ids(hod)).toEqual(expect.arrayContaining([a.id, invited.id, active.id]));
   });
 });

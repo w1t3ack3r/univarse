@@ -9,12 +9,13 @@ import { etagOf, requireIfMatch } from '../../shared/http/etag.js';
 import { parse } from '../../shared/http/validate.js';
 import { CurrentTenant } from '../../shared/tenancy/tenant.guard.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
-import { CurrentActor, RequireScopedPermission } from '../identity/access.guard.js';
+import { CurrentActor, RequirePermission, RequireScopedPermission } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { Product } from '../products/product.guard.js';
 import { ProblemError } from '../../shared/errors/problem.js';
 import { z } from 'zod';
 import { CurriculaService, type ContentsInput } from './curricula.service.js';
+import { CurriculumReviewService } from './review.service.js';
 
 const meta = (req: FastifyRequest) => ({ ip: req.ip, userAgent: req.headers['user-agent'], requestId: req.id });
 const ifMatch = (req: FastifyRequest) => requireIfMatch(req.headers['if-match']);
@@ -39,7 +40,10 @@ function created(reply: FastifyReply, replayed: boolean): void {
 @Controller('api/v1')
 @Product('academics')
 export class CurriculaController {
-  constructor(private readonly curricula: CurriculaService) {}
+  constructor(
+    private readonly curricula: CurriculaService,
+    private readonly review: CurriculumReviewService,
+  ) {}
 
   @Contract(CurriculumOps.listCurricula)
   @Get('curricula')
@@ -103,6 +107,91 @@ export class CurriculaController {
   async putContents(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const parsed = parse(CurriculumOps.putCurriculumContents.body, body) as ContentsInput;
     return tagged(reply, await this.curricula.putContents(tenant, actor, id, ifMatch(req), parsed, meta(req)));
+  }
+
+  // ─── The review (PR B)
+
+  @Contract(CurriculumOps.submitCurriculum)
+  @Post('curricula/:id/submit')
+  @HttpCode(200)
+  @RequireScopedPermission('curriculum.version.prepare')
+  async submit(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    return tagged(reply, await this.review.submit(tenant, actor, id, ifMatch(req), meta(req)));
+  }
+
+  @Contract(CurriculumOps.withdrawCurriculum)
+  @Post('curricula/:id/withdraw')
+  @HttpCode(200)
+  @RequireScopedPermission('curriculum.version.prepare')
+  async withdraw(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    return tagged(reply, await this.review.withdraw(tenant, actor, id, ifMatch(req), meta(req)));
+  }
+
+  @Contract(CurriculumOps.approveCurriculum)
+  @Post('curricula/:id/approve')
+  @HttpCode(200)
+  @RequireScopedPermission('curriculum.version.decide')
+  async approve(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const parsed = parse(CurriculumOps.approveCurriculum.body, body);
+    return tagged(reply, await this.review.decide(tenant, actor, id, ifMatch(req), 'APPROVED', parsed, meta(req)));
+  }
+
+  @Contract(CurriculumOps.returnCurriculum)
+  @Post('curricula/:id/return')
+  @HttpCode(200)
+  @RequireScopedPermission('curriculum.version.decide')
+  async giveBack(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const parsed = parse(CurriculumOps.returnCurriculum.body, body);
+    return tagged(reply, await this.review.decide(tenant, actor, id, ifMatch(req), 'RETURNED', parsed, meta(req)));
+  }
+
+  @Contract(CurriculumOps.rejectCurriculum)
+  @Post('curricula/:id/reject')
+  @HttpCode(200)
+  @RequireScopedPermission('curriculum.version.decide')
+  async reject(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const parsed = parse(CurriculumOps.rejectCurriculum.body, body);
+    return tagged(reply, await this.review.decide(tenant, actor, id, ifMatch(req), 'REJECTED', parsed, meta(req)));
+  }
+
+  @Contract(CurriculumOps.publishCurriculum)
+  @Post('curricula/:id/publish')
+  @HttpCode(200)
+  @RequirePermission('curriculum.version.publish')
+  async publish(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    return tagged(reply, await this.review.publish(tenant, actor, id, ifMatch(req), meta(req)));
+  }
+
+  @Contract(CurriculumOps.recordCurriculumRegulatorDecision)
+  @Post('curricula/:id/regulator-decisions')
+  @RequirePermission('curriculum.regulator.record')
+  async recordRegulator(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Param('id') id: string, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const parsed = parse(CurriculumOps.recordCurriculumRegulatorDecision.body, body);
+    const view = await this.review.recordRegulator(tenant, actor, id, parsed, meta(req));
+    void reply.status(201);
+    return view;
+  }
+
+  @Contract(CurriculumOps.getCurriculumChain)
+  @Get('curriculum/chain')
+  @RequireScopedPermission('curriculum.version.view')
+  async chain(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Res({ passthrough: true }) reply: FastifyReply) {
+    return tagged(reply, await this.review.chain(tenant, actor));
+  }
+
+  @Contract(CurriculumOps.putCurriculumChain)
+  @Put('curriculum/chain')
+  @RequirePermission('curriculum.chain.manage')
+  async saveChain(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor, @Body() body: unknown, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { stages } = parse(CurriculumOps.putCurriculumChain.body, body);
+    return tagged(reply, await this.review.saveChain(tenant, actor, ifMatch(req), stages, meta(req)));
+  }
+
+  @Contract(CurriculumOps.getCurriculumDesk)
+  @Get('curriculum/desk')
+  @RequireScopedPermission('curriculum.version.view')
+  desk(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
+    return this.review.desk(tenant, actor);
   }
 
   @Contract(CurriculumOps.deleteCurriculum)

@@ -85,6 +85,21 @@ export class CatalogueDirectory {
     return p;
   }
 
+  /**
+   * Spec 0048 Q19, docs/04 §16: a published curriculum depends on its courses' codes and its programme's, so from now they
+   * never change. In the caller's transaction. The courses are held in id order (as the equivalences' lock does) against a
+   * correction meanwhile. Returns what this locked.
+   */
+  async lockCodes(tx: TenantTx, courseIds: readonly string[], programmeId: string, now: Date): Promise<{ courses: string[]; programme: boolean }> {
+    const ids = [...new Set(courseIds.map((i) => i.toLowerCase()))].filter((i) => UUID.test(i));
+    const held = ids.length === 0 ? [] : await tx.$queryRaw<{ id: string; locked: boolean }[]>`SELECT id::text, code_locked_at IS NOT NULL AS locked FROM course WHERE id = ANY (${ids}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+    const open = held.filter((c) => !c.locked).map((c) => c.id);
+    if (open.length > 0) await tx.course.updateMany({ where: { id: { in: open } }, data: { codeLockedAt: now } });
+    // A programme without a code yet has nothing to lock; its code is locked when it gets one and a record depends on it.
+    const locked = await tx.programme.updateMany({ where: { id: programmeId, code: { not: null }, codeLockedAt: null }, data: { codeLockedAt: now } });
+    return { courses: open, programme: locked.count > 0 };
+  }
+
   /** The courses as the catalogue has them today, by id; an unknown id is left out. */
   async courses(tx: TenantTx, ids: readonly string[]): Promise<Map<string, CourseFacts>> {
     const wanted = [...new Set(ids.map((i) => i.toLowerCase()))].filter((i) => UUID.test(i));

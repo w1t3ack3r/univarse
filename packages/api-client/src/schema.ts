@@ -675,6 +675,23 @@ export interface paths {
         patch: operations["updateCurriculum"];
         trace?: never;
     };
+    "/api/v1/curricula/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the stage you hold (step-up); the last approval approves the version */
+        post: operations["approveCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/curricula/{id}/changes": {
         parameters: {
             query?: never;
@@ -726,6 +743,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/curricula/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish an approved version (step-up): it keeps its courses as they are and locks their codes (Q19) */
+        post: operations["publishCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curricula/{id}/regulator-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a regulator’s decision on a submitted version; never a stage (Q20) */
+        post: operations["recordCurriculumRegulatorDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curricula/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn it down, saying why (step-up); a new draft can be copied from it */
+        post: operations["rejectCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curricula/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return it for correction, saying what (step-up) */
+        post: operations["returnCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curricula/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft or returned version to the institution’s approval chain (Q15, Q16) */
+        post: operations["submitCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curricula/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw your submission while it waits; the version is a draft again */
+        post: operations["withdrawCurriculum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/curricula/for": {
         parameters: {
             query?: never;
@@ -735,6 +854,41 @@ export interface paths {
         };
         /** The published version that applies to a programme’s cohort (Q4), or none */
         get: operations["getCurriculumFor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The institution’s curriculum approval chain */
+        get: operations["getCurriculumChain"];
+        /** Change the approval chain (step-up); a submission keeps the chain it was submitted with */
+        put: operations["putCurriculumChain"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What waits on you: stages to decide, versions to publish, stages nobody holds (Q26) */
+        get: operations["getCurriculumDesk"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5602,9 +5756,9 @@ export interface operations {
                         displayName: string;
                         mfa: boolean;
                         restricted: boolean;
-                        permissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare")[];
-                        unitPermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare")[];
-                        programmePermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare")[];
+                        permissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
+                        unitPermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
+                        programmePermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
                     };
                 };
             };
@@ -10377,10 +10531,69 @@ export interface operations {
                             id: string;
                             displayName: string;
                         } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
                         can: {
                             edit: boolean;
                             delete: boolean;
                             copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
                         };
                     };
                 };
@@ -10816,10 +11029,69 @@ export interface operations {
                             id: string;
                             displayName: string;
                         } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
                         can: {
                             edit: boolean;
                             delete: boolean;
                             copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
                         };
                     };
                 };
@@ -11393,10 +11665,69 @@ export interface operations {
                             id: string;
                             displayName: string;
                         } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
                         can: {
                             edit: boolean;
                             delete: boolean;
                             copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
                         };
                     };
                 };
@@ -11538,6 +11869,544 @@ export interface operations {
                         status?: 428;
                         /** @enum {unknown} */
                         code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approveCurriculum: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    comment?: string;
+                    /** @description A governance body’s stage: the day it decided. Required there. */
+                    bodyDecidedOn?: string;
+                    bodyReference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_in_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_in_review";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -12626,10 +13495,69 @@ export interface operations {
                             id: string;
                             displayName: string;
                         } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
                         can: {
                             edit: boolean;
                             delete: boolean;
                             copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
                         };
                     };
                 };
@@ -13103,10 +14031,69 @@ export interface operations {
                             id: string;
                             displayName: string;
                         } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
                         can: {
                             edit: boolean;
                             delete: boolean;
                             copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
                         };
                     };
                 };
@@ -13220,6 +14207,3124 @@ export interface operations {
                         status?: 423;
                         /** @enum {unknown} */
                         code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    publishCurriculum: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.course_not_found, resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "curriculum.course_not_found" | "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.cohort_published, curriculum.not_approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.cohort_published" | "curriculum.not_approved";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recordCurriculumRegulatorDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description One of the programme’s qualification’s regulators: `nuc`, `nbte`, `ncce`. */
+                    regulator: string;
+                    /** @enum {string} */
+                    outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                    /** @description A calendar day, YYYY-MM-DD. */
+                    decidedOn: string;
+                    reference?: string | null;
+                    conditions?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_submitted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_submitted";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.regulator_conditions, curriculum.regulator_day_future, curriculum.regulator_day_invalid, curriculum.regulator_unknown */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.regulator_conditions" | "curriculum.regulator_day_future" | "curriculum.regulator_day_invalid" | "curriculum.regulator_unknown";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rejectCurriculum: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What to correct, or why it’s turned down. */
+                    comment: string;
+                    /** @description A governance body’s stage: the day it decided. Required there. */
+                    bodyDecidedOn?: string;
+                    bodyReference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_in_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_in_review";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    returnCurriculum: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What to correct, or why it’s turned down. */
+                    comment: string;
+                    /** @description A governance body’s stage: the day it decided. Required there. */
+                    bodyDecidedOn?: string;
+                    bodyReference?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_in_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_in_review";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submitCurriculum: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.no_chain, curriculum.not_submittable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.no_chain" | "curriculum.not_submittable";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_ready */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_ready";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    withdrawCurriculum: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        programme: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            award: string;
+                        };
+                        label: string;
+                        cohort: string;
+                        edition: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "RETURNED" | "REJECTED" | "APPROVED" | "PUBLISHED";
+                        /** @description Null once the draft it came from was deleted. */
+                        copiedFrom: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            cohort: string;
+                        } | null;
+                        publishedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        current: boolean;
+                        version: number;
+                        notes: string | null;
+                        /** @description The qualification’s levels, in order. */
+                        levels: {
+                            position: number;
+                            label: string;
+                        }[];
+                        /** @description The institution’s special periods. */
+                        periodTypes: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description The programme’s options or NCE combinations. */
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        entries: {
+                            /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
+                            course: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                                units: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "RETIRED";
+                            };
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            /** @enum {string} */
+                            kind: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                            group: string | null;
+                            optionIds: string[];
+                        }[];
+                        groups: {
+                            /** @description The group’s key within this version: what its electives name. */
+                            key: string;
+                            name: string;
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                            optionIds: string[];
+                        }[];
+                        rules: {
+                            /** Format: uuid */
+                            courseId: string;
+                            /** @enum {string} */
+                            kind: "PREREQUISITE" | "COREQUISITE";
+                            /** @description A condition: passed, taken, one of, units passed, a level completed; or `ALL`/`ANY` of conditions, three deep at most. */
+                            condition: ({
+                                /** @constant */
+                                kind: "PASSED";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "TAKEN";
+                                /** Format: uuid */
+                                courseId: string;
+                            } | {
+                                /** @constant */
+                                kind: "ONE_OF";
+                                courseIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "UNITS";
+                                atLeast: number;
+                            } | {
+                                /** @constant */
+                                kind: "LEVEL";
+                                /** @description The level’s position in the qualification’s labels, from 1. */
+                                level: number;
+                            }) | {
+                                /** @enum {string} */
+                                kind: "ALL" | "ANY";
+                                of: (({
+                                    /** @constant */
+                                    kind: "PASSED";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "TAKEN";
+                                    /** Format: uuid */
+                                    courseId: string;
+                                } | {
+                                    /** @constant */
+                                    kind: "ONE_OF";
+                                    courseIds: string[];
+                                } | {
+                                    /** @constant */
+                                    kind: "UNITS";
+                                    atLeast: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "LEVEL";
+                                    /** @description The level’s position in the qualification’s labels, from 1. */
+                                    level: number;
+                                }) | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: ({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    })[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "ALL" | "ANY";
+                                    of: (({
+                                        /** @constant */
+                                        kind: "PASSED";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "TAKEN";
+                                        /** Format: uuid */
+                                        courseId: string;
+                                    } | {
+                                        /** @constant */
+                                        kind: "ONE_OF";
+                                        courseIds: string[];
+                                    } | {
+                                        /** @constant */
+                                        kind: "UNITS";
+                                        atLeast: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "LEVEL";
+                                        /** @description The level’s position in the qualification’s labels, from 1. */
+                                        level: number;
+                                    }) | {
+                                        /** @enum {string} */
+                                        kind: "ALL" | "ANY";
+                                        of: ({
+                                            /** @constant */
+                                            kind: "PASSED";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "TAKEN";
+                                            /** Format: uuid */
+                                            courseId: string;
+                                        } | {
+                                            /** @constant */
+                                            kind: "ONE_OF";
+                                            courseIds: string[];
+                                        } | {
+                                            /** @constant */
+                                            kind: "UNITS";
+                                            atLeast: number;
+                                        } | {
+                                            /** @constant */
+                                            kind: "LEVEL";
+                                            /** @description The level’s position in the qualification’s labels, from 1. */
+                                            level: number;
+                                        })[];
+                                    })[];
+                                })[];
+                            };
+                            /** @description Every course the condition names. */
+                            courses: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                title: string;
+                            }[];
+                        }[];
+                        requirements: {
+                            /** @enum {string} */
+                            kind: "SIWES" | "TEACHING_PRACTICE" | "PROJECT" | "PRACTICAL";
+                            /** @description The level’s position in the qualification’s labels, from 1. */
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            duration: {
+                                amount: number;
+                                /** @enum {string} */
+                                per: "WEEKS" | "MONTHS";
+                            } | null;
+                            /** @description When the requirement is also one of this version’s courses. */
+                            courseId: string | null;
+                            conditions: string | null;
+                        }[];
+                        checks: {
+                            errors: {
+                                code: string;
+                                message: string;
+                            }[];
+                            warnings: {
+                                code: string;
+                                message: string;
+                            }[];
+                        } | null;
+                        /** @description Shown to those who may prepare it. */
+                        createdBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        review: {
+                            number: number;
+                            /** @enum {string} */
+                            status: "OPEN" | "APPROVED" | "RETURNED" | "REJECTED" | "WITHDRAWN";
+                            /** Format: date-time */
+                            submittedAt: string;
+                            /** @description Shown to those who may prepare it, its reviewers and the Registry. */
+                            submittedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            stages: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                                /** @description The office’s or body’s name. */
+                                name: string;
+                                /** @description For an office: the unit whose holder decides it now. */
+                                at: string | null;
+                                /** @enum {string} */
+                                state: "APPROVED" | "RETURNED" | "REJECTED" | "WAITING" | "PENDING";
+                                /** @description It waits and nobody holds it (Q17: no override; an appointment fills it). */
+                                vacant: boolean;
+                                decision: {
+                                    /** @enum {string} */
+                                    kind: "APPROVED" | "RETURNED" | "REJECTED";
+                                    /** Format: date-time */
+                                    decidedAt: string;
+                                    decidedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
+                                    comment: string | null;
+                                    bodyDecidedOn: string | null;
+                                    bodyReference: string | null;
+                                } | null;
+                            }[];
+                        } | null;
+                        regulatorDecisions: {
+                            /** Format: uuid */
+                            id: string;
+                            regulator: string;
+                            /** @enum {string} */
+                            outcome: "APPROVED" | "APPROVED_WITH_CONDITIONS" | "NOT_APPROVED";
+                            /** @description A calendar day, YYYY-MM-DD. */
+                            decidedOn: string;
+                            reference: string | null;
+                            conditions: string | null;
+                            /** Format: date-time */
+                            recordedAt: string;
+                        }[];
+                        can: {
+                            edit: boolean;
+                            delete: boolean;
+                            copy: boolean;
+                            submit: boolean;
+                            withdraw: boolean;
+                            /** @description The caller holds the stage that waits, didn’t submit it, and decided no other stage of it. */
+                            decide: boolean;
+                            publish: boolean;
+                            recordRegulator: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_in_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_in_review";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.not_submitter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.not_submitter";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -13387,6 +17492,550 @@ export interface operations {
                         status?: 422;
                         /** @enum {unknown} */
                         code?: "curriculum.cohort_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCurriculumChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        stages: {
+                            /** @description An office by its key (`department_head`), or a governance body by its function (`academic_governing_body`). */
+                            holder: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                            };
+                            enabled: boolean;
+                            name: string;
+                        }[];
+                        /** @description The institution’s unit offices a stage can name. */
+                        offices: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description Its governance bodies with a function a stage can name. */
+                        bodies: {
+                            function: string;
+                            name: string;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putCurriculumChain: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    stages: {
+                        /** @description An office by its key (`department_head`), or a governance body by its function (`academic_governing_body`). */
+                        holder: {
+                            /** @enum {string} */
+                            kind: "OFFICE" | "BODY";
+                            key: string;
+                        };
+                        enabled: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        stages: {
+                            /** @description An office by its key (`department_head`), or a governance body by its function (`academic_governing_body`). */
+                            holder: {
+                                /** @enum {string} */
+                                kind: "OFFICE" | "BODY";
+                                key: string;
+                            };
+                            enabled: boolean;
+                            name: string;
+                        }[];
+                        /** @description The institution’s unit offices a stage can name. */
+                        offices: {
+                            key: string;
+                            name: string;
+                        }[];
+                        /** @description Its governance bodies with a function a stage can name. */
+                        bodies: {
+                            function: string;
+                            name: string;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description curriculum.chain.body_unknown, curriculum.chain.holder_repeated, curriculum.chain.length, curriculum.chain.none_on, curriculum.chain.office_unknown */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "curriculum.chain.body_unknown" | "curriculum.chain.holder_repeated" | "curriculum.chain.length" | "curriculum.chain.none_on" | "curriculum.chain.office_unknown";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCurriculumDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Stages you hold and may decide; null if you decide none. */
+                        toDecide: {
+                            count: number;
+                            /** @description The first five, oldest first. */
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                label: string;
+                                cohort: string;
+                                programme: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    code: string | null;
+                                    award: string;
+                                };
+                                /** @description The stage it waits at. */
+                                waitingAt: string | null;
+                            }[];
+                        } | null;
+                        /** @description Approved versions to publish; null without the permission. */
+                        toPublish: {
+                            count: number;
+                            /** @description The first five, oldest first. */
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                label: string;
+                                cohort: string;
+                                programme: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    code: string | null;
+                                    award: string;
+                                };
+                                /** @description The stage it waits at. */
+                                waitingAt: string | null;
+                            }[];
+                        } | null;
+                        /** @description Stages that wait with nobody holding them; for those who make appointments. */
+                        vacant: {
+                            count: number;
+                            /** @description The first five, oldest first. */
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                label: string;
+                                cohort: string;
+                                programme: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    code: string | null;
+                                    award: string;
+                                };
+                                /** @description The stage it waits at. */
+                                waitingAt: string | null;
+                            }[];
+                        } | null;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
                     } & components["schemas"]["Problem"];
                 };
             };

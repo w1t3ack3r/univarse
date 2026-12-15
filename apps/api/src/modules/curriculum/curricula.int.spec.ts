@@ -285,7 +285,7 @@ describe('[S5 PR A] deletion and the frozen states (Q5, Q6)', () => {
     // Published, it's read by everyone who reads curricula, as it was published (Q10, Q22).
     ok(await call(uni.host, 'PATCH', `/api/v1/courses/${c[0]!.id}`, { cookie: uni.admin, body: { title: 'Renamed since' }, headers: { 'if-match': `"v${String((await db(uni).course.findUniqueOrThrow({ where: { id: c[0]!.id }, select: { version: true } })).version)}"` } }));
     const seen = ok(await read(uni, `curricula/${id}`, lecturer.session)).body;
-    expect([seen.status, seen.checks, seen.createdBy, seen.can, seen.entries[0].course.title]).toEqual(['PUBLISHED', null, null, { edit: false, delete: false, copy: false }, c[0]!.title]);
+    expect([seen.status, seen.checks, seen.createdBy, seen.can, seen.entries[0].course.title]).toEqual(['PUBLISHED', null, null, { edit: false, delete: false, copy: false, submit: false, withdraw: false, decide: false, publish: false, recordRegulator: false }, c[0]!.title]);
     // Two published versions of one programme never share a cohort (Q4).
     const twin = ok(await create(uni, hod.session, { programmeId: prog, cohort: '2035/2036' }), 201).body.id as string;
     await advance(uni, twin, 'IN_REVIEW');

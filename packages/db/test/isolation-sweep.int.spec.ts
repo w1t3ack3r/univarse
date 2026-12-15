@@ -181,6 +181,18 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     curriculum_rule: (await tx.curriculumRule.create({ data: { ...inVersion, courseId: second.id, kind: 'PREREQUISITE', condition: { kind: 'PASSED', courseId: first.id } } })).id,
     curriculum_requirement: (await tx.curriculumRequirement.create({ data: { ...inVersion, kind: 'PROJECT', level: 1, semester: 2, sortOrder: 0 } })).id,
   });
+  // Spec 0048 PR B: the chain, and the version in review with a submission, a stage decided by someone else, and a
+  // regulator's decision.
+  const chain = await tx.approvalChain.create({ data: { tenantId, key: 'curriculum' } });
+  await tx.curriculumVersion.update({ where: { id: curriculum.id }, data: { status: 'IN_REVIEW', submittedAt: new Date() } });
+  const submission = await tx.curriculumSubmission.create({ data: { ...inVersion, number: 1, submittedById: userId, stages: [{ kind: 'OFFICE', key: 'department_head' }, { kind: 'OFFICE', key: 'dean' }] } });
+  Object.assign(rows, {
+    approval_chain: chain.id,
+    approval_stage: (await tx.approvalStage.create({ data: { tenantId, chainId: chain.id, position: 0, holderKind: 'OFFICE', holderKey: 'department_head', enabled: true } })).id,
+    curriculum_submission: submission.id,
+    curriculum_decision: (await tx.curriculumDecision.create({ data: { tenantId, submissionId: submission.id, stage: 0, kind: 'APPROVED', decidedById: randomUUID() } })).id,
+    curriculum_regulator_decision: (await tx.curriculumRegulatorDecision.create({ data: { ...inVersion, regulator: 'nuc', outcome: 'APPROVED', decidedOn: new Date('2026-01-15'), recordedById: userId } })).id,
+  });
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.
   const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });

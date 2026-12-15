@@ -496,6 +496,45 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       FROM curriculum_requirement WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
+    table: 'approval_chain',
+    columns: ['id', 'tenant_id', 'key', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, updated_at, version FROM approval_chain WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'approval_stage',
+    columns: ['id', 'tenant_id', 'chain_id', 'position', 'holder_kind', 'holder_key', 'enabled'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, chain_id::text, position, holder_kind::text, holder_key, enabled
+      FROM approval_stage WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_submission',
+    columns: ['id', 'tenant_id', 'version_id', 'number', 'submitted_by_id', 'submitted_at', 'stages', 'stage', 'status', 'closed_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, number, submitted_by_id::text, submitted_at, stages, stage, status::text, closed_at
+      FROM curriculum_submission WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_decision',
+    columns: ['id', 'tenant_id', 'submission_id', 'stage', 'kind', 'decided_by_id', 'decided_at', 'comment', 'body_decided_on', 'body_reference'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, submission_id::text, stage, kind::text, decided_by_id::text, decided_at, comment, to_char(body_decided_on, 'YYYY-MM-DD') AS body_decided_on, body_reference
+      FROM curriculum_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'curriculum_regulator_decision',
+    columns: ['id', 'tenant_id', 'version_id', 'regulator', 'outcome', 'decided_on', 'reference', 'conditions', 'recorded_by_id', 'recorded_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, regulator, outcome::text, to_char(decided_on, 'YYYY-MM-DD') AS decided_on, reference, conditions, recorded_by_id::text, recorded_at
+      FROM curriculum_regulator_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.
     table: 'audit_event',
     columns: ['id', 'tenant_id', 'seq', 'occurred_at', 'actor_type', 'actor_id', 'action', 'entity_type', 'entity_id', 'before', 'after', 'reason', 'ip', 'user_agent', 'request_id', 'prev_hash', 'hash'],

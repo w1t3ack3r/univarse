@@ -534,6 +534,53 @@ const cur = { programme: '', published: '', versionB: '', labelB: `Z${run}` };
 const sweepCurriculum = async () => made('/api/v1/curricula', curA.session, { programmeId: cur.programme, cohort: '2025/2026' });
 const curriculumBody = () => ({ programmeId: cur.programme, cohort: '2025/2026' });
 const EMPTY_CONTENTS = { entries: [], groups: [], rules: [], requirements: [] };
+// Spec 0048 PR B: an HOD appointed in a department of the sweep's own decides the first stage there; a programme it owns is
+// where the review routes act. Each cohort is the sweep's own, so publishing never meets another version's.
+const review = { dept: '', programme: '', holder: null as Person | null };
+let cohortYear = 2200 + randomInt(0, 400);
+const nextCohort = () => {
+  cohortYear += 1;
+  return `${String(cohortYear)}/${String(cohortYear + 1)}`;
+};
+/** A version of the review programme with one course in it, at v1, ready to submit. */
+async function readyCurriculum(): Promise<string> {
+  const id = await made('/api/v1/curricula', curA.session, { programmeId: review.programme, cohort: nextCohort() });
+  const res = await send({
+    method: 'PUT',
+    host: A,
+    url: `/api/v1/curricula/${id}/contents`,
+    cookie: curA.session,
+    body: { ...EMPTY_CONTENTS, entries: [{ courseId: crs.course, level: 1, period: { semester: 1 }, kind: 'COMPULSORY', group: null }] },
+    headers: { 'if-match': '"v0"' },
+  });
+  expectStatus(res, 200);
+  return id;
+}
+/** One submitted by the sweep's HOD, at v2, waiting at the department head's stage. */
+async function submittedCurriculum(): Promise<string> {
+  const id = await readyCurriculum();
+  expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/curricula/${id}/submit`, cookie: curA.session, headers: { 'if-match': '"v1"' } }), 200);
+  return id;
+}
+/** One approved by its chain (moved along by the tables' owner, as the review tests do through the API), at v1. */
+async function approvedCurriculum(): Promise<string> {
+  const id = await readyCurriculum();
+  const owner = forTenant(tenantMigrator, tenant.A);
+  await owner.curriculumVersion.update({ where: { id }, data: { status: 'IN_REVIEW', submittedAt: new Date() }, select: { id: true } });
+  await owner.curriculumVersion.update({ where: { id }, data: { status: 'APPROVED' }, select: { id: true } });
+  return id;
+}
+let holderSteppedAt = 0;
+/** The HOD's session, its step-up renewed only when it's older than three minutes (as catSession: the limiter counts them). */
+const holderSession = async () => {
+  if (!review.holder) throw new Error('the review holder is set up in beforeAll');
+  if (Date.now() - holderSteppedAt > 3 * 60_000) {
+    await stepUp(review.holder);
+    holderSteppedAt = Date.now();
+  }
+  return review.holder.session;
+};
+
 
 /** One entry of an academic list, the sweep's own, archived (or not offered) from the start. */
 const listWrite = (list: string, body: (key: string) => object): Decl => ({
@@ -2451,6 +2498,50 @@ const DECLS: Record<RouteKey, Decl> = {
       return { req: { method: 'DELETE', host: A, url: `/api/v1/curricula/${id}`, cookie: curA.session, headers: { 'if-match': '"v0"' } }, verify: (r) => expectStatus(r, 204) };
     },
   },
+  'POST /api/v1/curricula/:id/submit': { ...ownWrite('POST', 'curricula/:id/submit', readyCurriculum, () => curA.session, null, { status: 'IN_REVIEW' }, '"v1"'), academics: true },
+  'POST /api/v1/curricula/:id/withdraw': { ...ownWrite('POST', 'curricula/:id/withdraw', submittedCurriculum, () => curA.session, null, { status: 'DRAFT' }, '"v2"'), academics: true },
+  'POST /api/v1/curricula/:id/approve': { ...ownWrite('POST', 'curricula/:id/approve', submittedCurriculum, holderSession, {}, { status: 'IN_REVIEW' }, '"v2"'), academics: true },
+  'POST /api/v1/curricula/:id/return': { ...ownWrite('POST', 'curricula/:id/return', submittedCurriculum, holderSession, { comment: 'Correct it' }, { status: 'RETURNED' }, '"v2"'), academics: true },
+  'POST /api/v1/curricula/:id/reject': { ...ownWrite('POST', 'curricula/:id/reject', submittedCurriculum, holderSession, { comment: 'Not this one' }, { status: 'REJECTED' }, '"v2"'), academics: true },
+  'POST /api/v1/curricula/:id/publish': { ...ownWrite('POST', 'curricula/:id/publish', approvedCurriculum, catSession, null, { status: 'PUBLISHED' }, '"v1"'), academics: true },
+  'POST /api/v1/curricula/:id/regulator-decisions': {
+    academics: true,
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: `/api/v1/curricula/${randomUUID()}/regulator-decisions`, ...(cookie ? { cookie } : {}), body: { regulator: 'nuc', outcome: 'APPROVED', decidedOn: '2026-01-15' } }),
+    prepare: () => ({
+      req: { method: 'POST', host: A, url: `/api/v1/curricula/${cur.published}/regulator-decisions`, cookie: regA.session, body: { regulator: 'nuc', outcome: 'APPROVED', decidedOn: '2026-01-15' } },
+      verify: (r) => {
+        expectStatus(r, 201);
+        expect(json(r)).toMatchObject({ id: cur.published, regulatorDecisions: expect.arrayContaining([expect.objectContaining({ regulator: 'nuc' })]) });
+      },
+    }),
+  },
+  'GET /api/v1/curriculum/chain': { ...ownRead(() => '/api/v1/curriculum/chain', '/api/v1/curriculum/chain', () => ({ canManage: true })), academics: true },
+  'PUT /api/v1/curriculum/chain': {
+    academics: true,
+    auth: 'session',
+    classes: [],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PUT', host: A, url: '/api/v1/curriculum/chain', ...(cookie ? { cookie } : {}), body: { stages: [{ holder: { kind: 'OFFICE', key: 'department_head' }, enabled: true }] }, headers: { 'if-match': '"v0"' } }),
+    // The chain as it is, saved again: the sweep changes nothing other routes rely on.
+    prepare: async () => {
+      const chain = await forTenant(tenantMigrator, tenant.A).approvalChain.findFirstOrThrow({
+        where: { key: 'curriculum' },
+        select: { version: true, stages: { orderBy: { position: 'asc' }, select: { holderKind: true, holderKey: true, enabled: true } } },
+      });
+      const stages = chain.stages.map((x) => ({ holder: { kind: x.holderKind, key: x.holderKey }, enabled: x.enabled }));
+      return {
+        req: { method: 'PUT', host: A, url: '/api/v1/curriculum/chain', cookie: await catSession(), body: { stages }, headers: { 'if-match': `"v${String(chain.version)}"` } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ version: chain.version + 1, canManage: true });
+        },
+      };
+    },
+  },
+  'GET /api/v1/curriculum/desk': { ...ownRead(() => '/api/v1/curriculum/desk', '/api/v1/curriculum/desk', () => ({ toPublish: { count: expect.any(Number) } })), academics: true },
   'GET /api/v1/accreditation': {
     auth: 'session',
     classes: ['collection'],
@@ -2618,6 +2709,18 @@ beforeAll(async () => {
       select: { id: true },
     })
   ).id;
+  // Spec 0048 PR B: a department of the sweep's own, its HOD (an appointed staff member who signs in), and a programme there.
+  review.dept = await orgUnit();
+  const hodStaff = await sweepStaff();
+  const account = await owner.userAccount.update({ where: { id: hodStaff.userId }, data: { status: 'ACTIVE', passwordHash: await hashPassword(PASSWORD) }, select: { username: true } });
+  expectStatus(
+    await send({ method: 'POST', host: A, url: '/api/v1/appointments', cookie: await staffSession(), body: { officeId: stf.hodOffice, staffId: hodStaff.id, unitId: review.dept, startsOn: lagosToday(new Date()), reason: 'Appointed' }, headers: { 'idempotency-key': randomUUID() } }),
+    201,
+  );
+  const hodSecret = await enrolTestTotp(h.shard, tenant.A, hodStaff.userId);
+  review.holder = { id: hodStaff.userId, username: account.username, email: '', host: A, t: 'A', secret: hodSecret, session: await signIn(A, account.username, PASSWORD, hodSecret, 'A', hodStaff.userId) };
+  await owner.roleAssignment.create({ data: { tenantId: tenant.A, userId: curA.id, roleId: hodRole.id, scopeType: 'ORG_UNIT', scopeId: review.dept }, select: { id: true } });
+  review.programme = await made('/api/v1/programmes', await catSession(), { ...programmeBody(), ownerId: review.dept });
 
   // Keyed markers: A's setting through the API, B's directly (B has no Academics, so no API for it).
   const cookie = await stepUp(regA);
@@ -2827,6 +2930,13 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'PUT /api/v1/curricula/:id/contents': { role: 'HOD', body: EMPTY_CONTENTS, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/copy': { role: 'HOD', body: { cohort: '2026/2027' }, headers: { 'idempotency-key': randomUUID() } },
     'DELETE /api/v1/curricula/:id': { role: 'HOD', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/submit': { role: 'HOD', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/withdraw': { role: 'HOD', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/approve': { role: 'HOD', stepUp: true, body: {}, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/return': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/reject': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/publish': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/curricula/:id/regulator-decisions': { role: 'REGISTRAR', body: { regulator: 'nuc', outcome: 'APPROVED', decidedOn: '2026-01-15' } },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 

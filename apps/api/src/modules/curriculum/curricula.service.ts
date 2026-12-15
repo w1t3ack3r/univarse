@@ -26,6 +26,7 @@ import {
   type Group,
   type Requirement,
   type Rule,
+  type CheckResult,
 } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
@@ -38,6 +39,7 @@ import type { Actor } from '../identity/actor.js';
 import { holds } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { InstitutionProfileReader, type NamedEntry } from '../profiles/profile-reader.js';
+import { ReviewReader, type ReviewContext } from './review-reader.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { badCursor, brokenIndex, notFound, PREPARE, problem, refuse, UUID } from './curriculum-support.js';
 
@@ -112,6 +114,8 @@ const check = (p: CurriculumProblem | null): void => {
   if (p) throw refuse(p);
 };
 const idOf = (id: string) => id.toLowerCase();
+/** The programme owner's path, from its policy context (ADR-041: read through the catalogue's directory). */
+export const ownerPathOf = (p: CurriculumProgramme): string => (p.context.scope === 'PROGRAMME' ? p.context.ownerPath : '');
 const periodOf = (semester: number | null, periodType: string | null): CurriculumPeriod => (periodType === null ? { semester: semester ?? 1 } : { special: periodType });
 const toPeriod = (p: PeriodInput): CurriculumPeriod => ('special' in p ? { special: p.special } : { semester: p.semester });
 const columns = (p: CurriculumPeriod) => (p.special === undefined ? { semester: p.semester, periodType: null } : { semester: null, periodType: p.special });
@@ -176,6 +180,7 @@ export class CurriculaService {
     private readonly catalogue: CatalogueDirectory,
     private readonly profile: InstitutionProfileReader,
     private readonly settings: SettingsService,
+    private readonly reviews: ReviewReader,
   ) {}
 
   // ─── Reading
@@ -234,7 +239,7 @@ export class CurriculaService {
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const { v, p } = await this.visible(tx, actor, id);
       const source = v.copiedFromId === null ? null : await load(tx, v.copiedFromId);
-      const from = source && this.mayRead(actor, source, p) ? source : null;
+      const from = source && (await this.mayRead(tx, actor, source, p)) ? source : null;
       const before = from ? contentsOf(from) : { entries: [], groups: [], rules: [], requirements: [] };
       const c = contentChanges(before, contentsOf(v));
       const facts = await this.facts(tx, [v, ...(from ? [from] : [])]);
@@ -392,16 +397,55 @@ export class CurriculaService {
     return v;
   }
 
-  /** Q22: published, to whoever reads curricula; anything else, to those who may prepare the programme's. Otherwise 404. */
-  private mayRead(actor: Actor, v: Pick<Loaded, 'status'>, p: CurriculumProgramme): boolean {
-    return v.status === 'PUBLISHED' || holds(actor, PREPARE, p.context);
+  /**
+   * Q22: published, to whoever reads curricula; anything else, to those who may prepare the programme's, and (PR B) a version
+   * in review or decided to its reviewers and the Registry. Otherwise 404.
+   */
+  private async mayRead(tx: TenantTx, actor: Actor, v: Pick<Loaded, 'id' | 'status'>, p: CurriculumProgramme): Promise<boolean> {
+    if (v.status === 'PUBLISHED' || holds(actor, PREPARE, p.context)) return true;
+    if (v.status === 'DRAFT') return false;
+    return this.reviews.mayReview(actor, await this.reviews.context(tx, actor, v.id, ownerPathOf(p), new Date()));
   }
 
   private async visible(tx: TenantTx, actor: Actor, id: string): Promise<{ v: Loaded; p: CurriculumProgramme }> {
     const v = await this.find(tx, id);
     const p = await this.catalogue.programme(tx, v.programmeId, 'resource.not_found');
-    if (!this.mayRead(actor, v, p)) throw notFound();
+    if (!(await this.mayRead(tx, actor, v, p))) throw notFound();
     return { v, p };
+  }
+
+  // ─── For the review (PR B), inside the caller's transaction
+
+  /** The version and its programme, or 404 when the caller may not see it (Q22). */
+  async loadVisible(tx: TenantTx, actor: Actor, id: string): Promise<{ v: Loaded; p: CurriculumProgramme }> {
+    if (!UUID.test(id)) throw notFound();
+    return this.visible(tx, actor, id);
+  }
+
+  async viewIn(tx: TenantTx, tenant: TenantContext, actor: Actor, id: string) {
+    const { v, p } = await this.visible(tx, actor, id);
+    return this.toView(tx, tenant, actor, v, p);
+  }
+
+  /** Q15: the version's checks against the catalogue and the institution as they are now. */
+  async checksIn(tx: TenantTx, tenant: TenantContext, v: Loaded, p: CurriculumProgramme): Promise<CheckResult> {
+    const [facts, periodTypes] = await Promise.all([this.facts(tx, [v]), this.profile.specialPeriodTypes(tx)]);
+    return this.checksOf(tenant, v, p, facts, periodTypes);
+  }
+
+  private async checksOf(tenant: TenantContext, v: Loaded, p: CurriculumProgramme, facts: ReadonlyMap<string, CourseFacts>, periodTypes: readonly NamedEntry[]): Promise<CheckResult> {
+    return curriculumChecks(
+      contentsOf(v),
+      {
+        levels: p.levels.length,
+        periodTypes: periodTypes.map((t) => t.key),
+        optionIds: new Set(p.options.map((o) => o.id)),
+        courses: new Map([...facts].map(([id, f]) => [id, { units: f.units, active: f.status === 'ACTIVE' }])),
+        unitLimits: await this.settings.get(tenant, 'registration.unitLimits'),
+        graduationUnits: p.graduationUnits,
+      },
+      p.levels.map((l) => l.label),
+    );
   }
 
   /** The programme, held against closing meanwhile, which the caller may prepare for, and which isn't closed. */
@@ -561,6 +605,8 @@ export class CurriculaService {
   private async toView(tx: TenantTx, tenant: TenantContext, actor: Actor, v: Loaded, p: CurriculumProgramme) {
     const prepare = holds(actor, PREPARE, p.context);
     const editable = EDITABLE_STATES.includes(v.status);
+    const ctx: ReviewContext = await this.reviews.context(tx, actor, v.id, ownerPathOf(p), new Date());
+    const { review, regulatorDecisions, reviewCan } = await this.reviews.block(tx, actor, v, ctx, prepare);
     const [facts, periodTypes, current, sources, creator] = await Promise.all([
       this.facts(tx, [v]),
       this.profile.specialPeriodTypes(tx),
@@ -583,23 +629,11 @@ export class CurriculaService {
       groups: contents.groups.map((g) => ({ ...g, optionIds: [...g.optionIds] })),
       rules: contents.rules.map((r) => ({ courseId: r.courseId, kind: r.kind, condition: r.condition, courses: coursesIn(r.condition).map(brief) })),
       requirements: contents.requirements.map((r) => ({ ...r })),
-      checks:
-        v.status === 'PUBLISHED'
-          ? null
-          : curriculumChecks(
-              contents,
-              {
-                levels: p.levels.length,
-                periodTypes: periodTypes.map((t) => t.key),
-                optionIds: new Set(p.options.map((o) => o.id)),
-                courses: new Map([...facts].map(([id, f]) => [id, { units: f.units, active: f.status === 'ACTIVE' }])),
-                unitLimits: await this.settings.get(tenant, 'registration.unitLimits'),
-                graduationUnits: p.graduationUnits,
-              },
-              p.levels.map((l) => l.label),
-            ),
+      checks: v.status === 'PUBLISHED' ? null : await this.checksOf(tenant, v, p, facts, periodTypes),
       createdBy: creator ?? null,
-      can: { edit: prepare && editable, delete: prepare && v.status === 'DRAFT' && v.submittedAt === null, copy: prepare && p.status !== 'CLOSED' },
+      review,
+      regulatorDecisions,
+      can: { edit: prepare && editable, delete: prepare && v.status === 'DRAFT' && v.submittedAt === null, copy: prepare && p.status !== 'CLOSED', ...reviewCan },
     };
   }
 
