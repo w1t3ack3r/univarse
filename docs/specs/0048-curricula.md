@@ -240,7 +240,7 @@ Every write is audited, with its outbox event, in its own transaction. Out of sc
 | B13 | **An institution live before S5 with no profile has no chain,** and submitting answers 409 `curriculum.no_chain` until the Registry sets one. | Spec 0041: no profile, nothing to project; making one up would be a chain nobody chose. |
 | B14 | **`curriculum.version.decide` is privileged, as `publish`, `regulator.record` and `chain.manage` are,** so the HOD and Dean roles now require an authenticator factor at sign-in (docs/08 T3). Q21 marked only publishing and the chain privileged. | Each decision needs step-up (Q17), and only a non-privileged user may step up with a password alone: unprivileged, an HOD could approve a curriculum on a password. Every other step-up permission is privileged. Staff tests that signed in an HOD without a factor now enrol one. |
 
-**PR C (for the owner's approval):**
+**PR C (approved by the owner on 2026-12-16):**
 
 | # | Decision | Why |
 | --- | --- | --- |
