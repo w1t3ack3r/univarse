@@ -9,3 +9,4 @@ export * from './imports.js';
 export * from './staff.js';
 export * from './catalogue.js';
 export * from './courses.js';
+export * from './curricula.js';

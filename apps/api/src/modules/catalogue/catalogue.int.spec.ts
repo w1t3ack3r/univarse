@@ -559,7 +559,17 @@ describe('[6][7] the PROGRAMME scope and the coordinator (Q22 to Q26)', () => {
     // and nothing institution- or unit-wide.
     const me = ok(await call(i.host, 'GET', '/api/v1/auth/me', { cookie })).body;
     expect([me.permissions, me.unitPermissions]).toEqual([[], []]);
-    expect(me.programmePermissions).toEqual(['catalogue.accreditation.view', 'catalogue.course.view', 'catalogue.programme.view', 'files.file.delete', 'files.file.read', 'files.file.upload']);
+    // Spec 0048 Q23: and their programme's curricula.
+    expect(me.programmePermissions).toEqual([
+      'catalogue.accreditation.view',
+      'catalogue.course.view',
+      'catalogue.programme.view',
+      'curriculum.version.prepare',
+      'curriculum.version.view',
+      'files.file.delete',
+      'files.file.read',
+      'files.file.upload',
+    ]);
     const seen = ok(await accreditation(i, mine.id, cookie)).body;
     expect([seen.data.map((x: { id: string }) => x.id), seen.canManage, seen.data[0].recordedBy]).toEqual([[a], false, null]);
     refused(await accreditation(i, other.id, cookie), 404, 'resource.not_found');

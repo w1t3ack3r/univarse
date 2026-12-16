@@ -168,6 +168,19 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     course_equivalence_programme: (await tx.courseEquivalenceProgramme.create({ data: { ...between, programmeId: programme.id } })).id,
     course_equivalence_decision: (await tx.courseEquivalenceDecision.create({ data: { ...between, kind: 'APPROVAL', reason: 'Sweep', proposedById: userId } })).id,
   });
+  // Spec 0048: a draft curriculum with one of everything; a rule's course and an elective's group are the version's own.
+  const curriculum = await tx.curriculumVersion.create({ data: { tenantId, programmeId: programme.id, label: '2025.1', cohort: '2025/2026', createdById: userId } });
+  const inVersion = { tenantId, versionId: curriculum.id };
+  const group = await tx.curriculumGroup.create({ data: { ...inVersion, key: 'a', name: 'Sweep group', level: 1, semester: 1, minCourses: 1, sortOrder: 0 } });
+  const elective = await tx.curriculumEntry.create({ data: { ...inVersion, courseId: first.id, level: 1, semester: 1, kind: 'ELECTIVE', groupKey: 'a', sortOrder: 0 } });
+  await tx.curriculumEntry.create({ data: { ...inVersion, courseId: second.id, level: 1, semester: 2, kind: 'COMPULSORY', sortOrder: 1 } });
+  Object.assign(rows, {
+    curriculum_version: curriculum.id,
+    curriculum_group: group.id,
+    curriculum_entry: elective.id,
+    curriculum_rule: (await tx.curriculumRule.create({ data: { ...inVersion, courseId: second.id, kind: 'PREREQUISITE', condition: { kind: 'PASSED', courseId: first.id } } })).id,
+    curriculum_requirement: (await tx.curriculumRequirement.create({ data: { ...inVersion, kind: 'PROJECT', level: 1, semester: 2, sortOrder: 0 } })).id,
+  });
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.
   const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });

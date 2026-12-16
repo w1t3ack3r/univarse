@@ -3,6 +3,7 @@
 // (Q26: the staff module ends its appointments). The catalogue depends on neither of them.
 import { Injectable } from '@nestjs/common';
 import type { TenantTx } from '@univarse/db';
+import { combinationLabel } from '@univarse/domain';
 import { programme, type ResourceContext } from '../identity/policy.js';
 import type { SessionMeta } from '../identity/session.service.js';
 import { notFound, UUID } from './catalogue-support.js';
@@ -30,6 +31,75 @@ export class ProgrammeDirectory {
     const p = await tx.programme.findUniqueOrThrow({ where: { id }, select: PROGRAMME_BRIEF });
     return { id: p.id, name: p.name, code: p.code, status: p.status, context: programme(p) };
   }
+}
+
+/** Spec 0048: a programme as its curriculum is checked against it (the qualification's levels, its options, its units). */
+export interface CurriculumProgramme extends ProgrammeBrief {
+  /** The qualification's abbreviation: `B.Sc.`, `ND`. */
+  readonly award: string;
+  readonly levels: readonly { readonly position: number; readonly label: string }[];
+  /** Its options and NCE combinations, archived ones included (a version may name one archived since). */
+  readonly options: readonly { readonly id: string; readonly name: string; readonly active: boolean }[];
+  readonly graduationUnits: number | null;
+}
+
+const CURRICULUM_PROGRAMME = {
+  ...PROGRAMME_BRIEF,
+  graduationUnits: true,
+  qualification: { select: { abbreviation: true, levels: { orderBy: { position: 'asc' }, select: { position: true, label: true } } } },
+  options: { orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, code: true, status: true, firstSubject: { select: { name: true } }, secondSubject: { select: { name: true } } } },
+} as const;
+
+/** Spec 0048 (ADR-041): what the catalogue tells the curriculum module about programmes and courses. Reads only. */
+@Injectable()
+export class CatalogueDirectory {
+  /** The programmes, for a curriculum's checks and pages; an unknown id is left out. */
+  async programmes(tx: TenantTx, ids: readonly string[]): Promise<Map<string, CurriculumProgramme>> {
+    const wanted = [...new Set(ids)].filter((i) => UUID.test(i));
+    const rows = wanted.length === 0 ? [] : await tx.programme.findMany({ where: { id: { in: wanted } }, select: CURRICULUM_PROGRAMME });
+    return new Map(
+      rows.map((p) => [
+        p.id,
+        {
+          id: p.id,
+          name: p.name,
+          code: p.code,
+          status: p.status,
+          context: programme(p),
+          award: p.qualification.abbreviation,
+          levels: p.qualification.levels,
+          options: p.options.map((o) => ({
+            id: o.id,
+            name: o.firstSubject ? combinationLabel(o.firstSubject.name, o.secondSubject?.name ?? null) : (o.name ?? o.code ?? 'Option'),
+            active: o.status === 'ACTIVE',
+          })),
+          graduationUnits: p.graduationUnits,
+        },
+      ]),
+    );
+  }
+
+  async programme(tx: TenantTx, id: string, missing: string): Promise<CurriculumProgramme> {
+    const p = (await this.programmes(tx, [id])).get(id.toLowerCase());
+    if (!p) throw notFound(missing);
+    return p;
+  }
+
+  /** The courses as the catalogue has them today, by id; an unknown id is left out. */
+  async courses(tx: TenantTx, ids: readonly string[]): Promise<Map<string, CourseFacts>> {
+    const wanted = [...new Set(ids.map((i) => i.toLowerCase()))].filter((i) => UUID.test(i));
+    if (wanted.length === 0) return new Map();
+    const rows = await tx.course.findMany({ where: { id: { in: wanted } }, select: { id: true, code: true, title: true, creditUnits: true, status: true } });
+    return new Map(rows.map((c) => [c.id, { id: c.id, code: c.code, title: c.title, units: c.creditUnits, status: c.status }]));
+  }
+}
+
+export interface CourseFacts {
+  readonly id: string;
+  readonly code: string;
+  readonly title: string;
+  readonly units: number;
+  readonly status: 'ACTIVE' | 'RETIRED';
 }
 
 export interface ClosingProgramme {

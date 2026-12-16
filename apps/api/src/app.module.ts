@@ -47,10 +47,13 @@ import { CoursesController } from './modules/catalogue/courses.controller.js';
 import { CoursesImporter } from './modules/catalogue/courses.importer.js';
 import { CoursesService } from './modules/catalogue/courses.service.js';
 import { EquivalencesService } from './modules/catalogue/equivalences.service.js';
-import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
+import { CatalogueDirectory, ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
 import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
 import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
+import { CurriculaController } from './modules/curriculum/curricula.controller.js';
+import { CurriculaService } from './modules/curriculum/curricula.service.js';
+import { InstitutionProfileReader } from './modules/profiles/profile-reader.js';
 import { UnitUses } from './modules/org/unit-uses.js';
 import { StaffAuthority } from './modules/staff/authority.js';
 import { StaffCatalogueService } from './modules/staff/catalogue.service.js';
@@ -100,6 +103,7 @@ export const API_CONTROLLERS = [
   StaffController,
   CatalogueController,
   CoursesController,
+  CurriculaController,
 ] as const;
 
 export interface AppOverrides {
@@ -184,6 +188,9 @@ export class AppModule {
         AccreditationService,
         CoursesService,
         EquivalencesService,
+        CatalogueDirectory,
+        InstitutionProfileReader,
+        CurriculaService,
         // Spec 0044: staff, appointments, grants, catalogues and offices, governance bodies.
         StaffDirectory,
         StaffAuthority,
