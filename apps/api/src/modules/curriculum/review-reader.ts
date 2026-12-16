@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import type { TenantTx } from '@univarse/db';
 import type { ChainHolder } from '@univarse/domain';
 import type { Actor } from '../identity/actor.js';
+import { FilesService } from '../files/files.service.js';
 import { holds, holdsSomewhere, INSTITUTION } from '../identity/policy.js';
 import { StageHolderDirectory, type StageHolders } from './stage-holders.js';
 
@@ -17,7 +18,7 @@ export const SUBMISSION = {
   stage: true,
   status: true,
   closedAt: true,
-  decisions: { orderBy: { stage: 'asc' }, select: { stage: true, kind: true, decidedById: true, decidedAt: true, comment: true, bodyDecidedOn: true, bodyReference: true } },
+  decisions: { orderBy: { stage: 'asc' }, select: { id: true, stage: true, kind: true, decidedById: true, decidedAt: true, comment: true, bodyDecidedOn: true, bodyReference: true } },
 } as const;
 export type Submission = NonNullable<Awaited<ReturnType<typeof latestOf>>>;
 const latestOf = (tx: TenantTx, versionId: string) => tx.curriculumSubmission.findFirst({ where: { versionId }, orderBy: { number: 'desc' }, select: SUBMISSION });
@@ -36,7 +37,22 @@ export interface ReviewContext {
 
 @Injectable()
 export class ReviewReader {
-  constructor(private readonly stageHolders: StageHolderDirectory) {}
+  constructor(
+    private readonly stageHolders: StageHolderDirectory,
+    private readonly files: FilesService,
+  ) {}
+
+  /** Spec 0048 D2a: the documents on a version's decisions, by the decision they're on (read by those `detailed` lets in). */
+  private async documents(tx: TenantTx, versionId: string): Promise<Map<string, { id: string; name: string }[]>> {
+    const rows = await tx.curriculumDocument.findMany({ where: { versionId }, orderBy: [{ createdAt: 'asc' }, { position: 'asc' }], select: { decisionId: true, regulatorDecisionId: true, fileId: true } });
+    const names = await this.files.names(tx, rows.map((r) => r.fileId));
+    const out = new Map<string, { id: string; name: string }[]>();
+    for (const r of rows) {
+      const parent = r.decisionId ?? r.regulatorDecisionId ?? '';
+      out.set(parent, [...(out.get(parent) ?? []), { id: r.fileId, name: names.get(r.fileId) ?? 'Document' }]);
+    }
+    return out;
+  }
 
   /** The version's latest submission, and who holds its stages now. */
   async context(tx: TenantTx, actor: Actor, versionId: string, ownerPath: string, now: Date): Promise<ReviewContext> {
@@ -66,6 +82,7 @@ export class ReviewReader {
     const people = detailed && ids.length > 0 ? new Map((await tx.userAccount.findMany({ where: { id: { in: ids } }, select: { id: true, displayName: true } })).map((u) => [u.id, u])) : new Map<string, { id: string; displayName: string }>();
     const person = (id: string) => (detailed ? (people.get(id) ?? null) : null);
     const regulators = await tx.curriculumRegulatorDecision.findMany({ where: { versionId: v.id }, orderBy: { id: 'desc' }, select: { id: true, regulator: true, outcome: true, decidedOn: true, reference: true, conditions: true, recordedAt: true } });
+    const docs = detailed ? await this.documents(tx, v.id) : new Map<string, { id: string; name: string }[]>();
     const open = s?.status === 'OPEN';
     return {
       review: s
@@ -92,6 +109,7 @@ export class ReviewReader {
                       comment: detailed ? d.comment : null,
                       bodyDecidedOn: d.bodyDecidedOn?.toISOString().slice(0, 10) ?? null,
                       bodyReference: d.bodyReference,
+                      documents: docs.get(d.id) ?? [],
                     }
                   : null,
               };
@@ -106,6 +124,7 @@ export class ReviewReader {
         reference: r.reference,
         conditions: r.conditions,
         recordedAt: r.recordedAt.toISOString(),
+        documents: docs.get(r.id) ?? [],
       })),
       reviewCan: {
         submit: prepare && (v.status === 'DRAFT' || v.status === 'RETURNED'),

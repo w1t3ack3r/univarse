@@ -43,13 +43,15 @@ export interface CurriculumProgramme extends ProgrammeBrief {
   readonly graduationUnits: number | null;
   /** Its normal duration, in semesters (spec 0047 Q4). */
   readonly normalSemesters: number;
+  /** Its qualification's regulators, by key (`nuc`): whose decisions a curriculum records (spec 0048 Q20). */
+  readonly regulators: readonly string[];
 }
 
 const CURRICULUM_PROGRAMME = {
   ...PROGRAMME_BRIEF,
   graduationUnits: true,
   normalSemesters: true,
-  qualification: { select: { abbreviation: true, levels: { orderBy: { position: 'asc' }, select: { position: true, label: true } } } },
+  qualification: { select: { abbreviation: true, regulators: true, levels: { orderBy: { position: 'asc' }, select: { position: true, label: true } } } },
   options: { orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, code: true, status: true, firstSubject: { select: { name: true } }, secondSubject: { select: { name: true } } } },
 } as const;
 
@@ -78,6 +80,7 @@ export class CatalogueDirectory {
           })),
           graduationUnits: p.graduationUnits,
           normalSemesters: p.normalSemesters,
+          regulators: p.qualification.regulators,
         },
       ]),
     );

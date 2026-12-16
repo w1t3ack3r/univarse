@@ -43,6 +43,7 @@ export const cleanKey = (tenantId: string, fileId: string, leaseToken: string) =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
 const integrityFailure = () => new ProblemError(500, 'server.internal', 'Internal server error');
+const notHoldable = () => new ProblemError(422, 'file.not_holdable', 'File not holdable');
 
 export const toView = (f: FileRow): FileView => ({
   id: f.id,
@@ -154,8 +155,9 @@ export class FilesService {
   async list(tenant: TenantContext, actor: Actor): Promise<FileView[]> {
     const db = await this.shards.forTenant(tenant.shardId, tenant.tenantId);
     const rows = await db.fileObject.findMany({
-      // An import's file belongs to its import (spec 0043), not to the person's documents.
-      where: { uploadedById: actor.userId, state: { notIn: ['DELETED', 'ABANDONED'] }, OR: [{ ownerType: null }, { ownerType: { not: 'import' } }] },
+      // An import's file belongs to its import (spec 0043), and a held file to its record (spec 0048 D2a), not to the
+      // person's documents.
+      where: { uploadedById: actor.userId, state: { notIn: ['DELETED', 'ABANDONED'] }, ownerType: null },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
@@ -171,7 +173,54 @@ export class FilesService {
    * bound, hash completely, compare, and only then hand back those same bytes. FU8: audited.
    */
   async download(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta): Promise<{ bytes: Buffer; name: string; type: string }> {
-    const f = await this.own(tenant, actor, id);
+    return this.verified(tenant, actor, await this.own(tenant, actor, id), meta);
+  }
+
+  /**
+   * Spec 0048 D2a: files a record holds for ever (a curriculum decision's documents). Each must be the person's own, clean,
+   * and held by nothing yet; all of them are held in `tx`, the caller's transaction, or none is (422). A held file isn't
+   * listed in its uploader's documents, nor deleted by them. The record's module decides who reads it (`readHeld`).
+   */
+  async hold(tx: TenantTx, tenantId: string, actor: Actor, ids: readonly string[], owner: { type: string; id: string }, meta: SessionMeta): Promise<{ id: string; name: string }[]> {
+    const wanted = [...new Set(ids)];
+    if (wanted.length === 0) return [];
+    if (wanted.some((x) => !UUID.test(x))) throw notHoldable();
+    const held = await tx.fileObject.updateMany({
+      where: { id: { in: wanted }, uploadedById: actor.userId, state: 'CLEAN', ownerType: null },
+      data: { ownerType: owner.type, ownerId: owner.id, updatedAt: new Date() },
+    });
+    if (held.count !== wanted.length) throw notHoldable();
+    const rows = await tx.fileObject.findMany({ where: { id: { in: wanted } }, select: { id: true, originalName: true } });
+    await this.audit.write(tx, tenantId, {
+      actorType: 'USER',
+      actorId: actor.userId,
+      action: 'files.held',
+      entityType: 'file_object',
+      entityId: wanted[0] ?? '',
+      after: { files: wanted, ownerType: owner.type, ownerId: owner.id },
+      ...SessionService.auditMeta(meta),
+    });
+    return wanted.map((x) => ({ id: x, name: rows.find((r) => r.id === x)?.originalName ?? '' }));
+  }
+
+  /** Spec 0048 D2a: the names of files a record holds, for its pages (`tx`: the record module's transaction). */
+  async names(tx: TenantTx, ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await tx.fileObject.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, originalName: true } });
+    return new Map(rows.map((r) => [r.id, r.originalName]));
+  }
+
+  /** Spec 0048 D2a: a held file's clean bytes, verified, for a reader the record's module has already let in. */
+  async readHeld(tenant: TenantContext, actor: Actor, id: string, owner: { type: string; ids: readonly string[] }, meta: SessionMeta): Promise<{ bytes: Buffer; name: string; type: string }> {
+    if (!UUID.test(id) || owner.ids.length === 0) throw notFound();
+    const db = await this.shards.forTenant(tenant.shardId, tenant.tenantId);
+    const f = await db.fileObject.findFirst({ where: { id, ownerType: owner.type, ownerId: { in: [...owner.ids] }, state: 'CLEAN' } });
+    if (!f) throw notFound();
+    return this.verified(tenant, actor, f, meta);
+  }
+
+  /** FU14: the clean bytes, checked against the recorded size and hash before any byte is handed back; FU8: audited. */
+  private async verified(tenant: TenantContext, actor: Actor, f: FileRow, meta: SessionMeta): Promise<{ bytes: Buffer; name: string; type: string }> {
     if (f.state !== 'CLEAN' || !f.cleanKey || !f.sha256 || !f.detectedType) {
       throw new ProblemError(409, 'file.not_ready', 'File not available');
     }
@@ -203,6 +252,8 @@ export class FilesService {
   async remove(tenant: TenantContext, actor: Actor, id: string, meta: SessionMeta): Promise<void> {
     const deleted = await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const f = await this.ownForUpdate(tx, tenant, actor, id);
+      // Spec 0048 D2a: a file a record holds stays (an import's file is its import's, and goes with it).
+      if (f.ownerType !== null && f.ownerType !== 'import') throw new ProblemError(409, 'file.held', 'File held by a record');
       const now = new Date();
       await tx.fileObject.update({
         where: { id: f.id },

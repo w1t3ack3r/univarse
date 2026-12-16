@@ -2501,6 +2501,28 @@ const DECLS: Record<RouteKey, Decl> = {
   'POST /api/v1/curricula/:id/submit': { ...ownWrite('POST', 'curricula/:id/submit', readyCurriculum, () => curA.session, null, { status: 'IN_REVIEW' }, '"v1"'), academics: true },
   'POST /api/v1/curricula/:id/withdraw': { ...ownWrite('POST', 'curricula/:id/withdraw', submittedCurriculum, () => curA.session, null, { status: 'DRAFT' }, '"v2"'), academics: true },
   'POST /api/v1/curricula/:id/approve': { ...ownWrite('POST', 'curricula/:id/approve', submittedCurriculum, holderSession, {}, { status: 'IN_REVIEW' }, '"v2"'), academics: true },
+  // Spec 0048 D2a: a document on a stage's decision, read by the HOD who decided it with that document.
+  'GET /api/v1/curricula/:id/documents/:fileId': {
+    academics: true,
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/curricula/${randomUUID()}/documents/${randomUUID()}`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await submittedCurriculum();
+      const holder = review.holder;
+      if (!holder) throw new Error('the review holder is set up in beforeAll');
+      const file = await uploadFile(holder, `minutes-${randomBytes(3).toString('hex')}.pdf`);
+      expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/curricula/${id}/approve`, cookie: await holderSession(), body: { documents: [file] }, headers: { 'if-match': '"v2"' } }), 200);
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/curricula/${id}/documents/${file}`, cookie: holder.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(r.headers['content-type']).toBe('application/pdf');
+          expect(r.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+        },
+      };
+    },
+  },
   'POST /api/v1/curricula/:id/return': { ...ownWrite('POST', 'curricula/:id/return', submittedCurriculum, holderSession, { comment: 'Correct it' }, { status: 'RETURNED' }, '"v2"'), academics: true },
   'POST /api/v1/curricula/:id/reject': { ...ownWrite('POST', 'curricula/:id/reject', submittedCurriculum, holderSession, { comment: 'Not this one' }, { status: 'REJECTED' }, '"v2"'), academics: true },
   'POST /api/v1/curricula/:id/publish': { ...ownWrite('POST', 'curricula/:id/publish', approvedCurriculum, catSession, null, { status: 'PUBLISHED' }, '"v1"'), academics: true },
@@ -2933,6 +2955,7 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'POST /api/v1/curricula/:id/submit': { role: 'HOD', headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/withdraw': { role: 'HOD', headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/approve': { role: 'HOD', stepUp: true, body: {}, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/curricula/:id/documents/:fileId': { role: 'HOD' },
     'POST /api/v1/curricula/:id/return': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/reject': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/publish': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },

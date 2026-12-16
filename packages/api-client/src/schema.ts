@@ -743,6 +743,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/curricula/{id}/documents/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A document on one of its decisions (binary), to those with a part in its review */
+        get: operations["getCurriculumDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/curricula/{id}/publish": {
         parameters: {
             query?: never;
@@ -10308,6 +10325,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -10568,6 +10590,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -10583,6 +10611,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -10806,6 +10839,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -11066,6 +11104,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -11081,6 +11125,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -11442,6 +11491,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -11702,6 +11756,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -11717,6 +11777,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -11924,6 +11989,8 @@ export interface operations {
                     /** @description A governance body’s stage: the day it decided. Required there. */
                     bodyDecidedOn?: string;
                     bodyReference?: string | null;
+                    /** @description Up to five of your own files, uploaded and scanned clean; held by the decision for ever. */
+                    documents?: string[];
                 };
             };
         };
@@ -11978,6 +12045,11 @@ export interface operations {
                         options: {
                             /** Format: uuid */
                             id: string;
+                            name: string;
+                        }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
                             name: string;
                         }[];
                         entries: {
@@ -12240,6 +12312,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -12255,6 +12333,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -12368,7 +12451,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours */
+            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours, file.not_holdable */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12378,7 +12461,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours";
+                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours" | "file.not_holdable";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -13272,6 +13355,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -13532,6 +13620,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -13547,6 +13641,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -13808,6 +13907,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -14068,6 +14172,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -14083,6 +14193,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -14242,6 +14357,155 @@ export interface operations {
             };
         };
     };
+    getCurriculumDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404. */
+                id: string;
+                /** @description The document’s file id. One that isn’t on this version’s decisions, or that you may not read, is 404. */
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Always an attachment, with an ASCII and an RFC 5987 filename. */
+                    "Content-Disposition": string;
+                    /** @description The verified byte length (spec 0010 FU14). */
+                    "Content-Length": string;
+                    "X-Content-Type-Options": "nosniff";
+                    /** @description Sandboxed: nothing in the file can run. */
+                    "Content-Security-Policy": string;
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description file.not_ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "file.not_ready";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     publishCurriculum: {
         parameters: {
             query?: never;
@@ -14307,6 +14571,11 @@ export interface operations {
                         options: {
                             /** Format: uuid */
                             id: string;
+                            name: string;
+                        }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
                             name: string;
                         }[];
                         entries: {
@@ -14569,6 +14838,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -14584,6 +14859,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -14764,6 +15044,8 @@ export interface operations {
                     decidedOn: string;
                     reference?: string | null;
                     conditions?: string | null;
+                    /** @description Up to five of your own files, uploaded and scanned clean; held by the decision for ever. */
+                    documents?: string[];
                 };
             };
         };
@@ -14816,6 +15098,11 @@ export interface operations {
                         options: {
                             /** Format: uuid */
                             id: string;
+                            name: string;
+                        }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
                             name: string;
                         }[];
                         entries: {
@@ -15078,6 +15365,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -15093,6 +15386,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -15192,7 +15490,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description curriculum.regulator_conditions, curriculum.regulator_day_future, curriculum.regulator_day_invalid, curriculum.regulator_unknown */
+            /** @description curriculum.regulator_conditions, curriculum.regulator_day_future, curriculum.regulator_day_invalid, curriculum.regulator_unknown, file.not_holdable */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -15202,7 +15500,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "curriculum.regulator_conditions" | "curriculum.regulator_day_future" | "curriculum.regulator_day_invalid" | "curriculum.regulator_unknown";
+                        code?: "curriculum.regulator_conditions" | "curriculum.regulator_day_future" | "curriculum.regulator_day_invalid" | "curriculum.regulator_unknown" | "file.not_holdable";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -15273,6 +15571,8 @@ export interface operations {
                     /** @description A governance body’s stage: the day it decided. Required there. */
                     bodyDecidedOn?: string;
                     bodyReference?: string | null;
+                    /** @description Up to five of your own files, uploaded and scanned clean; held by the decision for ever. */
+                    documents?: string[];
                 };
             };
         };
@@ -15327,6 +15627,11 @@ export interface operations {
                         options: {
                             /** Format: uuid */
                             id: string;
+                            name: string;
+                        }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
                             name: string;
                         }[];
                         entries: {
@@ -15589,6 +15894,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -15604,6 +15915,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -15717,7 +16033,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours */
+            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours, file.not_holdable */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -15727,7 +16043,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours";
+                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours" | "file.not_holdable";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -15812,6 +16128,8 @@ export interface operations {
                     /** @description A governance body’s stage: the day it decided. Required there. */
                     bodyDecidedOn?: string;
                     bodyReference?: string | null;
+                    /** @description Up to five of your own files, uploaded and scanned clean; held by the decision for ever. */
+                    documents?: string[];
                 };
             };
         };
@@ -15866,6 +16184,11 @@ export interface operations {
                         options: {
                             /** Format: uuid */
                             id: string;
+                            name: string;
+                        }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
                             name: string;
                         }[];
                         entries: {
@@ -16128,6 +16451,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -16143,6 +16472,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -16256,7 +16590,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours */
+            /** @description curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours, file.not_holdable */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -16266,7 +16600,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours";
+                        code?: "curriculum.body_day_future" | "curriculum.body_day_required" | "curriculum.comment_required" | "curriculum.decided_before" | "curriculum.own_submission" | "curriculum.stage_not_yours" | "file.not_holdable";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -16397,6 +16731,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -16657,6 +16996,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -16672,6 +17017,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -16912,6 +17262,11 @@ export interface operations {
                             id: string;
                             name: string;
                         }[];
+                        /** @description The regulators of the programme’s qualification, for recording their decisions (Q20). */
+                        regulators: {
+                            key: string;
+                            name: string;
+                        }[];
                         entries: {
                             /** @description As the catalogue has it today; for a published version, as it was when published (Q10). */
                             course: {
@@ -17172,6 +17527,12 @@ export interface operations {
                                     comment: string | null;
                                     bodyDecidedOn: string | null;
                                     bodyReference: string | null;
+                                    /** @description Shown with the names and comments, to those with a part in the review. */
+                                    documents: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    }[];
                                 } | null;
                             }[];
                         } | null;
@@ -17187,6 +17548,11 @@ export interface operations {
                             conditions: string | null;
                             /** Format: date-time */
                             recordedAt: string;
+                            documents: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         }[];
                         can: {
                             edit: boolean;
@@ -20776,6 +21142,20 @@ export interface operations {
                         status?: 404;
                         /** @enum {unknown} */
                         code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description file.held */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "file.held";
                     } & components["schemas"]["Problem"];
                 };
             };

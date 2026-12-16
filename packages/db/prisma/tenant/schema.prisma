@@ -1653,6 +1653,7 @@ model CurriculumVersion {
   requirements       CurriculumRequirement[]
   submissions        CurriculumSubmission[]
   regulatorDecisions CurriculumRegulatorDecision[]
+  documents          CurriculumDocument[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, programmeId, label])
@@ -1876,6 +1877,28 @@ model CurriculumRegulatorDecision {
   @@unique([tenantId, id])
   @@index([tenantId, versionId])
   @@map("curriculum_regulator_decision")
+}
+
+/// Spec 0048 PR D2a (B1): a scanned file on a stage's decision or a regulator's, one parent each, append-only. The
+/// parents' foreign keys are the migration's own (Prisma can't relate a nullable parent within the tenant's key).
+model CurriculumDocument {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  versionId           String   @map("version_id") @db.Uuid
+  decisionId          String?  @map("decision_id") @db.Uuid
+  regulatorDecisionId String?  @map("regulator_decision_id") @db.Uuid
+  fileId              String   @map("file_id") @db.Uuid
+  position            Int
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, fileId])
+  @@index([tenantId, versionId])
+  @@index([tenantId, decisionId])
+  @@index([tenantId, regulatorDecisionId])
+  @@map("curriculum_document")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────

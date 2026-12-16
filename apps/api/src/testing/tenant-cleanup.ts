@@ -39,7 +39,8 @@ const TENANT_TABLES = [
   'staff_grade',
   'employment_type',
   'employment_status',
-  // Spec 0048: curricula, before the courses and programmes they name; the chain.
+  // Spec 0048: curricula, before the courses and programmes they name; the chain. Documents first: they hold files.
+  'curriculum_document',
   'curriculum_decision',
   'curriculum_submission',
   'curriculum_regulator_decision',

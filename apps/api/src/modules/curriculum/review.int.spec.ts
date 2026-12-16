@@ -2,10 +2,12 @@
 // stage (offices through spec 0044's appointments, bodies through their chair or secretary), return, reject, resubmit and
 // withdraw, publishing with its snapshot and code locks, a regulator's decision, and the desk. T48's rules are held by the
 // use case and by the database, both tested.
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { forTenant } from '@univarse/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FileStorage } from '../files/file-storage.js';
 import {
+  app,
   appShard,
   call,
   db,
@@ -297,4 +299,83 @@ describe('[S5 PR B] the desk, another institution and Academics off (Q26)', () =
     refused(await act(uni, id, 'approve', theirs.session), 401, 'auth.unauthenticated');
     expect(ok(await read(other, 'curriculum/desk', theirs.session)).body.toPublish.count).toBe(0);
   });
+});
+
+describe('[S5 D2a] documents on decisions (B1, Q18, Q20)', () => {
+  const keys: string[] = [];
+  afterAll(async () => {
+    const storage = app.get(FileStorage);
+    for (const k of keys) await storage.remove(storage.clean, k);
+  });
+  /** A PDF the person uploaded, as the scanner leaves it: clean, its bytes in the clean bucket with their hash. */
+  async function cleanFile(userId: string, name = 'minutes.pdf'): Promise<string> {
+    const storage = app.get(FileStorage);
+    const bytes = Buffer.from(`%PDF-1.4\n% ${randomBytes(8).toString('hex')}\n%%EOF\n`);
+    const id = randomUUID();
+    const k = `tenants/${uni.id}/c/${id}/${randomUUID()}`;
+    await storage.put(storage.clean, k, bytes, 'application/pdf');
+    keys.push(k);
+    await db(uni).fileObject.create({
+      data: { id, tenantId: uni.id, bucketKey: k, cleanKey: k, originalName: name, mime: 'application/pdf', sizeBytes: BigInt(bytes.length), state: 'CLEAN', sha256: createHash('sha256').update(bytes).digest(), detectedType: 'application/pdf', uploadedById: userId },
+    });
+    return id;
+  }
+  const raw = (cookie: string, path: string) => app.getHttpAdapter().getInstance().inject({ method: 'GET', url: `/api/v1/${path}`, headers: { host: uni.host, cookie } });
+
+  it('holds a decision’s documents for ever: the decider’s own clean files, shown and read by the review, never deleted', async () => {
+    const id = await draft('2034/2035');
+    ok(await act(uni, id, 'submit', preparer.session));
+    const mine = await cleanFile(hod.userId, 'Department minutes.pdf');
+    const theirs = await cleanFile(dean.userId);
+    const scanning = await cleanFile(hod.userId);
+    await db(uni).fileObject.update({ where: { id: scanning }, data: { state: 'SCANNING' } });
+    // Someone else's file, or one not clean yet: refused, and nothing is decided.
+    refused(await act(uni, id, 'approve', hod.session, { documents: [theirs] }), 422, 'file.not_holdable');
+    refused(await act(uni, id, 'approve', hod.session, { documents: [mine, scanning] }), 422, 'file.not_holdable');
+    expect(await db(uni).fileObject.count({ where: { id: mine, ownerType: null } })).toBe(1);
+    const decided = ok(await act(uni, id, 'approve', hod.session, { documents: [mine] })).body;
+    expect(decided.review.stages[0].decision.documents).toEqual([{ id: mine, name: 'Department minutes.pdf' }]);
+    // Held once: it can't go on another decision.
+    refused(await act(uni, id, 'approve', dean.session, { documents: [mine] }), 422, 'file.not_holdable');
+    // The Dean, a reviewer, reads it: the bytes are the file's.
+    const read = await raw(dean.session, `curricula/${id}/documents/${mine}`);
+    expect([read.statusCode, read.headers['content-type'], read.body.startsWith('%PDF-1.4')]).toEqual([200, 'application/pdf', true]);
+    // The HOD no longer lists it among their documents, and can't delete it.
+    const listed = ok(await call(uni.host, 'GET', '/api/v1/files', { cookie: hod.session })).body.data as { id: string }[];
+    expect(listed.map((f) => f.id)).not.toContain(mine);
+    refused(await call(uni.host, 'DELETE', `/api/v1/files/${mine}`, { cookie: hod.session }), 409, 'file.held');
+    // Out of scope (another department's HOD), a file not on this version, another institution: 404 each.
+    expect((await raw(hodPhy.session, `curricula/${id}/documents/${mine}`)).statusCode).toBe(404);
+    expect((await raw(dean.session, `curricula/${id}/documents/${theirs}`)).statusCode).toBe(404);
+    const elsewhere = await person(other, 'REGISTRAR');
+    expect((await app.getHttpAdapter().getInstance().inject({ method: 'GET', url: `/api/v1/curricula/${id}/documents/${mine}`, headers: { host: other.host, cookie: elsewhere.session } })).statusCode).toBe(404);
+    // The database keeps the link: the app's role can't change or remove it.
+    const link = await db(uni).curriculumDocument.findFirstOrThrow({ where: { fileId: mine }, select: { id: true } });
+    await expect(forTenant(appShard, uni.id).curriculumDocument.delete({ where: { id: link.id } })).rejects.toThrow(/permission denied/);
+    await expect(forTenant(appShard, uni.id).curriculumDocument.update({ where: { id: link.id }, data: { position: 1 } })).rejects.toThrow(/permission denied/);
+  });
+
+  it('a regulator’s decision carries its document; a reader of the published version sees no names, comments or documents', async () => {
+    const id = await approvedFor('2035/2036');
+    const letter = await cleanFile(registrar.id, 'NUC letter.pdf');
+    const recorded = ok(await call(uni.host, 'POST', `/api/v1/curricula/${id}/regulator-decisions`, { cookie: registrar.session, body: { regulator: 'nuc', outcome: 'APPROVED', decidedOn: today(), documents: [letter] } }), 201).body;
+    expect(recorded.regulators).toEqual([{ key: 'nuc', name: 'National Universities Commission' }]);
+    expect(recorded.regulatorDecisions[0].documents).toEqual([{ id: letter, name: 'NUC letter.pdf' }]);
+    ok(await act(uni, id, 'publish', registrar.session));
+    const lecturer = await person(uni, 'LECTURER', uni.units.csc);
+    const seen = ok(await read(uni, `curricula/${id}`, lecturer.session)).body;
+    expect([seen.status, seen.regulatorDecisions[0].documents, seen.review.stages[0].decision.comment]).toEqual(['PUBLISHED', [], null]);
+    expect((await raw(lecturer.session, `curricula/${id}/documents/${letter}`)).statusCode).toBe(404);
+    expect((await raw(registrar.session, `curricula/${id}/documents/${letter}`)).statusCode).toBe(200);
+  });
+
+  async function approvedFor(cohort: string): Promise<string> {
+    const id = await draft(cohort);
+    ok(await act(uni, id, 'submit', preparer.session));
+    ok(await act(uni, id, 'approve', hod.session, { comment: 'Fine.' }));
+    ok(await act(uni, id, 'approve', dean.session));
+    const rest = (await db(uni).curriculumVersion.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
+    if (rest !== 'APPROVED') ok(await act(uni, id, 'approve', secretary.session, { bodyDecidedOn: today() }));
+    return id;
+  }
 });

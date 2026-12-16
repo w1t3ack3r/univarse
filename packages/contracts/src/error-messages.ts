@@ -89,6 +89,8 @@ export const ERROR_MESSAGES = {
   'settings.unknown_key': "We couldn't find that setting.",
   'settings.invalid_value': 'Some values are not valid. Check the highlighted fields.',
   'settings.stored_value_invalid': "This setting's saved value is no longer valid. Contact UniVarse support.",
+  'file.not_holdable': 'A document must be a file you uploaded, checked for viruses, and not already on another record.',
+  'file.held': 'That file is a document on a record (a curriculum decision), so it stays.',
   'file.not_ready': 'This file is still being checked, or was not accepted.',
   'file.too_large': 'That file is too large. The limit is 5 MB.',
   'file.type_not_allowed': 'Only PDF, PNG or JPEG files can be uploaded.',

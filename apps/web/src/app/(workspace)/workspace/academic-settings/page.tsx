@@ -5,8 +5,10 @@ import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { AcademicSettings } from './AcademicSettings';
+import { CurriculumChain } from './CurriculumChain';
 import '../worklist.css';
 import '../programmes/catalogue.css';
+import '../curricula/curricula.css';
 
 export const metadata: Metadata = { title: 'Academic settings' };
 
@@ -16,7 +18,12 @@ export const metadata: Metadata = { title: 'Academic settings' };
  */
 export default async function AcademicSettingsPage() {
   await requireSession();
-  const [settings, units] = await Promise.all([serverGet((api) => api.GET('/api/v1/catalogue/settings')), serverGet((api) => api.GET('/api/v1/org/units'))]);
+  const [settings, units, chain] = await Promise.all([
+    serverGet((api) => api.GET('/api/v1/catalogue/settings')),
+    serverGet((api) => api.GET('/api/v1/org/units')),
+    // Spec 0048 Q16: the curriculum approval chain, Academics' own; answered only while Academics is on.
+    serverGet((api) => api.GET('/api/v1/curriculum/chain')),
+  ]);
   if (settings.status === 403 || settings.status === 404) notFound();
   const teaching =
     units.status === 200 && units.data
@@ -41,6 +48,7 @@ export default async function AcademicSettingsPage() {
       ) : (
         <Notice requestId={settings.requestId}>The academic lists couldn’t be loaded. Reload the page to try again.</Notice>
       )}
+      {chain.status === 200 && chain.data ? <CurriculumChain chain={chain.data} /> : null}
     </div>
   );
 }
