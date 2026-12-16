@@ -9,6 +9,7 @@ import {
   createPlatformClient,
   createTenantShardClient,
   forTenant,
+  projectApprovalChain,
   projectCatalogue,
   projectStaff,
   projectUnitTypes,
@@ -17,7 +18,7 @@ import {
   type PlatformClient,
   type TenantShardClient,
 } from '@univarse/db';
-import { addDays, catalogueProjection, lagosToday, staffProjection, TEMPLATES, type TemplateId } from '@univarse/domain';
+import { addDays, approvalChainProjection, catalogueProjection, lagosToday, staffProjection, TEMPLATES, type TemplateId } from '@univarse/domain';
 import { expect } from 'vitest';
 import { createApp } from '../bootstrap.js';
 import { loadConfig } from '../config/config.js';
@@ -105,6 +106,7 @@ export async function institution(template: TemplateId = 'university'): Promise<
     await projectUnitTypes(tx, t.id, profile.unitTypes);
     await projectStaff(tx, t.id, staffProjection(profile));
     await projectCatalogue(tx, t.id, catalogueProjection(profile));
+    await projectApprovalChain(tx, t.id, approvalChainProjection(profile));
     return r;
   });
   const d = db(t);

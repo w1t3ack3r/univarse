@@ -1646,11 +1646,13 @@ model CurriculumVersion {
   updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   version      Int              @default(0)
 
-  programme    Programme               @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  groups       CurriculumGroup[]
-  entries      CurriculumEntry[]
-  rules        CurriculumRule[]
-  requirements CurriculumRequirement[]
+  programme          Programme                     @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  groups             CurriculumGroup[]
+  entries            CurriculumEntry[]
+  rules              CurriculumRule[]
+  requirements       CurriculumRequirement[]
+  submissions        CurriculumSubmission[]
+  regulatorDecisions CurriculumRegulatorDecision[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, programmeId, label])
@@ -1751,6 +1753,129 @@ model CurriculumRequirement {
 
   @@unique([tenantId, id])
   @@map("curriculum_requirement")
+}
+
+/// Spec 0048 Q16: who holds a stage of an approval chain.
+enum ApprovalHolderKind {
+  OFFICE
+  BODY
+}
+
+/// Q16: the institution's approval chain, by the thing approved (`curriculum`; later chains, such as results', get their own).
+model ApprovalChain {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int      @default(0)
+
+  stages ApprovalStage[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("approval_chain")
+}
+
+/// Q16: a stage, held by an office (its key) or a governance body (its function), on or off.
+model ApprovalStage {
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String             @map("tenant_id") @db.Uuid
+  chainId    String             @map("chain_id") @db.Uuid
+  position   Int
+  holderKind ApprovalHolderKind @map("holder_kind")
+  holderKey  String             @map("holder_key")
+  enabled    Boolean
+
+  chain ApprovalChain @relation(fields: [tenantId, chainId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, chainId, position])
+  @@map("approval_stage")
+}
+
+enum CurriculumSubmissionStatus {
+  OPEN
+  APPROVED
+  RETURNED
+  REJECTED
+  WITHDRAWN
+}
+
+enum CurriculumDecisionKind {
+  APPROVED
+  RETURNED
+  REJECTED
+}
+
+/// Q16 to Q18: one submission of a version, with the chain's stages as they were when it was submitted.
+model CurriculumSubmission {
+  id            String                     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                     @map("tenant_id") @db.Uuid
+  versionId     String                     @map("version_id") @db.Uuid
+  number        Int
+  submittedById String                     @map("submitted_by_id") @db.Uuid
+  submittedAt   DateTime                   @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  /// The stages that were on, in order: `[{ kind, key }]`.
+  stages        Json
+  /// The stage waiting, from 0, while it's open.
+  stage         Int                        @default(0)
+  status        CurriculumSubmissionStatus @default(OPEN)
+  closedAt      DateTime?                  @map("closed_at") @db.Timestamptz(3)
+
+  curriculumVersion CurriculumVersion    @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  decisions         CurriculumDecision[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, versionId, number])
+  @@map("curriculum_submission")
+}
+
+/// Q17, Q18: a stage's decision, append-only. Never by the submitter; one stage per person per submission.
+model CurriculumDecision {
+  id            String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                 @map("tenant_id") @db.Uuid
+  submissionId  String                 @map("submission_id") @db.Uuid
+  stage         Int
+  kind          CurriculumDecisionKind
+  decidedById   String                 @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime               @default(now()) @map("decided_at") @db.Timestamptz(3)
+  comment       String?
+  /// A governance body's stage: the meeting's day and its reference.
+  bodyDecidedOn DateTime?              @map("body_decided_on") @db.Date
+  bodyReference String?                @map("body_reference")
+
+  submission CurriculumSubmission @relation(fields: [tenantId, submissionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, submissionId, stage])
+  @@unique([tenantId, submissionId, decidedById])
+  @@map("curriculum_decision")
+}
+
+enum CurriculumRegulatorOutcome {
+  APPROVED
+  APPROVED_WITH_CONDITIONS
+  NOT_APPROVED
+}
+
+/// Q20: a regulator's decision on a version, recorded on its own; never a stage. Append-only.
+model CurriculumRegulatorDecision {
+  id           String                     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String                     @map("tenant_id") @db.Uuid
+  versionId    String                     @map("version_id") @db.Uuid
+  regulator    String
+  outcome      CurriculumRegulatorOutcome
+  decidedOn    DateTime                   @map("decided_on") @db.Date
+  reference    String?
+  conditions   String?
+  recordedById String                     @map("recorded_by_id") @db.Uuid
+  recordedAt   DateTime                   @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, versionId])
+  @@map("curriculum_regulator_decision")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────

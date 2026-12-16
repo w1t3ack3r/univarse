@@ -75,7 +75,12 @@ export const PURGE_TABLE_ORDER = [
   'employment_status',
   // Spec 0047: the catalogue, after the appointments on programmes. A programme's code reservations go with it (the
   // cascade, as a unit's do below), so their own step finds none; then the lists programmes used.
-  // Spec 0048: curricula first, children before their versions: they name courses and programmes.
+  // Spec 0048: curricula first, children before their versions: they name courses and programmes. Then the chain.
+  'curriculum_decision',
+  'curriculum_submission',
+  'curriculum_regulator_decision',
+  'approval_stage',
+  'approval_chain',
   'curriculum_rule',
   'curriculum_requirement',
   'curriculum_entry',
@@ -159,6 +164,11 @@ const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org
   staff_grade: (tx, tenantId) => tx.staffGrade.deleteMany({ where: { tenantId } }),
   employment_type: (tx, tenantId) => tx.employmentType.deleteMany({ where: { tenantId } }),
   employment_status: (tx, tenantId) => tx.employmentStatus.deleteMany({ where: { tenantId } }),
+  curriculum_decision: (tx, tenantId) => tx.curriculumDecision.deleteMany({ where: { tenantId } }),
+  curriculum_submission: (tx, tenantId) => tx.curriculumSubmission.deleteMany({ where: { tenantId } }),
+  curriculum_regulator_decision: (tx, tenantId) => tx.curriculumRegulatorDecision.deleteMany({ where: { tenantId } }),
+  approval_stage: (tx, tenantId) => tx.approvalStage.deleteMany({ where: { tenantId } }),
+  approval_chain: (tx, tenantId) => tx.approvalChain.deleteMany({ where: { tenantId } }),
   curriculum_rule: (tx, tenantId) => tx.curriculumRule.deleteMany({ where: { tenantId } }),
   curriculum_requirement: (tx, tenantId) => tx.curriculumRequirement.deleteMany({ where: { tenantId } }),
   curriculum_entry: (tx, tenantId) => tx.curriculumEntry.deleteMany({ where: { tenantId } }),
