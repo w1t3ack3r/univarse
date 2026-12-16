@@ -22754,7 +22754,7 @@ export interface operations {
                                 required: boolean;
                                 synonyms: string[];
                             }[];
-                            layouts: ("list" | "levels" | "staff" | "programmes" | "courses")[];
+                            layouts: ("list" | "levels" | "staff" | "programmes" | "courses" | "curriculum")[];
                         }[];
                     };
                 };
@@ -23072,6 +23072,9 @@ export interface operations {
                                 values: number;
                                 names: number;
                                 struck: number;
+                                units: number;
+                                asterisk: number;
+                                electives: number;
                             } | null;
                             batches: {
                                 total: number;
@@ -23687,6 +23690,100 @@ export interface operations {
                                     }[];
                                 };
                                 struckRetired?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "curriculum";
+                                /** Format: uuid */
+                                programmeId: string;
+                                /** @description The first admission cohort it applies to: 2025/2026. */
+                                cohort: string;
+                                /** @description Left out: the next free for the cohort’s year. */
+                                label?: string;
+                                blocks: {
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    units?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisites?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                }[];
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                prerequisiteSheet?: {
+                                    sheet: number;
+                                    headerRow: number;
+                                    code: number;
+                                    prerequisites: number;
+                                };
+                                /** @enum {string} */
+                                slash?: "ALL" | "ONE_OF";
+                                /** @enum {string} */
+                                asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @enum {string} */
+                                withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @constant */
+                                catalogueUnits?: true;
+                                electives?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    minCourses: number | null;
+                                    maxCourses: number | null;
+                                    minUnits: number | null;
+                                    maxUnits: number | null;
+                                }[];
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -23714,6 +23811,9 @@ export interface operations {
                             values: number;
                             names: number;
                             struck: number;
+                            units: number;
+                            asterisk: number;
+                            electives: number;
                         } | null;
                         batches: {
                             total: number;
@@ -24362,6 +24462,100 @@ export interface operations {
                                     }[];
                                 };
                                 struckRetired?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "curriculum";
+                                /** Format: uuid */
+                                programmeId: string;
+                                /** @description The first admission cohort it applies to: 2025/2026. */
+                                cohort: string;
+                                /** @description Left out: the next free for the cohort’s year. */
+                                label?: string;
+                                blocks: {
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    units?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisites?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                }[];
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                prerequisiteSheet?: {
+                                    sheet: number;
+                                    headerRow: number;
+                                    code: number;
+                                    prerequisites: number;
+                                };
+                                /** @enum {string} */
+                                slash?: "ALL" | "ONE_OF";
+                                /** @enum {string} */
+                                asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @enum {string} */
+                                withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @constant */
+                                catalogueUnits?: true;
+                                electives?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    minCourses: number | null;
+                                    maxCourses: number | null;
+                                    minUnits: number | null;
+                                    maxUnits: number | null;
+                                }[];
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -24389,6 +24583,9 @@ export interface operations {
                             values: number;
                             names: number;
                             struck: number;
+                            units: number;
+                            asterisk: number;
+                            electives: number;
                         } | null;
                         batches: {
                             total: number;
@@ -24979,6 +25176,100 @@ export interface operations {
                                     }[];
                                 };
                                 struckRetired?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "curriculum";
+                                /** Format: uuid */
+                                programmeId: string;
+                                /** @description The first admission cohort it applies to: 2025/2026. */
+                                cohort: string;
+                                /** @description Left out: the next free for the cohort’s year. */
+                                label?: string;
+                                blocks: {
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    units?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisites?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                }[];
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                prerequisiteSheet?: {
+                                    sheet: number;
+                                    headerRow: number;
+                                    code: number;
+                                    prerequisites: number;
+                                };
+                                /** @enum {string} */
+                                slash?: "ALL" | "ONE_OF";
+                                /** @enum {string} */
+                                asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @enum {string} */
+                                withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @constant */
+                                catalogueUnits?: true;
+                                electives?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    minCourses: number | null;
+                                    maxCourses: number | null;
+                                    minUnits: number | null;
+                                    maxUnits: number | null;
+                                }[];
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -25006,6 +25297,9 @@ export interface operations {
                             values: number;
                             names: number;
                             struck: number;
+                            units: number;
+                            asterisk: number;
+                            electives: number;
                         } | null;
                         batches: {
                             total: number;
@@ -25621,6 +25915,100 @@ export interface operations {
                                     }[];
                                 };
                                 struckRetired?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "curriculum";
+                                /** Format: uuid */
+                                programmeId: string;
+                                /** @description The first admission cohort it applies to: 2025/2026. */
+                                cohort: string;
+                                /** @description Left out: the next free for the cohort’s year. */
+                                label?: string;
+                                blocks: {
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    units?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisites?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                }[];
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                prerequisiteSheet?: {
+                                    sheet: number;
+                                    headerRow: number;
+                                    code: number;
+                                    prerequisites: number;
+                                };
+                                /** @enum {string} */
+                                slash?: "ALL" | "ONE_OF";
+                                /** @enum {string} */
+                                asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @enum {string} */
+                                withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @constant */
+                                catalogueUnits?: true;
+                                electives?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    minCourses: number | null;
+                                    maxCourses: number | null;
+                                    minUnits: number | null;
+                                    maxUnits: number | null;
+                                }[];
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -25648,6 +26036,9 @@ export interface operations {
                             values: number;
                             names: number;
                             struck: number;
+                            units: number;
+                            asterisk: number;
+                            electives: number;
                         } | null;
                         batches: {
                             total: number;
@@ -25754,7 +26145,7 @@ export interface operations {
                     } & components["schemas"]["Problem"];
                 };
             };
-            /** @description import.has_errors, import.names_unconfirmed, import.nothing_to_commit, import.struck_unanswered, import.values_unmapped, org.unit.effective_date_future, org.unit.effective_date_invalid */
+            /** @description import.asterisk_unanswered, import.electives_unbounded, import.has_errors, import.names_unconfirmed, import.nothing_to_commit, import.struck_unanswered, import.units_unanswered, import.values_unmapped, org.unit.effective_date_future, org.unit.effective_date_invalid */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -25764,7 +26155,7 @@ export interface operations {
                         /** @constant */
                         status?: 422;
                         /** @enum {unknown} */
-                        code?: "import.has_errors" | "import.names_unconfirmed" | "import.nothing_to_commit" | "import.struck_unanswered" | "import.values_unmapped" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
+                        code?: "import.asterisk_unanswered" | "import.electives_unbounded" | "import.has_errors" | "import.names_unconfirmed" | "import.nothing_to_commit" | "import.struck_unanswered" | "import.units_unanswered" | "import.values_unmapped" | "org.unit.effective_date_future" | "org.unit.effective_date_invalid";
                     } & components["schemas"]["Problem"];
                 };
             };
@@ -26296,6 +26687,100 @@ export interface operations {
                             }[];
                         };
                         struckRetired?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "curriculum";
+                        /** Format: uuid */
+                        programmeId: string;
+                        /** @description The first admission cohort it applies to: 2025/2026. */
+                        cohort: string;
+                        /** @description Left out: the next free for the cohort’s year. */
+                        label?: string;
+                        blocks: {
+                            code: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                            title?: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                            units?: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                            status?: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                            prerequisites?: {
+                                column: number;
+                                cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                values?: {
+                                    from: string;
+                                    to: string | null;
+                                }[];
+                            };
+                        }[];
+                        level?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        semester?: {
+                            column: number;
+                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                            values?: {
+                                from: string;
+                                to: string | null;
+                            }[];
+                        };
+                        prerequisiteSheet?: {
+                            sheet: number;
+                            headerRow: number;
+                            code: number;
+                            prerequisites: number;
+                        };
+                        /** @enum {string} */
+                        slash?: "ALL" | "ONE_OF";
+                        /** @enum {string} */
+                        asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                        /** @enum {string} */
+                        withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                        /** @constant */
+                        catalogueUnits?: true;
+                        electives?: {
+                            level: number;
+                            /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                            period: {
+                                semester: number;
+                            } | {
+                                special: string;
+                            };
+                            minCourses: number | null;
+                            maxCourses: number | null;
+                            minUnits: number | null;
+                            maxUnits: number | null;
+                        }[];
                     };
                     saveAs?: string;
                 };
@@ -26770,6 +27255,100 @@ export interface operations {
                                     }[];
                                 };
                                 struckRetired?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "curriculum";
+                                /** Format: uuid */
+                                programmeId: string;
+                                /** @description The first admission cohort it applies to: 2025/2026. */
+                                cohort: string;
+                                /** @description Left out: the next free for the cohort’s year. */
+                                label?: string;
+                                blocks: {
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    units?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisites?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                }[];
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                prerequisiteSheet?: {
+                                    sheet: number;
+                                    headerRow: number;
+                                    code: number;
+                                    prerequisites: number;
+                                };
+                                /** @enum {string} */
+                                slash?: "ALL" | "ONE_OF";
+                                /** @enum {string} */
+                                asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @enum {string} */
+                                withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @constant */
+                                catalogueUnits?: true;
+                                electives?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    minCourses: number | null;
+                                    maxCourses: number | null;
+                                    minUnits: number | null;
+                                    maxUnits: number | null;
+                                }[];
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -26797,6 +27376,9 @@ export interface operations {
                             values: number;
                             names: number;
                             struck: number;
+                            units: number;
+                            asterisk: number;
+                            electives: number;
                         } | null;
                         batches: {
                             total: number;
@@ -27469,6 +28051,100 @@ export interface operations {
                                     }[];
                                 };
                                 struckRetired?: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "curriculum";
+                                /** Format: uuid */
+                                programmeId: string;
+                                /** @description The first admission cohort it applies to: 2025/2026. */
+                                cohort: string;
+                                /** @description Left out: the next free for the cohort’s year. */
+                                label?: string;
+                                blocks: {
+                                    code: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    title?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    units?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    status?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisites?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                }[];
+                                level?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                semester?: {
+                                    column: number;
+                                    cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                    values?: {
+                                        from: string;
+                                        to: string | null;
+                                    }[];
+                                };
+                                prerequisiteSheet?: {
+                                    sheet: number;
+                                    headerRow: number;
+                                    code: number;
+                                    prerequisites: number;
+                                };
+                                /** @enum {string} */
+                                slash?: "ALL" | "ONE_OF";
+                                /** @enum {string} */
+                                asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @enum {string} */
+                                withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                /** @constant */
+                                catalogueUnits?: true;
+                                electives?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    minCourses: number | null;
+                                    maxCourses: number | null;
+                                    minUnits: number | null;
+                                    maxUnits: number | null;
+                                }[];
                             };
                             fromTemplate?: boolean;
                         } | null;
@@ -27496,6 +28172,9 @@ export interface operations {
                             values: number;
                             names: number;
                             struck: number;
+                            units: number;
+                            asterisk: number;
+                            electives: number;
                         } | null;
                         batches: {
                             total: number;
@@ -27909,6 +28588,30 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "ACTIVE" | "RETIRED";
                                 struck: boolean;
+                            } | null;
+                            curriculum: {
+                                entries: {
+                                    code: string;
+                                    title: string | null;
+                                    units: number | null;
+                                    level: number | null;
+                                    period: ({
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    }) | null;
+                                    kind: ("COMPULSORY" | "REQUIRED" | "ELECTIVE") | null;
+                                    asterisk: boolean;
+                                    prerequisites: string[];
+                                }[];
+                                heading: {
+                                    level: number | null;
+                                    period: ({
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    }) | null;
+                                } | null;
                             } | null;
                             errors: {
                                 code: string;
@@ -28531,6 +29234,100 @@ export interface operations {
                                         }[];
                                     };
                                     struckRetired?: boolean;
+                                } | {
+                                    /** @constant */
+                                    kind: "curriculum";
+                                    /** Format: uuid */
+                                    programmeId: string;
+                                    /** @description The first admission cohort it applies to: 2025/2026. */
+                                    cohort: string;
+                                    /** @description Left out: the next free for the cohort’s year. */
+                                    label?: string;
+                                    blocks: {
+                                        code: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                        title?: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                        units?: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                        status?: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                        prerequisites?: {
+                                            column: number;
+                                            cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                            values?: {
+                                                from: string;
+                                                to: string | null;
+                                            }[];
+                                        };
+                                    }[];
+                                    level?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    semester?: {
+                                        column: number;
+                                        cleanups?: ("collapse_spaces" | "upper_case" | "tidy_code")[];
+                                        values?: {
+                                            from: string;
+                                            to: string | null;
+                                        }[];
+                                    };
+                                    prerequisiteSheet?: {
+                                        sheet: number;
+                                        headerRow: number;
+                                        code: number;
+                                        prerequisites: number;
+                                    };
+                                    /** @enum {string} */
+                                    slash?: "ALL" | "ONE_OF";
+                                    /** @enum {string} */
+                                    asterisk?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                    /** @enum {string} */
+                                    withoutStatus?: "COMPULSORY" | "REQUIRED" | "ELECTIVE";
+                                    /** @constant */
+                                    catalogueUnits?: true;
+                                    electives?: {
+                                        level: number;
+                                        /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                        period: {
+                                            semester: number;
+                                        } | {
+                                            special: string;
+                                        };
+                                        minCourses: number | null;
+                                        maxCourses: number | null;
+                                        minUnits: number | null;
+                                        maxUnits: number | null;
+                                    }[];
                                 };
                             };
                         } | null;

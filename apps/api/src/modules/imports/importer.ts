@@ -2,7 +2,7 @@
 // use case it commits through); the engine runs it and never reads or writes another product's tables. Importers
 // register themselves with the registry when their module starts.
 import { Injectable } from '@nestjs/common';
-import type { IMPORT_LAYOUT_KINDS, Permission } from '@univarse/contracts';
+import type { IMPORT_LAYOUT_KINDS, Permission, ProductKey } from '@univarse/contracts';
 import type { TenantTx } from '@univarse/db';
 import type { SourceRow } from '@univarse/domain';
 import type { z } from 'zod';
@@ -15,7 +15,7 @@ export interface ImportNote {
   readonly detail?: string;
 }
 
-export type ImportPreview = 'unit' | 'staff' | 'programme' | 'course';
+export type ImportPreview = 'unit' | 'staff' | 'programme' | 'course' | 'curriculum';
 export type RowOutcome = 'CREATE' | 'EXISTS' | 'SKIPPED' | 'ERROR';
 
 /** One row's outcome, as the preview shows it. `preview` is the record as it would be written. */
@@ -36,17 +36,40 @@ export interface Held {
   readonly names?: number;
   /** Spec 0047 Q28: struck-through rows nobody has said the meaning of. */
   readonly struck?: number;
+  /** Spec 0048 Q24: courses whose units differ from the catalogue's, codes with an unexplained asterisk, electives without bounds. */
+  readonly units?: number;
+  readonly asterisk?: number;
+  readonly electives?: number;
 }
 
 /** The counts as an import's view shows them, or null when nothing holds the commit. */
 export function heldCounts(held: Held | null | undefined): Required<Held> | null {
-  const h = { values: held?.values ?? 0, names: held?.names ?? 0, struck: held?.struck ?? 0 };
-  return h.values + h.names + h.struck > 0 ? h : null;
+  const h = {
+    values: held?.values ?? 0,
+    names: held?.names ?? 0,
+    struck: held?.struck ?? 0,
+    units: held?.units ?? 0,
+    asterisk: held?.asterisk ?? 0,
+    electives: held?.electives ?? 0,
+  };
+  return Object.values(h).some((n) => n > 0) ? h : null;
 }
 
 /** Why a commit can't go on, as a code; null when nothing holds it. */
 export const heldProblem = (held: Held | null | undefined): string | null =>
-  held?.values ? 'import.values_unmapped' : held?.names ? 'import.names_unconfirmed' : held?.struck ? 'import.struck_unanswered' : null;
+  held?.values
+    ? 'import.values_unmapped'
+    : held?.names
+      ? 'import.names_unconfirmed'
+      : held?.struck
+        ? 'import.struck_unanswered'
+        : held?.units
+          ? 'import.units_unanswered'
+          : held?.asterisk
+            ? 'import.asterisk_unanswered'
+            : held?.electives
+              ? 'import.electives_unbounded'
+              : null;
 
 export interface Checked<P> {
   readonly rows: readonly CheckedRow[];
@@ -70,6 +93,11 @@ export interface ImportContext {
   readonly takesEffect?: string;
   /** Spec 0044 Q23: what the person confirmed, by row. */
   readonly confirmed?: ReadonlyMap<number, unknown>;
+  /**
+   * Spec 0048 Q24: the file beyond the rows checked. The mapped sheet and its header row, and any sheet's rows, every one
+   * (a curriculum's first headings sit above its header row, and its prerequisites may be on another sheet).
+   */
+  readonly source?: { readonly sheet: number; readonly headerRow: number; rows(sheet: number): Promise<readonly SourceRow[]> };
 }
 
 export interface CommitOptions {
@@ -99,7 +127,8 @@ export interface ImporterField {
  * order; a file whose sheet is headed exactly so is the template filled in, and is checked with `layout`, no mapping.
  */
 export interface ImporterTemplate<L> {
-  readonly layout: L;
+  /** The template's own mapping, when the template says everything the import needs; absent, the person still maps it. */
+  readonly layout?: L;
   /** The data sheet's headings, in order, when they aren't every field's label (a template leaves a field out). */
   readonly headings?: readonly string[];
   workbook(ctx: Omit<ImportContext, 'now'>): Promise<XlsxSheet[]>;
@@ -110,6 +139,8 @@ export interface Importer<L = unknown, P = unknown> {
   readonly title: string;
   /** Q13: using the importer needs the permission its records need. */
   readonly permission: Permission;
+  /** ADR-020: the product its records belong to, when not Core; while it's off, the importer doesn't exist. */
+  readonly product?: ProductKey;
   /** Q2: rows per sheet. */
   readonly maxRows: number;
   /** Q11: all at once (one transaction) or in resumable batches. */

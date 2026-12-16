@@ -53,6 +53,7 @@ import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
 import { CurriculaController } from './modules/curriculum/curricula.controller.js';
 import { CurriculaService } from './modules/curriculum/curricula.service.js';
+import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js';
 import { ReviewReader } from './modules/curriculum/review-reader.js';
 import { CurriculumReviewService } from './modules/curriculum/review.service.js';
 import { StageHolderDirectory } from './modules/curriculum/stage-holders.js';
@@ -196,6 +197,8 @@ export class AppModule {
         CurriculaService,
         StageHolderDirectory,
         ReviewReader,
+        // Spec 0048 PR C: the curriculum importer (Academics), registered with the engine.
+        CurriculumImporter,
         CurriculumReviewService,
         // Spec 0044: staff, appointments, grants, catalogues and offices, governance bodies.
         StaffDirectory,

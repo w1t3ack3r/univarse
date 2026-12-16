@@ -162,6 +162,11 @@ export const ERROR_MESSAGES = {
     'Some names were split by UniVarse’s guess. Confirm the splits, or map separate name columns, then commit.',
   // Spec 0047 Q28.
   'import.struck_unanswered': 'Some rows are struck through in the file. Say whether they’re retired courses, then commit.',
+  // Spec 0048 Q24: what a curriculum sheet waits on, and an importer whose product is off.
+  'import.units_unanswered': 'Some courses’ units in the file differ from the catalogue’s. Accept the catalogue’s, then commit.',
+  'import.asterisk_unanswered': 'Some codes are marked with an asterisk. Say what the asterisk means, then commit.',
+  'import.electives_unbounded': 'Say how many electives a student takes in each level and semester that has them, then commit.',
+  'import.importer_unavailable': 'That kind of import isn’t available to your institution now.',
   'import.committer_inactive':
     'The import stopped: the account of the person who committed it can’t be used now. The batches already written stay.',
   'import.committer_not_permitted':

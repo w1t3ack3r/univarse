@@ -24,6 +24,7 @@ import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service
 import { REFUSALS } from '../identity/access.guard.js';
 import { isPrivileged, type Actor } from '../identity/actor.js';
 import { holdsSomewhere, INSTITUTION, PolicyService } from '../identity/policy.js';
+import { ProductService } from '../products/product.service.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { toCsv } from './csv-write.js';
 import { heldCounts, heldProblem, ImporterRegistry, type Held, type Importer, type ImportPreview } from './importer.js';
@@ -68,15 +69,26 @@ export class ImportsService {
     private readonly policy: PolicyService,
     private readonly audit: AuditWriter,
     private readonly limiter: RateLimiter,
+    private readonly products: ProductService,
   ) {}
+
+  /** ADR-020: an importer of a product that's off for the institution doesn't exist for it. */
+  private async on(tenantId: string, i: Importer | undefined): Promise<boolean> {
+    return i !== undefined && (!i.product || (await this.products.isActive(tenantId, i.product)));
+  }
+
+  private async offered(tenantId: string): Promise<Importer[]> {
+    const all = this.registry.all();
+    const on = await Promise.all(all.map((i) => this.on(tenantId, i)));
+    return all.filter((_, k) => on[k]);
+  }
 
   // ─── Importers
 
   /** The importers the person may use: they hold its permission somewhere (Q13). */
-  importers(actor: Actor) {
+  async importers(tenant: TenantContext, actor: Actor) {
     return {
-      data: this.registry
-        .all()
+      data: (await this.offered(tenant.tenantId))
         .filter((i) => holdsSomewhere(actor, i.permission))
         .map((i) => ({ key: i.key, title: i.title, maxRows: i.maxRows, fields: i.fields.map((f) => ({ ...f, synonyms: [...f.synonyms] })), layouts: [...i.layouts] })),
     };
@@ -89,7 +101,7 @@ export class ImportsService {
   async template(tenant: TenantContext, actor: Actor, key: string, format: 'xlsx' | 'csv'): Promise<Buffer> {
     // A path parameter: an unknown key, or one the person may not use, is the route's plain 404.
     const i = this.registry.get(key);
-    if (!i || !holdsSomewhere(actor, i.permission)) throw notFound();
+    if (!i || !holdsSomewhere(actor, i.permission) || !(await this.on(tenant.tenantId, i))) throw notFound();
     const headings = i.template?.headings ?? i.fields.map((f) => f.label);
     if (format === 'csv' || !i.template) return toCsv([[...headings]]);
     const { template } = i;
@@ -97,16 +109,16 @@ export class ImportsService {
     return writeXlsx(sheets);
   }
 
-  private usable(actor: Actor, key: string): Importer {
+  private async usable(tenant: TenantContext, actor: Actor, key: string): Promise<Importer> {
     const i = this.registry.get(key);
-    if (!i || !holdsSomewhere(actor, i.permission)) throw new ProblemError(404, 'import.importer_unknown', 'Importer not found');
+    if (!i || !holdsSomewhere(actor, i.permission) || !(await this.on(tenant.tenantId, i))) throw new ProblemError(404, 'import.importer_unknown', 'Importer not found');
     return i;
   }
 
   // ─── An import
 
   async create(tenant: TenantContext, actor: Actor, body: z.infer<typeof CreateImportBody>, meta: SessionMeta, now = new Date()) {
-    const importer = this.usable(actor, body.importer);
+    const importer = await this.usable(tenant, actor, body.importer);
     await this.limit(tenant, actor);
     const id = await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       // Only the person's own file, uploaded for an import (Q2), and only once it's clean.
@@ -128,8 +140,9 @@ export class ImportsService {
   async list(tenant: TenantContext, actor: Actor, q: z.infer<typeof ImportsQuery>) {
     const limit = q.limit ?? 50;
     // Q13: the person's own imports, and every import of an importer they hold across the institution.
-    const across = this.registry.all().filter((i) => this.policy.holds(actor, i.permission, INSTITUTION)).map((i) => i.key);
-    const mine = this.registry.all().filter((i) => holdsSomewhere(actor, i.permission)).map((i) => i.key);
+    const offered = await this.offered(tenant.tenantId);
+    const across = offered.filter((i) => this.policy.holds(actor, i.permission, INSTITUTION)).map((i) => i.key);
+    const mine = offered.filter((i) => holdsSomewhere(actor, i.permission)).map((i) => i.key);
     const after = q.cursor ? decodeCursor(q.cursor) : null;
     if (q.cursor && !after) throw new ProblemError(400, 'request.invalid_cursor', 'Invalid cursor');
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (db) => {
@@ -280,6 +293,7 @@ export class ImportsService {
             staff: as('staff'),
             programme: as('programme'),
             course: as('course'),
+            curriculum: as('curriculum'),
             errors: notes.errors,
             warnings: notes.warnings,
           };
@@ -516,7 +530,7 @@ export class ImportsService {
   private async visible(db: TenantTx, actor: Actor, id: string): Promise<JobRow> {
     if (!UUID.test(id)) throw notFound();
     const job = await db.importJob.findUnique({ where: { id } });
-    if (!job || !this.canSee(actor, job)) throw notFound();
+    if (!job || !this.canSee(actor, job) || !(await this.on(job.tenantId, this.registry.get(job.importer)))) throw notFound();
     return job;
   }
 

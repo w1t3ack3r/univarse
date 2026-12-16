@@ -332,6 +332,14 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 | Q-B6 | **Rows in error hold the add until the person chooses to leave them out**, and the report of those rows downloads from the add card. | Q10's choice made visible where the decision is taken. |
 | Q-B7 | **The top bar's height is a token** (`--ws-top-h`: 68px on a phone, 80px from 900px, as the bar's minimum height); sticky panels sit under it by it. | Q18. A second sticky panel (the add card) would otherwise repeat the Structure page's hard-coded 96px. |
 
+## Later additions: spec 0048 PR C (curricula)
+
+The curriculum importer is the first outside Core, and the first that makes one record of a whole sheet. The engine gained, without changing what the other importers do:
+- **an importer's product** (ADR-020): while it's off for the institution, the importer isn't listed, its template, a new import and an existing import's page are 404, and the worker ends the import with `import.importer_unavailable`;
+- **the file beyond the rows checked:** an importer may read its sheet's rows above the header row and any other sheet's;
+- **a template without a mapping of its own:** a filled-in one is still mapped by the person;
+- **three more holds:** units that differ from the catalogue's, an asterisk's meaning, and elective bounds (`held.units`, `held.asterisk`, `held.electives`).
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
