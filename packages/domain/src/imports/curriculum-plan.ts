@@ -207,7 +207,8 @@ export function curriculumCodeOf(text: string): { code: string | null; asterisk:
 }
 
 // No `\s*` beside the capture, which can match spaces itself: CodeQL's polynomial-ReDoS rule (the capture is trimmed instead).
-const TITLE_PREREQUISITE = /\(\s*pre[\s-]*(?:req(?:uisites?|s)?|requisites?)[:.-]?([^)]*)\)/i;
+// Bounded, so a title with many unclosed "(prereq" can't make each try scan to the end (CodeQL's polynomial-ReDoS rule).
+const TITLE_PREREQUISITE = /\(\s{0,3}pre[\s-]{0,3}(?:req(?:uisites?|s)?|requisites?)[:.-]?([^)]{0,200})\)/i;
 
 /** A title's own prerequisites, as some offices write them: `Data Structures (Pre-req: CSC 201)`. */
 export function titlePrerequisites(title: string): { title: string; prerequisites: string | null } {

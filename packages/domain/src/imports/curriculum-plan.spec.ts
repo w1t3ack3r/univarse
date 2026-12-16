@@ -107,6 +107,7 @@ describe('reading a sheet’s words', () => {
     readPrerequisites(`CSC 101${'\t'.repeat(50_000)}& CSC 102`);
     readPrerequisites(`CSC 101${' '.repeat(50_000)}/ CSC 102`);
     titlePrerequisites(`Algorithms (prereq${'\t'.repeat(50_000)}`);
+    titlePrerequisites(`Algorithms ${'(prereq'.repeat(20_000)}`);
     expect(performance.now() - started).toBeLessThan(1000);
     expect(readPrerequisites(`CSC 101${'\t'.repeat(50)}& CSC 102`).parts).toEqual([['CSC 101'], ['CSC 102']]);
   });
