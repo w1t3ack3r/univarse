@@ -178,6 +178,8 @@ describe('[S5] the checks before submission (Q15)', () => {
     // 3 units at each level before electives, over a most of 2: one warning for each.
     expect(codes(base, frame({ unitLimits: { min: 1, max: 2 } }))).toEqual(['curriculum.check.load_high', 'curriculum.check.load_high']);
     expect(codes(contents({ entries: [entry('A', 1)] }))).toEqual(['curriculum.check.level_empty']);
+    // A programme spanning only its first level: the qualification's second isn't warned of.
+    expect(codes(contents({ entries: [entry('A', 1)] }), frame({ spannedLevels: 1 }))).toEqual([]);
     // 3 + 3 fixed, and the group's least is its smallest course, 2: 8 in all.
     expect(codes(base, frame({ graduationUnits: 8 }))).toEqual([]);
     expect(codes(base, frame({ graduationUnits: 9 }))).toEqual(['curriculum.check.below_graduation']);

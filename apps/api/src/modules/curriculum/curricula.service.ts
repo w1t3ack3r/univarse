@@ -443,6 +443,7 @@ export class CurriculaService {
         courses: new Map([...facts].map(([id, f]) => [id, { units: f.units, active: f.status === 'ACTIVE' }])),
         unitLimits: await this.settings.get(tenant, 'registration.unitLimits'),
         graduationUnits: p.graduationUnits,
+        spannedLevels: Math.ceil(p.normalSemesters / 2),
       },
       p.levels.map((l) => l.label),
     );

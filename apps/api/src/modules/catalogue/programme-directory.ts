@@ -41,11 +41,14 @@ export interface CurriculumProgramme extends ProgrammeBrief {
   /** Its options and NCE combinations, archived ones included (a version may name one archived since). */
   readonly options: readonly { readonly id: string; readonly name: string; readonly active: boolean }[];
   readonly graduationUnits: number | null;
+  /** Its normal duration, in semesters (spec 0047 Q4). */
+  readonly normalSemesters: number;
 }
 
 const CURRICULUM_PROGRAMME = {
   ...PROGRAMME_BRIEF,
   graduationUnits: true,
+  normalSemesters: true,
   qualification: { select: { abbreviation: true, levels: { orderBy: { position: 'asc' }, select: { position: true, label: true } } } },
   options: { orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, code: true, status: true, firstSubject: { select: { name: true } }, secondSubject: { select: { name: true } } } },
 } as const;
@@ -74,6 +77,7 @@ export class CatalogueDirectory {
             active: o.status === 'ACTIVE',
           })),
           graduationUnits: p.graduationUnits,
+          normalSemesters: p.normalSemesters,
         },
       ]),
     );
