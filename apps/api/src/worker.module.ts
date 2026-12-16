@@ -40,6 +40,9 @@ import { ImportRunner } from './modules/imports/import-runner.js';
 import { ImporterRegistry } from './modules/imports/importer.js';
 import { PolicyService } from './modules/identity/policy.js';
 import { CoursesImporter } from './modules/catalogue/courses.importer.js';
+import { CatalogueDirectory } from './modules/catalogue/programme-directory.js';
+import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js';
+import { InstitutionProfileReader } from './modules/profiles/profile-reader.js';
 import { CoursesService } from './modules/catalogue/courses.service.js';
 import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
 import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
@@ -167,6 +170,10 @@ export class WorkerModule {
         ProgrammesImporter,
         CoursesService,
         CoursesImporter,
+        // Spec 0048 Q24: the curriculum importer's commit (Academics), through the catalogue's directory (ADR-041).
+        CatalogueDirectory,
+        InstitutionProfileReader,
+        CurriculumImporter,
         ImportMirror,
         ImportRunner,
         // Spec 0039 Q11: every shard's health, once a minute, for the console's Shards page.

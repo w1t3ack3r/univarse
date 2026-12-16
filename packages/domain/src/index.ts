@@ -42,5 +42,6 @@ export * from './curriculum/checks.js';
 export * from './curriculum/changes.js';
 export * from './curriculum/chain.js';
 export * from './imports/catalogue-plan.js';
+export * from './imports/curriculum-plan.js';
 export * from './imports/programme-plan.js';
 export * from './imports/course-plan.js';

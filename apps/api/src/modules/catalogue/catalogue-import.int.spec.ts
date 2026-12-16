@@ -134,7 +134,7 @@ describe('the programme importer (Q28)', () => {
       ['', 'Physics', 'B.Sc.', 'PHY', '', '4', 'UTME', 'Active'],
     ];
     const id = await programmes(i, who, rows);
-    expect(ok(await read(i, who, id)).body.held).toEqual({ values: 3, names: 0, struck: 0 });
+    expect(ok(await read(i, who, id)).body.held).toEqual({ values: 3, names: 0, struck: 0, units: 0, asterisk: 0, electives: 0 });
     const values = ok(await read(i, who, `${id}/values`)).body.data as { field: string; value: string; status: string; suggestion: string | null }[];
     expect(values.filter((v) => !['exact', 'mapped'].includes(v.status)).map((v) => [v.field, v.value, v.status, v.suggestion])).toEqual([
       ['entryMode', 'DE', 'suggested', 'Direct Entry'],
@@ -260,7 +260,7 @@ describe('the course importer (Q28)', () => {
     const id = await started(i, who, 'catalogue.courses', file);
     await mapped(i, who, id, C_LAYOUT, { headerRow: 2 });
     const view = ok(await read(i, who, id)).body;
-    expect([view.held, view.fileId, view.counts]).toEqual([{ values: 0, names: 0, struck: 1 }, file, { rows: 3, toCreate: 2, existing: 0, skipped: 1, errors: 0 }]);
+    expect([view.held, view.fileId, view.counts]).toEqual([{ values: 0, names: 0, struck: 1, units: 0, asterisk: 0, electives: 0 }, file, { rows: 3, toCreate: 2, existing: 0, skipped: 1, errors: 0 }]);
     expect((await rowsOf(i, who, id)).map((r) => r.course && [r.course.struck, r.course.status])).toEqual([[false, 'ACTIVE'], [true, 'ACTIVE'], null]);
     refused(await commit(i, who, id), 422, 'import.struck_unanswered');
     // The worker refuses it too, if a file's answer is lost between the preview and the commit.

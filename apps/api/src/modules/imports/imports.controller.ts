@@ -44,8 +44,8 @@ export class ImportsController {
   @Contract(ImportOps.listImporters)
   @Get('importers')
   @Authenticated()
-  importers(@CurrentActor() actor: Actor) {
-    return this.imports.importers(actor);
+  importers(@CurrentTenant() tenant: TenantContext, @CurrentActor() actor: Actor) {
+    return this.imports.importers(tenant, actor);
   }
 
   @Contract(ImportOps.getImporterTemplate)

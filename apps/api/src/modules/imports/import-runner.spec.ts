@@ -6,7 +6,7 @@ import { ImportRunner } from './import-runner.js';
 const nothing = { steps: 0, unfinished: 0, expired: 0, purged: 0, mirrored: 0 };
 const runnerWith = (IMPORT_INTERVAL_MS: number) => {
   const none = undefined as never;
-  return new ImportRunner(none, { IMPORT_INTERVAL_MS } as AppConfig, none, none, none, none, none);
+  return new ImportRunner(none, { IMPORT_INTERVAL_MS } as AppConfig, none, none, none, none, none, none);
 };
 
 beforeEach(() => void vi.useFakeTimers());
