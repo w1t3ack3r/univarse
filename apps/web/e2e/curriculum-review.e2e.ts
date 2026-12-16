@@ -180,6 +180,9 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
     await api(prep.page, 'PUT', `/api/v1/curricula/${v.id}/contents`, { entries: [entry(courses[0] ?? '', 1), entry(courses[1] ?? '', 2)], groups: [], rules: [], requirements: [] }, { 'if-match': `"v${String(v.version)}"` });
 
     // ─── The Registrar: the approval chain on screen; the body's stage switched on, saved, switched off again, saved.
+    // A second tab, opened first, is left behind by those saves (below).
+    const regOld = await reg.page.context().newPage();
+    await regOld.goto(`${DEMO}/workspace/academic-settings`);
     await reg.page.goto(`${DEMO}/workspace/academic-settings`);
     const chain = reg.page.getByRole('region', { name: 'Curriculum approval chain' });
     const bodyStage = chain.getByRole('listitem').filter({ hasText: 'A governance body' }).first();
@@ -192,8 +195,21 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
     await bodyStage.getByRole('checkbox', { name: 'On' }).uncheck();
     await chain.getByRole('button', { name: 'Save the chain' }).click();
     await expect(bodyStage).toContainText('off: skipped', { timeout: 30_000 });
+    await chain.screenshot({ path: info.outputPath('0-chain.png') });
+    // The old tab saves a change: 412, and it then shows the chain as it is now (its own change dropped), so a retry is
+    // made on the latest.
+    const oldChain = regOld.getByRole('region', { name: 'Curriculum approval chain' });
+    const oldDean = oldChain.getByRole('listitem').filter({ hasText: 'Dean' }).first();
+    await oldDean.getByRole('checkbox', { name: 'On' }).uncheck();
+    await oldChain.getByRole('button', { name: 'Save the chain' }).click();
+    await expect(oldChain.getByText('Someone else changed this while you were editing.', { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(oldDean.getByRole('checkbox', { name: 'On' })).toBeChecked();
+    await expect(oldChain.getByRole('button', { name: 'Save the chain' })).toBeDisabled();
+    await regOld.close();
 
-    // ─── The preparer submits it.
+    // ─── The preparer submits it. A second tab, opened first, then tries to submit too: 412, and it shows the review.
+    const prepOld = await prep.page.context().newPage();
+    await prepOld.goto(`${DEMO}/workspace/curricula/${v.id}`);
     await prep.page.goto(`${DEMO}/workspace/curricula/${v.id}`);
     const review = prep.page.getByRole('region', { name: 'Review', exact: true });
     await expect(review.getByText('Not submitted yet.')).toBeVisible();
@@ -202,12 +218,20 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
     await expect(review.getByText('In review.', { exact: false }).first()).toBeVisible();
     await expect(review.getByText('Waiting for a decision')).toBeVisible();
     expect(await seriousA11y(prep.page)).toEqual([]);
+    const oldReview = prepOld.getByRole('region', { name: 'Review', exact: true });
+    await oldReview.getByRole('button', { name: 'Submit for review' }).click();
+    await oldReview.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(oldReview.getByText('Someone else changed this while you were editing.', { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(oldReview.getByText('In review.', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+    await prepOld.close();
 
     // ─── The HOD: the desk shows it; approved with the department's minutes, scanned first.
     const hod = await signIn(browser, viewport, hodUser);
     await hod.page.goto(`${DEMO}/workspace/programmes`);
     const toDecide = hod.page.getByRole('article', { name: /Curricula to decide/ });
     await expect(toDecide).toBeVisible();
+    expect(await seriousA11y(hod.page)).toEqual([]);
+    await toDecide.screenshot({ path: info.outputPath('0-desk.png') });
     await toDecide.getByRole('link', { name: new RegExp(`E2E Review Studies ${tag}`) }).click();
     await expect(hod.page).toHaveURL(`${DEMO}/workspace/curricula/${v.id}`);
     const hodReview = hod.page.getByRole('region', { name: 'Review', exact: true });

@@ -3,7 +3,7 @@
 import { Button, Notice } from '@univarse/ui';
 import { SelectField, TextAreaField, TextField } from '@univarse/ui/client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { client, unwrap } from '@/lib/client-api';
 import { DayField, Frame, text, useAction, words } from '../../task';
 import { OUTCOMES, type Version } from '../words';
@@ -27,6 +27,11 @@ export function ReviewActions({ v }: { v: Version }) {
   // action sent from it would carry that version's If-Match.
   const [refreshing, startTransition] = useTransition();
   const pending = sending || refreshing;
+  // A 412: someone changed the version first. The page is refreshed, so the message's "here are the latest values" is
+  // true and a retry carries the version as it is now.
+  useEffect(() => {
+    if (error?.code === 'precondition.failed') startTransition(() => router.refresh());
+  }, [error, router]);
   const ifMatch = { 'If-Match': `"v${String(v.version)}"` };
   const waiting = v.review?.stages.find((s) => s.state === 'WAITING') ?? null;
   const body = waiting?.kind === 'BODY';
@@ -48,6 +53,18 @@ export function ReviewActions({ v }: { v: Version }) {
     });
   };
   const path = { path: { id: v.id }, header: ifMatch };
+  // An open form whose action the page no longer offers (a refresh after a 412 showed someone else acted) closes; the
+  // problem is then said under the actions.
+  const allowed: Record<NonNullable<Task>, boolean> = {
+    submit: v.can.submit,
+    withdraw: v.can.withdraw,
+    approve: v.can.decide,
+    return: v.can.decide,
+    reject: v.can.decide,
+    publish: v.can.publish,
+    regulator: v.can.recordRegulator && v.regulators.length > 0,
+  };
+  const shown = task !== null && allowed[task] ? task : null;
 
   const decide = (kind: 'approve' | 'return' | 'reject', f: FormData) => {
     const comment = text(f, 'comment');
@@ -83,7 +100,7 @@ export function ReviewActions({ v }: { v: Version }) {
   return (
     <div className="pactions vreview__actions">
       {problem ? <Notice>{problem}</Notice> : null}
-      {task === null ? (
+      {shown === null ? (
         <div className="pactions__menu" role="group" aria-label="The review">
           {v.can.submit ? (
             <Button type="button" onClick={() => open('submit')} disabled={errors > 0}>
@@ -108,7 +125,7 @@ export function ReviewActions({ v }: { v: Version }) {
               Publish it
             </Button>
           ) : null}
-          {v.can.recordRegulator ? (
+          {v.can.recordRegulator && v.regulators.length > 0 ? (
             <Button type="button" variant="quiet" onClick={() => open('regulator')}>
               Record a regulator’s decision
             </Button>
@@ -120,9 +137,9 @@ export function ReviewActions({ v }: { v: Version }) {
           ) : null}
         </div>
       ) : null}
-      {task === null && v.can.submit && errors > 0 ? <p className="vreview__none">Fix the {errors === 1 ? 'one thing' : `${String(errors)} things`} listed above before submitting it.</p> : null}
+      {shown === null && v.can.submit && errors > 0 ? <p className="vreview__none">Fix the {errors === 1 ? 'one thing' : `${String(errors)} things`} listed above before submitting it.</p> : null}
 
-      {task === 'submit' ? (
+      {shown === 'submit' ? (
         <Frame
           title="Submit it for review?"
           lede="Its contents can’t change while it’s reviewed. Each stage of the approval chain decides it in turn; you can withdraw it until the first one does."
@@ -136,7 +153,7 @@ export function ReviewActions({ v }: { v: Version }) {
         </Frame>
       ) : null}
 
-      {task === 'withdraw' ? (
+      {shown === 'withdraw' ? (
         <Frame
           title="Withdraw it?"
           lede="It goes back to being a draft you can change, and the review stops. Submitting it again starts at the first stage."
@@ -150,7 +167,7 @@ export function ReviewActions({ v }: { v: Version }) {
         </Frame>
       ) : null}
 
-      {task === 'approve' ? (
+      {shown === 'approve' ? (
         <Frame
           title={body ? `Record ${bodyName}’s approval` : 'Approve it'}
           lede={body ? 'As its chair or secretary, record what the body decided, with the day it met.' : 'It goes on to the next stage, or is approved if this is the last.'}
@@ -165,7 +182,7 @@ export function ReviewActions({ v }: { v: Version }) {
         </Frame>
       ) : null}
 
-      {task === 'return' ? (
+      {shown === 'return' ? (
         <Frame
           title="Return it for correction"
           lede="It goes back to its preparers with your comment. When they submit it again, it starts at the first stage."
@@ -180,7 +197,7 @@ export function ReviewActions({ v }: { v: Version }) {
         </Frame>
       ) : null}
 
-      {task === 'reject' ? (
+      {shown === 'reject' ? (
         <Frame
           title="Turn it down?"
           lede="It’s final for this version. Its preparers can make a new version from it and start again."
@@ -195,7 +212,7 @@ export function ReviewActions({ v }: { v: Version }) {
         </Frame>
       ) : null}
 
-      {task === 'publish' ? (
+      {shown === 'publish' ? (
         <Frame
           title="Publish it?"
           lede="It applies to its cohort from now on and never changes. Each course keeps its title and units as they are today, and the course codes and the programme’s code are locked for good."
@@ -209,7 +226,7 @@ export function ReviewActions({ v }: { v: Version }) {
         </Frame>
       ) : null}
 
-      {task === 'regulator' ? (
+      {shown === 'regulator' ? (
         <Frame
           title="Record a regulator’s decision"
           lede="Recorded beside the review, never as one of its stages: it doesn’t approve the curriculum for the institution, nor does the institution’s approval stand for it."
@@ -265,7 +282,7 @@ export function ReviewActions({ v }: { v: Version }) {
           <DocumentPicker onChange={onDocs} onBusy={onBusy} />
         </Frame>
       ) : null}
-      {error && task === null ? <Notice requestId={error.requestId}>{words(error)}</Notice> : null}
+      {error && shown === null ? <Notice requestId={error.requestId}>{words(error)}</Notice> : null}
     </div>
   );
 }

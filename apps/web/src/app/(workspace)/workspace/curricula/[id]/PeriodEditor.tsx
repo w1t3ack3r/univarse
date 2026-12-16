@@ -1,5 +1,6 @@
 'use client';
 
+import { messageFor } from '@univarse/contracts';
 import { Button, Close, Notice, Plus, Search } from '@univarse/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
@@ -33,7 +34,7 @@ const field = (n: number | null) => (n === null ? '' : String(n));
  * courses added from the catalogue by code or title, and the bounds of its electives. Saving writes the whole version
  * back (A1: contents are written whole) with the version it was read at; the API checks everything again.
  */
-export function PeriodEditor({ v, level, period, onClose }: { v: Version; level: number; period: Period; onClose: () => void }) {
+export function PeriodEditor({ v, level, period, onClose, stale, onStale }: { v: Version; level: number; period: Period; onClose: () => void; stale: boolean; onStale: () => void }) {
   const router = useRouter();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -42,6 +43,16 @@ export function PeriodEditor({ v, level, period, onClose }: { v: Version; level:
   // action sent from it would carry that version's If-Match.
   const [refreshing, startTransition] = useTransition();
   const pending = sending || refreshing;
+  // A 412: someone changed the version first. Contents redraws this editor from the refreshed version (its key is the
+  // version), so what's shown is the latest, and says why; the edits made here are not kept over someone else's.
+  useEffect(() => {
+    if (error?.code === 'precondition.failed') {
+      startTransition(() => {
+        onStale();
+        router.refresh();
+      });
+    }
+  }, [error, router, onStale]);
   const name = `${levelName(level, v.levels)}, ${periodName(period, v.periodTypes)}`;
   const inHere = (x: { level: number; period: Period }) => x.level === level && samePeriod(x.period, period);
 
@@ -135,6 +146,7 @@ export function PeriodEditor({ v, level, period, onClose }: { v: Version; level:
         </h3>
       </div>
       {error ? <Notice requestId={error.requestId}>{words(error)}</Notice> : null}
+      {stale && !error ? <Notice>{messageFor('precondition.failed')}</Notice> : null}
       {problem ? (
         <Notice>{problem}</Notice>
       ) : null}

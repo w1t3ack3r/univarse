@@ -35,6 +35,8 @@ export function DocumentPicker({ onChange, onBusy }: { onChange: (ids: string[])
   const [files, setFiles] = useState<FileView[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  // Bumped after every round of checks, answered or not, so one failed request doesn't end the polling.
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     onChange(files.filter((f) => f.state === 'CLEAN').map((f) => f.id));
@@ -52,10 +54,10 @@ export function DocumentPicker({ onChange, onBusy }: { onChange: (ids: string[])
             .then((next) => setFiles((all) => all.map((x) => (x.id === next.id ? next : x))))
             .catch(() => undefined),
         ),
-      );
+      ).then(() => setRound((n) => n + 1));
     }, POLL_MS);
     return () => clearTimeout(t);
-  }, [files]);
+  }, [files, round]);
 
   async function choose(file: File) {
     setProblem(null);
@@ -65,13 +67,20 @@ export function DocumentPicker({ onChange, onBusy }: { onChange: (ids: string[])
       return;
     }
     setUploading(true);
+    let slotId: string | null = null;
     try {
       const slot = await unwrap(client.POST('/api/v1/files/uploads', { body: { name: file.name, mime: file.type, sizeBytes: file.size } }));
+      slotId = slot.file.id;
       setFiles((all) => [...all, slot.file]);
       await postToStorage(slot, file, () => undefined);
       const done = await unwrap(client.POST('/api/v1/files/{id}/complete', { params: { path: { id: slot.file.id } } }));
       setFiles((all) => all.map((x) => (x.id === done.id ? done : x)));
     } catch (err) {
+      // An upload that didn't finish is left out: it would otherwise wait "for viruses" for ever and hold the form.
+      if (slotId !== null) {
+        const gone = slotId;
+        setFiles((all) => all.filter((x) => x.id !== gone));
+      }
       const e = err instanceof ApiError ? err : new ApiError(0, undefined, undefined);
       setProblem(e.code ? messageFor(e.code) : 'The file couldn’t be uploaded. Try again.');
     } finally {

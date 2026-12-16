@@ -3067,7 +3067,7 @@ describe('[RS2] credentials by kind, exact answers', () => {
     }
     expect(accepted.sort()).toEqual([...RESTRICTED_ALLOWED].sort());
     count('RS2 restricted-session probes');
-  });
+  }, 120_000); // a fresh restricted session (an account and a real login, hashing included) for each route: it grows with them
 
   it('[RS2] the suspended tenant’s host answers 423 on every tenant route', async () => {
     for (const [route, d] of real) {

@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Button, Close, Notice, Plus } from '@univarse/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { client, unwrap } from '@/lib/client-api';
 import type { Chain } from '../curricula/words';
 import { useAction, words } from '../task';
@@ -27,6 +27,17 @@ export function CurriculumChain({ chain }: { chain: Chain }) {
   // action sent from it would carry that version's If-Match.
   const [refreshing, startTransition] = useTransition();
   const pending = sending || refreshing;
+  // A 412: someone changed the version first. The page is refreshed, so the message's "here are the latest values" is
+  // true and a retry carries the version as it is now.
+  useEffect(() => {
+    if (error?.code === 'precondition.failed') startTransition(() => router.refresh());
+  }, [error, router]);
+  // The stages follow the chain when a refresh brings a new version (after a save, or a 412 above).
+  const [seen, setSeen] = useState(chain.version);
+  if (seen !== chain.version) {
+    setSeen(chain.version);
+    setStages(chain.stages);
+  }
   const changed = JSON.stringify(stages.map((s) => [keyOf(s), s.enabled])) !== JSON.stringify(chain.stages.map((s) => [keyOf(s), s.enabled]));
   const choices = [
     ...chain.offices.map((o) => ({ value: `OFFICE:${o.key}`, label: `${o.name} (an office)`, stage: { holder: { kind: 'OFFICE' as const, key: o.key }, enabled: true, name: o.name } })),

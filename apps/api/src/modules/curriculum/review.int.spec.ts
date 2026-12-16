@@ -333,8 +333,17 @@ describe('[S5 D2a] documents on decisions (B1, Q18, Q20)', () => {
     refused(await act(uni, id, 'approve', hod.session, { documents: [theirs] }), 422, 'file.not_holdable');
     refused(await act(uni, id, 'approve', hod.session, { documents: [mine, scanning] }), 422, 'file.not_holdable');
     expect(await db(uni).fileObject.count({ where: { id: mine, ownerType: null } })).toBe(1);
-    const decided = ok(await act(uni, id, 'approve', hod.session, { documents: [mine] })).body;
-    expect(decided.review.stages[0].decision.documents).toEqual([{ id: mine, name: 'Department minutes.pdf' }]);
+    const memo = await cleanFile(hod.userId, 'Memo.pdf');
+    const decided = ok(await act(uni, id, 'approve', hod.session, { documents: [mine, memo] })).body;
+    expect(decided.review.stages[0].decision.documents).toEqual([
+      { id: mine, name: 'Department minutes.pdf' },
+      { id: memo, name: 'Memo.pdf' },
+    ]);
+    // Each file's own history shows its hold, by the version.
+    for (const f of [mine, memo]) {
+      const held = await db(uni).auditEvent.findMany({ where: { entityId: f, action: 'files.held' }, select: { after: true } });
+      expect(held.map((e) => e.after)).toEqual([{ ownerType: 'curriculum_document', ownerId: id }]);
+    }
     // Held once: it can't go on another decision.
     refused(await act(uni, id, 'approve', dean.session, { documents: [mine] }), 422, 'file.not_holdable');
     // The Dean, a reviewer, reads it: the bytes are the file's.

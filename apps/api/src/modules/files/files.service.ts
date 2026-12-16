@@ -191,15 +191,18 @@ export class FilesService {
     });
     if (held.count !== wanted.length) throw notHoldable();
     const rows = await tx.fileObject.findMany({ where: { id: { in: wanted } }, select: { id: true, originalName: true } });
-    await this.audit.write(tx, tenantId, {
-      actorType: 'USER',
-      actorId: actor.userId,
-      action: 'files.held',
-      entityType: 'file_object',
-      entityId: wanted[0] ?? '',
-      after: { files: wanted, ownerType: owner.type, ownerId: owner.id },
-      ...SessionService.auditMeta(meta),
-    });
+    // One event per file, so each file's own history shows its hold.
+    for (const fileId of wanted) {
+      await this.audit.write(tx, tenantId, {
+        actorType: 'USER',
+        actorId: actor.userId,
+        action: 'files.held',
+        entityType: 'file_object',
+        entityId: fileId,
+        after: { ownerType: owner.type, ownerId: owner.id },
+        ...SessionService.auditMeta(meta),
+      });
+    }
     return wanted.map((x) => ({ id: x, name: rows.find((r) => r.id === x)?.originalName ?? '' }));
   }
 

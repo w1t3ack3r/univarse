@@ -1,7 +1,7 @@
 'use client';
 
 import { Pencil } from '@univarse/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { boundsWords, conditionWords, levelName, periodKey, periodName, periodsOf, REQUIREMENTS, samePeriod, type Entry, type Period, type Version } from '../words';
 import { PeriodEditor } from './PeriodEditor';
 
@@ -24,7 +24,13 @@ export function Contents({ v, span }: { v: Version; span: number | null }) {
   for (const e of v.entries) codeOf.set(e.course.id, e.course.code);
   const code = (id: string) => codeOf.get(id) ?? 'a course';
   const needs = (courseId: string) => v.rules.filter((r) => r.courseId === courseId);
-  const close = () => setEditing(null);
+  // Set when the editor's save met a 412: the editor is redrawn from the refreshed version (its key) and says why.
+  const [stale, setStale] = useState(false);
+  const onStale = useCallback(() => setStale(true), []);
+  const close = () => {
+    setEditing(null);
+    setStale(false);
+  };
 
   return (
     <div className="levels">
@@ -50,7 +56,7 @@ export function Contents({ v, span }: { v: Version; span: number | null }) {
               {periodsOf(l.position, v).map((p) => {
                 const key = `${String(l.position)}|${periodKey(p)}`;
                 if (editing === key) {
-                  return <PeriodEditor key={key} v={v} level={l.position} period={p} onClose={close} />;
+                  return <PeriodEditor key={`${key}-v${String(v.version)}`} v={v} level={l.position} period={p} onClose={close} stale={stale} onStale={onStale} />;
                 }
                 return (
                   <PeriodView

@@ -219,8 +219,17 @@ File isolation is done for this slice. **Isolation layer 5 (caches and files) is
 |---|---|
 | Image re-encoding (EXIF/GPS strip, polyglots) and thumbnails (docs/08 §7.3) | First feature that shows images inline |
 | More types (webp, csv, xlsx) | The modules that need them (imports, admissions) |
-| Sharing, staff access and owner types | Admissions/records modules |
+| Sharing and staff access | Admissions/records modules |
 | Presigned GET downloads or CDN | Only if size or traffic needs it, with FU6's bearer semantics |
 | Per-tenant storage encryption keys (SSE with tenant keys) | Dedicated-tier work, alongside spec 0006 per-tenant KEKs |
 | Storage contract tests against the production provider | Before staging (spec 0008) |
 | Cache half of isolation layer 5 (product cache across instances, spec 0003 P7) | With the shared invalidation bus |
+
+## Amendment: held files ([spec 0048](0048-curricula.md) PR D2a, 2026-12-16)
+
+A record can **hold** a file its uploader attaches (the first is a curriculum decision's document):
+
+- **Only the uploader's own, clean, unheld file** can be held (else 422 `file.not_holdable`). The hold sets `owner_type` and `owner_id` in one conditional write, audited as `files.held`.
+- **A held file leaves its uploader's Documents, and deleting it answers 409 `file.held`:** the record keeps its evidence (invariant 5).
+- **It's read through the holder's own route** (`readHeld`), which checks the holder's rule first; downloading stays FU3's and FU6's (clean bytes only, re-checked on every request, audited).
+- Modules use the files module's published functions (`hold`, `readHeld`, `names`), never `file_object` (ADR-020).
