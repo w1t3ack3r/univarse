@@ -107,6 +107,14 @@ export class CatalogueDirectory {
     const rows = await tx.course.findMany({ where: { id: { in: wanted } }, select: { id: true, code: true, title: true, creditUnits: true, status: true } });
     return new Map(rows.map((c) => [c.id, { id: c.id, code: c.code, title: c.title, units: c.creditUnits, status: c.status }]));
   }
+
+  /** Spec 0048 Q24: the courses a curriculum sheet names, by their codes as the catalogue writes them; an unknown code is left out. */
+  async coursesByCode(tx: TenantTx, codes: readonly string[]): Promise<Map<string, CourseFacts>> {
+    const wanted = [...new Set(codes)].slice(0, 5000);
+    if (wanted.length === 0) return new Map();
+    const rows = await tx.course.findMany({ where: { code: { in: wanted } }, select: { id: true, code: true, title: true, creditUnits: true, status: true } });
+    return new Map(rows.map((c) => [c.code, { id: c.id, code: c.code, title: c.title, units: c.creditUnits, status: c.status }]));
+  }
 }
 
 export interface CourseFacts {
