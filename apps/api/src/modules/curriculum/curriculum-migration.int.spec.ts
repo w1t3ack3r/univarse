@@ -56,7 +56,12 @@ beforeAll(async () => {
 afterAll(() => db.drop());
 
 describe('[S5 PR A] the curriculum migration on institutions already live', () => {
-  it.each([FIRST, SECOND, PARTLY])('gives every system role what the code seeds, once, and leaves the institution’s own role alone (%s)', async (t) => {
+  // Named, not by their ids: a test's title is how the PgBouncer comparison matches its two runs (random ids never match).
+  it.each([
+    ['first', FIRST],
+    ['second', SECOND],
+    ['partly given one already', PARTLY],
+  ])('gives every system role what the code seeds, once, and leaves the institution’s own role alone (%s institution)', async (_name, t) => {
     const roles = await db.asTenant<{ key: string; permissions: string[] }>(t, 'SELECT key, permissions FROM role WHERE is_system');
     expect(Object.fromEntries(roles.map((r) => [r.key, [...r.permissions].sort()]))).toEqual(Object.fromEntries(SYSTEM_ROLES.map(([key]) => [key, permissionsOf(key)])));
     for (const r of roles) expect(new Set(r.permissions).size, r.key).toBe(r.permissions.length);
@@ -64,9 +69,9 @@ describe('[S5 PR A] the curriculum migration on institutions already live', () =
   });
 
   it.each([
-    [FIRST, 'university'],
-    [SECOND, 'polytechnic'],
-  ] as const)('gives a live institution its profile’s chain (%s, %s)', async (t, template) => {
+    ['university', FIRST],
+    ['polytechnic', SECOND],
+  ] as const)('gives a live institution its profile’s chain (a %s)', async (template, t) => {
     const stages = await db.asTenant<{ kind: string; key: string; enabled: boolean }>(
       t,
       `SELECT s.holder_kind::text AS kind, s.holder_key AS key, s.enabled FROM approval_stage s JOIN approval_chain c ON c.id = s.chain_id WHERE c.key = 'curriculum' ORDER BY s.position`,
