@@ -102,6 +102,15 @@ describe('reading a sheet’s words', () => {
     expect(readPrerequisites('All 200 level courses')).toEqual({ parts: [], unread: true });
   });
 
+  it('reads long runs of spaces and tabs in linear time (CodeQL’s polynomial-ReDoS cases)', () => {
+    const started = performance.now();
+    readPrerequisites(`CSC 101${'\t'.repeat(50_000)}& CSC 102`);
+    readPrerequisites(`CSC 101${' '.repeat(50_000)}/ CSC 102`);
+    titlePrerequisites(`Algorithms (prereq${'\t'.repeat(50_000)}`);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(readPrerequisites(`CSC 101${'\t'.repeat(50)}& CSC 102`).parts).toEqual([['CSC 101'], ['CSC 102']]);
+  });
+
   it('takes a title’s own prerequisites out of it', () => {
     expect(titlePrerequisites('Network Security (Pre-req: CYB 203)')).toEqual({ title: 'Network Security', prerequisites: 'CYB 203' });
     expect(titlePrerequisites('Algorithms (Prerequisite: CSC 201 & CSC 202)')).toEqual({ title: 'Algorithms', prerequisites: 'CSC 201 & CSC 202' });

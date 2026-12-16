@@ -206,7 +206,8 @@ export function curriculumCodeOf(text: string): { code: string | null; asterisk:
   return { code: normaliseCourseCode(text.replace(/\*/g, '')), asterisk };
 }
 
-const TITLE_PREREQUISITE = /\(\s*pre[\s-]*(?:req(?:uisites?|s)?|requisites?)\s*[:.-]?\s*([^)]*)\)/i;
+// No `\s*` beside the capture, which can match spaces itself: CodeQL's polynomial-ReDoS rule (the capture is trimmed instead).
+const TITLE_PREREQUISITE = /\(\s*pre[\s-]*(?:req(?:uisites?|s)?|requisites?)[:.-]?([^)]*)\)/i;
 
 /** A title's own prerequisites, as some offices write them: `Data Structures (Pre-req: CSC 201)`. */
 export function titlePrerequisites(title: string): { title: string; prerequisites: string | null } {
@@ -240,10 +241,11 @@ export function readPrerequisites(text: string, slash: 'ALL' | 'ONE_OF' = 'ALL')
     if (c) letters = c.split(' ')[0] ?? null;
     return c;
   };
-  for (const piece of text.split(/\s*(?:&|,|;|\+|\band\b)\s*/i)) {
+  // Split on the separators alone; each piece and token is trimmed (`\s*` around a separator backtracks quadratically).
+  for (const piece of text.split(/&|,|;|\+|\band\b/i)) {
     if (piece.trim() === '') continue;
     const either = /\bor\b/i.test(piece);
-    const alternatives = piece.split(/\s*(?:\/|\bor\b)\s*/i).filter((a) => a.trim() !== '');
+    const alternatives = piece.split(/\/|\bor\b/i).filter((a) => a.trim() !== '');
     const codes = alternatives.map(codeOf);
     if (codes.some((c) => c === null)) {
       unread = true;
