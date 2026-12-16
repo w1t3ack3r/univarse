@@ -260,6 +260,19 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 | C13 | **One audit event,** `curriculum.version.created`, with the import's id and the counts of entries, groups and rules, as the person who committed. | The version's history starts at its import; the import's own audit records the rows. |
 | C14 | **A mapping that doesn't fit** (a programme the person doesn't prepare, or another institution's, a closed one, an invalid cohort or label, a label taken) sends the import back to its mapping (`import.mapping_invalid`), as the other importers' do. | Out of scope stays unseen: the import can't tell one reason from another. |
 
+**PR D1 (approved by the owner on 2026-12-16):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D1.1 | **Built on main, not on PR C:** the version screens use PR A's and PR B's API only; the importer's screens, which need PR C, are D2's. | It merges without waiting for PR C, and without its squash merges. |
+| D1.2 | **A version's page shows the levels the programme spans** (its normal duration, two semesters a level), and any other that holds something. **The checks warn of an empty level only within that span:** the API now passes the programme's normal duration to them. | A 4-year B.Sc. had warnings and empty cards for 500 and 600 Level, which its qualification has and it doesn't use. A PR A check, fixed here. |
+| D1.3 | **"From the template" (acceptance 13) is a new draft holding the programme's own levels, ready to fill.** A new curriculum starts that way or as a copy of any of the programme's versions (the latest offered first). Its cohort defaults to the session being admitted now (A5). | The programme's levels are its template; copying is Q7's own path. |
+| D1.4 | **Editing is one period at a time,** and saving writes the whole version with the version it was read at (A1). Courses are added from the catalogue by code or title; one already in the version isn't offered. | Q25; a whole write is never half done. |
+| D1.5 | **The editor's prerequisite is "passed, every one of" courses of the version at its level or below.** A rule saying more (one of, units passed, a level completed, a corequisite) is shown and kept as it is. | The common case, in two clicks; richer rules come from the importer or a later editor, and are never lost by an edit here. |
+| D1.6 | **A period's electives get one group by default,** keyed `L1-S1` as the importer's are (C12). A period with several groups (from the API) is edited with a group per elective. The browser asks for at least one bound and a smallest no larger than a largest; the API decides again. | Q11's groups, without making a person name them. |
+| D1.7 | **Requirements (SIWES, teaching practice, projects, practicals) and option limits are shown, not edited, in D1;** an edit keeps them as they are. | They come with the importer and the API; editing them is D2's or later. |
+| D1.8 | **The programme's Curricula section shows only when the API answers** (Academics on, and the person may read curricula). "Start a curriculum" is offered to anyone holding `curriculum.version.prepare` on a unit or the programme, while the programme isn't closed; the API decides. There's no navigation item: curricula are reached from their programme. | ADR-020: the page asks the API rather than guessing the product's state. The desks (D2) are the other way in. |
+
 ## Out of scope
 
 - Binding a student to a version, and moving one between versions (Phase 4, spec 0040 Q4).

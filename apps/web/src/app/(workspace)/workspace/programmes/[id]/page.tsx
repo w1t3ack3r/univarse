@@ -7,11 +7,13 @@ import { requireSession } from '@/lib/session';
 import { duration, fullName, instant, day, STATUSES, STUDY_MODES } from '../words';
 import { Accreditation } from './Accreditation';
 import { Coordinator, type Holder } from './Coordinator';
+import { Curricula } from './Curricula';
 import { Ladder } from './Ladder';
 import { ProgrammeActions } from './ProgrammeActions';
 import '../../worklist.css';
 import '../../staff/staff.css';
 import '../catalogue.css';
+import '../../curricula/curricula.css';
 
 export const metadata: Metadata = { title: 'Programme' };
 
@@ -67,6 +69,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const me = await requireSession();
   const held = (p: string) => me.permissions.includes(p) || (me.unitPermissions ?? []).includes(p);
+  const heldHere = (p: string) => held(p) || (me.programmePermissions ?? []).includes(p);
   const seesStaff = held('staff.profile.view');
   const appointer = held('staff.appointment.manage');
 
@@ -75,13 +78,15 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
   const p = found.data;
   const manage = p.can.manage;
 
-  const [history, accreditation, appointments, offices, settings, units] = await Promise.all([
+  const [history, accreditation, appointments, offices, settings, units, curricula] = await Promise.all([
     serverGet((api) => api.GET('/api/v1/programmes/{id}/history', { params: { path: { id } } })),
     p.accreditation !== null ? serverGet((api) => api.GET('/api/v1/programmes/{id}/accreditation', { params: { path: { id } } })) : null,
     seesStaff ? serverGet((api) => api.GET('/api/v1/appointments', { params: { query: { programmeId: id } } })) : null,
     seesStaff ? serverGet((api) => api.GET('/api/v1/offices')) : null,
     manage ? serverGet((api) => api.GET('/api/v1/catalogue/settings')) : null,
     manage ? serverGet((api) => api.GET('/api/v1/org/units')) : null,
+    // Spec 0048 Q25: answered only while Academics is on and the person may read curricula; otherwise no section.
+    serverGet((api) => api.GET('/api/v1/curricula', { params: { query: { programmeId: id, limit: '100' } } })),
   ]);
 
   const office = (offices?.data?.data ?? []).find((o) => o.onProgramme && o.status === 'ACTIVE') ?? null;
@@ -241,6 +246,10 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
           ) : null}
         </div>
       </div>
+
+      {curricula.status === 200 && curricula.data ? (
+        <Curricula programmeId={p.id} rows={curricula.data.data} more={curricula.data.page.nextCursor !== null} canStart={heldHere('curriculum.version.prepare') && p.status !== 'CLOSED'} />
+      ) : null}
 
       <section className="uv-card pcard" aria-labelledby="history-title">
         <h2 id="history-title" className="pcard__title">
