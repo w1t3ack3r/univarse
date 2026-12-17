@@ -18,8 +18,11 @@ export function createTenantShardClient(connectionString: string): PrismaClient 
 export type TenantShardClient = PrismaClient;
 
 /**
- * Returns a client where every single operation is executed as
+ * Returns a client where every single model operation is executed as
  * `BEGIN; SELECT set_config('app.tenant_id', $1, true); <op>; COMMIT`.
+ *
+ * Model operations only: a raw `$executeRaw` or `$queryRaw` on this client runs without the tenant, so forced RLS hides
+ * every row and it silently reads or changes nothing. Raw SQL goes through `withTenantTx` (its `tx` has the tenant set).
  */
 export function forTenant(shard: TenantShardClient, tenantId: string) {
   assertTenantId(tenantId);
