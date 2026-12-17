@@ -291,7 +291,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 | D2a.9 | **Two fixes in D1's screens:** the elective group's select read its value after the event had gone (the fault that crashed the chain's checkbox), and the approval chain's card grew past a phone's width with its longest option. | Found by D2a's E2E; it now also fails any screen wider than the phone. |
 | D2a.10 | **The E2E runs its review with the body's stage off** and puts the chain back as it found it (with an after-all step if the test times out). | Its journey has no body's secretary; `review.int.spec.ts` records a body's decision. A test that changed the institution's chain must never leave it changed. |
 
-**PR D2b (proposed; for the owner's approval):**
+**PR D2b (approved by the owner on 2026-12-17):**
 
 | # | Decision | Why |
 | --- | --- | --- |
