@@ -98,7 +98,19 @@ describe('a curriculum sheet becomes one draft', () => {
     expect([view.state, view.counts, view.held]).toEqual([
       'PREVIEW_READY',
       { rows: 8, toCreate: 3, existing: 0, skipped: 5, errors: 0 },
-      { values: 0, names: 0, struck: 0, units: 0, asterisk: 0, electives: 2 },
+      {
+        values: 0,
+        names: 0,
+        struck: 0,
+        units: 0,
+        asterisk: 0,
+        electives: 2,
+        // D2b: which they are, for the screen to ask each one's bounds.
+        electiveGroups: [
+          { level: 2, period: { semester: 1 }, courses: 1, units: 3 },
+          { level: 2, period: { semester: 2 }, courses: 1, units: 3 },
+        ],
+      },
     ]);
     // Each row's courses, as they would be entered.
     const rows = ok(await read(uni, preparer, `${id}/rows`)).body.data as { n: number; outcome: string; curriculum: { entries: { code: string; level: number; period: object; kind: string }[] } }[];
@@ -107,6 +119,9 @@ describe('a curriculum sheet becomes one draft', () => {
       [code(202), 2, { semester: 2 }, 'ELECTIVE'],
     ]);
     refused(await commit(uni, preparer, id), 422, 'import.electives_unbounded');
+    // One bounded: only the other still waits.
+    await mapped(uni, preparer, id, layout({ electives: BOUNDS.slice(0, 1) }), { headerRow: 3 });
+    expect(ok(await read(uni, preparer, id)).body.held).toMatchObject({ electives: 1, electiveGroups: [{ level: 2, period: { semester: 2 }, courses: 1, units: 3 }] });
 
     await mapped(uni, preparer, id, layout({ electives: BOUNDS }), { headerRow: 3 });
     expect(ok(await read(uni, preparer, id)).body.held).toBeNull();

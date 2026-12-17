@@ -294,6 +294,10 @@ export const ImportView = z
         units: z.number().int(),
         asterisk: z.number().int(),
         electives: z.number().int(),
+        /** Spec 0048 Q24: the levels and periods whose electives wait for bounds, with their courses and units. Present while some do. */
+        electiveGroups: z
+          .array(z.object({ level: z.number().int(), period: CurriculumPeriod, courses: z.number().int(), units: z.number().int() }).strict())
+          .optional(),
       })
       .strict()
       .nullable(),

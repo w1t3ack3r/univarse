@@ -340,6 +340,8 @@ The curriculum importer is the first outside Core, and the first that makes one 
 - **a template without a mapping of its own:** a filled-in one is still mapped by the person;
 - **three more holds:** units that differ from the catalogue's, an asterisk's meaning, and elective bounds (`held.units`, `held.asterisk`, `held.electives`).
 
+**PR D2b** added which elective groups wait: `held.electiveGroups`, each level and period still without bounds with its courses and units, in the curriculum's order, present while some wait. It's kept in the import's `held` (JSON), so nothing in the schema changed, and the screen asks each one's bounds.
+
 ## The owner's steps
 
 - ~~Approve or change Q1 to Q18 and ADR-040.~~ Approved 2026-11-30.
