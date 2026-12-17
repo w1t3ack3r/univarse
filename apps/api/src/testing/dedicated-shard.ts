@@ -150,6 +150,13 @@ export async function dropDedicatedShard(
 ): Promise<void> {
   const admin = await s.server.admin(s.server.from);
   try {
+    // A client's disconnect resolves before the server has ended its connection. `DROP ... WITH (FORCE)` would then have
+    // to end another role's connection, which this role may not (42501): wait for them to go first, up to 10 seconds.
+    for (let waited = 0; waited < 10_000; waited += 200) {
+      const left = await admin.query<{ n: number }>('SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()', [s.database]);
+      if ((left.rows[0]?.n ?? 0) === 0) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
     await dropDedicatedDatabase(admin, s.database);
   } finally {
     await admin.end();

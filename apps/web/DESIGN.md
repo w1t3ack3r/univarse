@@ -270,7 +270,7 @@ A 4pt spacing scale (4, 8, 12, 16, 20, 24, 32, 40, 48) with a 48px touch target.
 
 **Sign-in shell:** a three-row grid (top trust pill, body, quiet footer) at full dynamic viewport height. Under 960px it is one column: institution name, then the card, then two quiet link rows beneath it; the lede is hidden. At ≥960px the body becomes two columns within 1120px: hero copy left (name + lede, vertically centred), card column right at up to 460px, one continuous ground, no imagery. Card internals stack at 20px gaps; forms at 16px.
 
-**Workspace shell:** under 900px a sticky translucent top bar (institution name left, name plate right) and a floating thumb bar fixed 12px from the bottom and sides, respecting the safe-area inset; main content reserves 96px at the bottom. At ≥900px a 248px sticky deep-green rail on the left (institution name, nav, "Secured by UniVarse" foot) and content padded 32px. Page content caps at 980px with 24px gaps.
+**Workspace shell:** under 900px a sticky translucent top bar (institution name left, name plate right) and a floating thumb bar fixed 12px from the bottom and sides, respecting the safe-area inset; main content reserves 96px at the bottom. At ≥900px a 248px sticky deep-green rail on the left (institution name, nav, "Secured by UniVarse" foot) and content padded 32px. An ordinary page's content (home, settings, a form) caps at 980px with 24px gaps; a tool page (the structure, the catalogue, staff, imports, curricula: `page--wide`) fills the width beside the rail, so a wide screen shows more of its chart, lists and side panel.
 
 **Responsive data:** tables restack into two-column rows under 600px (name and number left, status right) so status is never clipped; anything wider scrolls inside its card, never the page.
 
