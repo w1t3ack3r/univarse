@@ -276,7 +276,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 | D1.7 | **Requirements (SIWES, teaching practice, projects, practicals) and option limits are shown, not edited, in D1;** an edit keeps them as they are. | They come with the importer and the API; editing them is D2's or later. |
 | D1.8 | **The programme's Curricula section shows only when the API answers** (Academics on, and the person may read curricula). "Start a curriculum" is offered to anyone holding `curriculum.version.prepare` on a unit or the programme, while the programme isn't closed; the API decides. There's no navigation item: curricula are reached from their programme. | ADR-020: the page asks the API rather than guessing the product's state. The desks (D2) are the other way in. |
 
-**PR D2a (proposed; for the owner's approval):**
+**PR D2a (approved by the owner on 2026-12-17):**
 
 | # | Decision | Why |
 | --- | --- | --- |
