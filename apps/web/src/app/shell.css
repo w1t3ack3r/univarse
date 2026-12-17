@@ -520,11 +520,16 @@
   }
 }
 
-/* Page content inside the workspace */
+/* Page content inside the workspace. An ordinary page (home, settings, a form) keeps a readable width; a tool page
+   (`page--wide`: the structure, the catalogue, staff, imports, curricula) fills the space beside the rail, so a wide
+   screen shows more of the chart, the lists and the panel beside them. */
 .page {
   display: grid;
   gap: var(--uv-space-6);
   max-width: 980px;
+}
+.page--wide {
+  max-width: none;
 }
 .page__title {
   margin: 0;

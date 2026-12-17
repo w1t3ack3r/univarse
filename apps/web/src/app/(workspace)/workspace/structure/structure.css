@@ -4,9 +4,6 @@
  * outline at 1.5px; selection is a deep-green ring, never lime.
  */
 
-.page--wide {
-  max-width: 1320px;
-}
 
 .org {
   display: grid;
