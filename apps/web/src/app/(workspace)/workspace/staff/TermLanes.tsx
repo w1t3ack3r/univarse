@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
+import { laneRows } from './lane-rows';
 import { addDays, day, daysBetween, ENDING_DAYS } from './words';
 
 export interface Bar {
@@ -66,54 +67,58 @@ export function TermLanes({ lanes, today, label }: { lanes: readonly Lane[]; tod
         </span>
       </div>
       <ul className="lanes__list">
-        {lanes.map((lane) => (
-          <li key={lane.key} className="lane" data-vacant={lane.vacant ? '' : undefined}>
-            <div className="lane__label">
-              <span className="lane__title">{lane.title}</span>
-              {lane.sub ? <span className="lane__sub">{lane.sub}</span> : null}
-              {lane.vacant ? <span className="lane__vacant">Vacant today</span> : null}
-              {lane.actions ? <span className="lane__actions">{lane.actions}</span> : null}
-            </div>
-            <div className="lane__track" data-covered={lane.bars.some((b) => b.kind === 'cover') ? '' : undefined}>
-              <span className="lane__soon" aria-hidden="true" />
-              <span className="lane__now" aria-hidden="true" />
-              <ol className="lane__bars">
-              {lane.bars.length === 0 ? <li className="lane__empty">No one holds it in this period.</li> : null}
-              {lane.bars.map((b) => {
-                const left = at(b.from);
-                const end = b.to === null ? 100 : at(addDays(b.to, 1));
-                const ending = b.to !== null && b.to >= today && daysBetween(today, b.to) <= ENDING_DAYS && b.kind !== 'ended';
-                return (
-                  <li
-                    key={b.id}
-                    className={`bar bar--${b.kind}`}
-                    data-ending={ending ? '' : undefined}
-                    data-open-start={b.from < start ? '' : undefined}
-                    data-open-end={b.to === null || b.to > addDays(start, span) ? '' : undefined}
-                    style={{ '--l': `${String(left)}%`, '--w': `${String(Math.max(end - left, 0.8))}%` } as CSSProperties}
-                  >
-                    <span className="bar__text">
-                      {b.href ? (
-                        <Link className="bar__who" href={b.href}>
-                          {b.who}
-                        </Link>
-                      ) : (
-                        <span className="bar__who">{b.who}</span>
-                      )}
-                      <span className="bar__when">
-                        {b.kind === 'acting' || b.kind === 'cover' ? 'Acting · ' : ''}
-                        {b.to ? `${day(b.from)} to ${day(b.to)}` : `From ${day(b.from)}`}
-                        {ending ? ' · ends soon' : ''}
-                        {b.note ? ` · ${b.note}` : ''}
+        {lanes.map((lane) => {
+          // Overlapping terms (several holders at once, a cover under its term) each get a row of their own.
+          const { row, rows } = laneRows(lane.bars);
+          return (
+            <li key={lane.key} className="lane" data-vacant={lane.vacant ? '' : undefined}>
+              <div className="lane__label">
+                <span className="lane__title">{lane.title}</span>
+                {lane.sub ? <span className="lane__sub">{lane.sub}</span> : null}
+                {lane.vacant ? <span className="lane__vacant">Vacant today</span> : null}
+                {lane.actions ? <span className="lane__actions">{lane.actions}</span> : null}
+              </div>
+              <div className="lane__track" style={{ '--rows': String(rows) } as CSSProperties}>
+                <span className="lane__soon" aria-hidden="true" />
+                <span className="lane__now" aria-hidden="true" />
+                <ol className="lane__bars">
+                {lane.bars.length === 0 ? <li className="lane__empty">No one holds it in this period.</li> : null}
+                {lane.bars.map((b) => {
+                  const left = at(b.from);
+                  const end = b.to === null ? 100 : at(addDays(b.to, 1));
+                  const ending = b.to !== null && b.to >= today && daysBetween(today, b.to) <= ENDING_DAYS && b.kind !== 'ended';
+                  return (
+                    <li
+                      key={b.id}
+                      className={`bar bar--${b.kind}`}
+                      data-ending={ending ? '' : undefined}
+                      data-open-start={b.from < start ? '' : undefined}
+                      data-open-end={b.to === null || b.to > addDays(start, span) ? '' : undefined}
+                      style={{ '--l': `${String(left)}%`, '--w': `${String(Math.max(end - left, 0.8))}%`, '--row': String(row.get(b.id) ?? 0) } as CSSProperties}
+                    >
+                      <span className="bar__text">
+                        {b.href ? (
+                          <Link className="bar__who" href={b.href}>
+                            {b.who}
+                          </Link>
+                        ) : (
+                          <span className="bar__who">{b.who}</span>
+                        )}
+                        <span className="bar__when">
+                          {b.kind === 'acting' || b.kind === 'cover' ? 'Acting · ' : ''}
+                          {b.to ? `${day(b.from)} to ${day(b.to)}` : `From ${day(b.from)}`}
+                          {ending ? ' · ends soon' : ''}
+                          {b.note ? ` · ${b.note}` : ''}
+                        </span>
                       </span>
-                    </span>
-                  </li>
-                );
-              })}
-              </ol>
-            </div>
-          </li>
-        ))}
+                    </li>
+                  );
+                })}
+                </ol>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

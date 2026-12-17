@@ -586,12 +586,10 @@
 }
 .lane__track {
   position: relative;
-  min-height: 52px;
+  /* One 52px row a bar, more where terms overlap (`--rows`, from laneRows). */
+  min-height: calc(var(--rows, 1) * 52px);
   border-radius: var(--uv-radius-sm);
   background: var(--uv-offwhite);
-}
-.lane__track[data-covered] {
-  min-height: 104px;
 }
 .lane__soon {
   position: absolute;
@@ -629,7 +627,7 @@
 }
 .bar {
   position: absolute;
-  top: 6px;
+  top: calc(6px + var(--row, 0) * 52px);
   left: var(--l);
   width: var(--w);
   height: 40px;
@@ -650,7 +648,6 @@
   box-shadow: inset 0 0 0 1.5px var(--uv-deep);
 }
 .bar--cover {
-  top: 58px;
   background: var(--uv-lime-wash);
   color: var(--uv-deep);
   box-shadow: inset 0 0 0 1.5px var(--uv-deep);
@@ -683,6 +680,13 @@
   font-size: var(--uv-text-xs);
   font-weight: 600;
   text-decoration: none;
+}
+/* The name is the bar's link: a 24px line makes it a 24px target (WCAG 2.5.8), however short the term; the day under
+   it still fits the 40px bar. */
+a.bar__who {
+  display: block;
+  min-height: 24px;
+  line-height: 24px;
 }
 a.bar__who:focus-visible {
   outline: 3px solid var(--uv-lime);
@@ -752,7 +756,6 @@ a.bar__who:focus-visible {
     gap: var(--uv-space-2);
   }
   .lane__track,
-  .lane__track[data-covered],
   [data-vacant] .lane__track {
     min-height: 0;
     background: none;
