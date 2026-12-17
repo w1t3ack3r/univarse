@@ -58,7 +58,7 @@ test('[CUR14] a curriculum imported, prepared, returned, approved through Senate
   test.setTimeout(600_000); // three imports through the scanner and worker, nine people, many step-ups
   const tag = letters(4);
   tags.push(tag);
-  const faculty = await makeFaculty('demo-uni', `E2E Journey Faculty ${tag}`, `F${tag}`);
+  const faculty = await makeFaculty('demo-uni', `E2E Journey Faculty ${tag}`, `FJ${tag}${letters(4)}`); // its own prefix and 8 letters: no other run's code
   const deptCode = `J${tag}`;
   const dept = await makeDepartment('demo-uni', `E2E Journey Department ${tag}`, deptCode, faculty);
   const programmeName = `E2E Journey Studies ${tag}`;

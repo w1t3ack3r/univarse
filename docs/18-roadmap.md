@@ -236,7 +236,7 @@ The rest of [spec 0025](specs/0025-phase-1-control-plane.md) (owner decision 202
 
 - Student profiles, status changes, sensitive-data access controls, programme transfer (basic)
 - **Legacy student + legacy results import** (critical for pilot go-live with returning students)
-- **Staff and structure pages at a real institution's size** (found 2026-12-17, the owner's decision to do it before the pilot): the Offices page loads every appointment, ended ones included, and every unit, then filters them in its server render; the Structure page's "Show archived" draws every archived unit at once. Both get server-side paging and queries narrowed to the view (current or historical, the chosen unit) before the pilot's staff and history are loaded
+- **Staff and structure pages at a real institution's size:** done early, on 2026-12-17, after that day's release failed on them ([spec 0044](specs/0044-staff.md#pages-at-an-institutions-size-2026-12-17), [spec 0042](specs/0042-org-tree.md#archived-units-at-an-institutions-size-2026-12-17)). Offices asks the API for the window, the chosen unit and open units only, and says when there's more than it shows; Structure draws archived units folded. Next, in its own PR: the route sweep moves to a test institution of its own, so test runs stop filling `demo-uni` toward the 5,000-unit cap
 - Course offerings from curricula, lecturer allocation, class lists
 - Student course registration with all [04 §5](04-business-rules.md) rules, fee gate, adviser approval, add/drop, late registration, printable course form
 - **From Phase 0 (ADR-028):** `COURSE_OFFERING` and `COHORT` scope enforcement, checked against the loaded resource, with positive and negative tests

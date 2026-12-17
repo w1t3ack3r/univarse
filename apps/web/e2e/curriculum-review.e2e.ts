@@ -36,7 +36,7 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
   test.setTimeout(300_000); // six people, several step-ups, a scanned upload
   const tag = letters(4);
   tags.push(tag);
-  const faculty = await makeFaculty('demo-uni', `E2E Review Faculty ${tag}`, `F${tag}`);
+  const faculty = await makeFaculty('demo-uni', `E2E Review Faculty ${tag}`, `FR${tag}${letters(4)}`); // its own prefix and 8 letters: no other run's code
   const dept = await makeDepartment('demo-uni', `E2E Review Department ${tag}`, `D${tag}`, faculty);
   const code = (n: number) => `${tag} ${String(n)}`;
 

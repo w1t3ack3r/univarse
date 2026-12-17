@@ -3391,6 +3391,12 @@ export interface operations {
                 current?: "true" | "false";
                 /** @description Running, and ending within this many days. */
                 endingWithin?: string;
+                /** @description With current=false: only appointments in force on or after this day (not cancelled, and not ended or ending before it). Ended ones need staff.appointment.manage, as without it. */
+                since?: string;
+                /** @description Only appointments held at this unit or a unit under it. */
+                withinUnitId?: string;
+                /** @description Leave out appointments held at archived units (institution and programme offices stay). */
+                openUnits?: "true" | "false";
                 /** @description Opaque: the `nextCursor` of the previous page. */
                 cursor?: string;
                 /** @description Rows per page, 1–200. Default 50. */

@@ -24,7 +24,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from 'react';
-import { ancestorsOf, buildTree, moveTargets, searchHits, type Tree } from './tree';
+import { ancestorsOf, buildTree, moveTargets, openByDefault, searchHits, type Tree } from './tree';
 import { UnitPanel, type Mode } from './UnitPanel';
 import { longDay, plural, STATE_WORD, today, type Unit, type UnitType } from './words';
 
@@ -64,7 +64,7 @@ export function StructureView({
   const typeName = useMemo(() => new Map(types.map((t) => [t.id, t.name])), [types]);
   const [selected, setSelected] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'view' });
-  /** Folds the person changed; anything else is open to the branches' children (depth ≤ 1), folded below. */
+  /** Folds the person changed; anything else as `openByDefault` says (archived units start folded). */
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState<{ id: string; targets: Set<string> } | null>(null);
@@ -99,7 +99,7 @@ export function StructureView({
     });
   };
 
-  const isOpenAt = (id: string, depth: number) => folds.get(id) ?? depth <= 1;
+  const isOpenAt = (id: string, depth: number) => folds.get(id) ?? openByDefault(tree.byId.get(id), depth);
   const toggle = (id: string, depth: number) =>
     setFolds((was) => new Map(was).set(id, !isOpenAt(id, depth)));
 
