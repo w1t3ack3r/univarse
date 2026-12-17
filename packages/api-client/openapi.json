@@ -18785,6 +18785,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -20032,6 +20052,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -20040,7 +20081,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -20117,6 +20159,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -20126,7 +20188,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -20189,6 +20252,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -20703,6 +20767,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -21950,6 +22034,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -21958,7 +22063,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -22035,6 +22141,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -22044,7 +22170,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -22107,6 +22234,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -22595,6 +22723,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -23842,6 +23990,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -23850,7 +24019,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -23927,6 +24097,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -23936,7 +24126,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -23999,6 +24190,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -24727,6 +24919,15 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "documents": {
+                    "description": "Up to five of your own files, uploaded and scanned clean; held by the decision for ever.",
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
                   }
                 },
                 "additionalProperties": false
@@ -24917,6 +25118,26 @@
                         "additionalProperties": false
                       },
                       "description": "The programme’s options or NCE combinations."
+                    },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
                     },
                     "entries": {
                       "type": "array",
@@ -26165,6 +26386,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -26173,7 +26415,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -26250,6 +26493,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -26259,7 +26522,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -26322,6 +26586,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -26527,7 +26792,7 @@
             }
           },
           "422": {
-            "description": "curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours",
+            "description": "curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours, file.not_holdable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26548,7 +26813,8 @@
                         "curriculum.comment_required",
                         "curriculum.decided_before",
                         "curriculum.own_submission",
-                        "curriculum.stage_not_yours"
+                        "curriculum.stage_not_yours",
+                        "file.not_holdable"
                       ]
                     }
                   }
@@ -30351,6 +30617,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -31598,6 +31884,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -31606,7 +31913,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -31683,6 +31991,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -31692,7 +32020,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -31755,6 +32084,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -32383,6 +32713,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -33630,6 +33980,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -33638,7 +34009,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -33715,6 +34087,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -33724,7 +34116,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -33787,6 +34180,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -34093,6 +34487,332 @@
         "x-csrf": "same-origin"
       }
     },
+    "/api/v1/curricula/{id}/documents/{fileId}": {
+      "get": {
+        "operationId": "getCurriculumDocument",
+        "summary": "A document on one of its decisions (binary), to those with a part in its review",
+        "tags": [
+          "curriculum"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The curriculum version’s id. A malformed id, an unknown one, or one you may not see is 404.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "x-invalid": {
+              "status": 404,
+              "code": "resource.not_found"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "description": "The document’s file id. One that isn’t on this version’s decisions, or that you may not read, is 404.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "x-invalid": {
+              "status": 404,
+              "code": "resource.not_found"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Disposition": {
+                "required": true,
+                "description": "Always an attachment, with an ASCII and an RFC 5987 filename.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^attachment; filename=\""
+                }
+              },
+              "Content-Length": {
+                "required": true,
+                "description": "The verified byte length (spec 0010 FU14).",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "required": true,
+                "description": "Sandboxed: nothing in the file can run.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|; )sandbox($|;)"
+                }
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth.unauthenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 401
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.unauthenticated"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden, auth.mfa_enrolment_required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 403
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.forbidden",
+                        "auth.mfa_enrolment_required"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "resource.not_found, tenant.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 404
+                    },
+                    "code": {
+                      "enum": [
+                        "resource.not_found",
+                        "tenant.not_found"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "file.not_ready",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "file.not_ready"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "tenant.archived",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 410
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.archived"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "tenant.suspended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 423
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.suspended"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "server.internal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 500
+                    },
+                    "code": {
+                      "enum": [
+                        "server.internal"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "server.busy, tenant.maintenance",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 503
+                    },
+                    "code": {
+                      "enum": [
+                        "server.busy",
+                        "tenant.maintenance"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-product": "academics",
+        "x-permission": "curriculum.version.view",
+        "x-scope": "resource",
+        "x-step-up": false
+      }
+    },
     "/api/v1/curricula/{id}/publish": {
       "post": {
         "operationId": "publishCurriculum",
@@ -34309,6 +35029,26 @@
                         "additionalProperties": false
                       },
                       "description": "The programme’s options or NCE combinations."
+                    },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
                     },
                     "entries": {
                       "type": "array",
@@ -35557,6 +36297,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -35565,7 +36326,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -35642,6 +36404,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -35651,7 +36433,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -35714,6 +36497,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -36090,6 +36874,15 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "documents": {
+                    "description": "Up to five of your own files, uploaded and scanned clean; held by the decision for ever.",
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
                   }
                 },
                 "required": [
@@ -36286,6 +37079,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -37533,6 +38346,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -37541,7 +38375,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -37618,6 +38453,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -37627,7 +38482,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -37690,6 +38546,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -37860,7 +38717,7 @@
             }
           },
           "422": {
-            "description": "curriculum.regulator_conditions, curriculum.regulator_day_future, curriculum.regulator_day_invalid, curriculum.regulator_unknown",
+            "description": "curriculum.regulator_conditions, curriculum.regulator_day_future, curriculum.regulator_day_invalid, curriculum.regulator_unknown, file.not_holdable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -37879,7 +38736,8 @@
                         "curriculum.regulator_conditions",
                         "curriculum.regulator_day_future",
                         "curriculum.regulator_day_invalid",
-                        "curriculum.regulator_unknown"
+                        "curriculum.regulator_unknown",
+                        "file.not_holdable"
                       ]
                     }
                   }
@@ -38047,6 +38905,15 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "documents": {
+                    "description": "Up to five of your own files, uploaded and scanned clean; held by the decision for ever.",
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
                   }
                 },
                 "required": [
@@ -38241,6 +39108,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -39488,6 +40375,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -39496,7 +40404,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -39573,6 +40482,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -39582,7 +40511,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -39645,6 +40575,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -39850,7 +40781,7 @@
             }
           },
           "422": {
-            "description": "curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours",
+            "description": "curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours, file.not_holdable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39871,7 +40802,8 @@
                         "curriculum.comment_required",
                         "curriculum.decided_before",
                         "curriculum.own_submission",
-                        "curriculum.stage_not_yours"
+                        "curriculum.stage_not_yours",
+                        "file.not_holdable"
                       ]
                     }
                   }
@@ -40066,6 +40998,15 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "documents": {
+                    "description": "Up to five of your own files, uploaded and scanned clean; held by the decision for ever.",
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
                   }
                 },
                 "required": [
@@ -40259,6 +41200,26 @@
                         "additionalProperties": false
                       },
                       "description": "The programme’s options or NCE combinations."
+                    },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
                     },
                     "entries": {
                       "type": "array",
@@ -41507,6 +42468,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -41515,7 +42497,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -41592,6 +42575,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -41601,7 +42604,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -41664,6 +42668,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -41869,7 +42874,7 @@
             }
           },
           "422": {
-            "description": "curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours",
+            "description": "curriculum.body_day_future, curriculum.body_day_required, curriculum.comment_required, curriculum.decided_before, curriculum.own_submission, curriculum.stage_not_yours, file.not_holdable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -41890,7 +42895,8 @@
                         "curriculum.comment_required",
                         "curriculum.decided_before",
                         "curriculum.own_submission",
-                        "curriculum.stage_not_yours"
+                        "curriculum.stage_not_yours",
+                        "file.not_holdable"
                       ]
                     }
                   }
@@ -42240,6 +43246,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -43487,6 +44513,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -43495,7 +44542,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -43572,6 +44620,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -43581,7 +44649,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -43644,6 +44713,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -44189,6 +45259,26 @@
                       },
                       "description": "The programme’s options or NCE combinations."
                     },
+                    "regulators": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The regulators of the programme’s qualification, for recording their decisions (Q20)."
+                    },
                     "entries": {
                       "type": "array",
                       "items": {
@@ -45436,6 +46526,27 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "documents": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "format": "uuid"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "name"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "Shown with the names and comments, to those with a part in the review."
                                           }
                                         },
                                         "required": [
@@ -45444,7 +46555,8 @@
                                           "decidedBy",
                                           "comment",
                                           "bodyDecidedOn",
-                                          "bodyReference"
+                                          "bodyReference",
+                                          "documents"
                                         ],
                                         "additionalProperties": false
                                       },
@@ -45521,6 +46633,26 @@
                           "recordedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "documents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -45530,7 +46662,8 @@
                           "decidedOn",
                           "reference",
                           "conditions",
-                          "recordedAt"
+                          "recordedAt",
+                          "documents"
                         ],
                         "additionalProperties": false
                       }
@@ -45593,6 +46726,7 @@
                     "levels",
                     "periodTypes",
                     "options",
+                    "regulators",
                     "entries",
                     "groups",
                     "rules",
@@ -54997,6 +56131,31 @@
                       "enum": [
                         "resource.not_found",
                         "tenant.not_found"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "file.held",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 409
+                    },
+                    "code": {
+                      "enum": [
+                        "file.held"
                       ]
                     }
                   }

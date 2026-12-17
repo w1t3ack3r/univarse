@@ -366,6 +366,7 @@ export const FilesOps = defineOperations({
     tag: 'files',
     params: { id: fileId },
     success: 204,
+    errors: { 409: ['file.held'] },
   },
 });
 

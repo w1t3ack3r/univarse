@@ -110,6 +110,7 @@ Qualifications, programmes, accreditation, courses and equivalences are Core's `
 | `CurriculumSubmission` | versionId, number, submittedBy, submittedAt, stages (the chain as it was), stage (where it waits), status (`OPEN`/`APPROVED`/`RETURNED`/`REJECTED`/`WITHDRAWN`), closedAt? | **Built** (Q17, Q18). One open per version. A returned version's next submission starts again at the first stage |
 | `CurriculumDecision` | submissionId, stage, kind (`APPROVED`/`RETURNED`/`REJECTED`), decidedBy, decidedAt, comment?, bodyDecidedOn?, bodyReference? | **Built**, append-only. The database refuses a decision by the submitter, a second stage by one person, and any stage but the waiting one (T48). Documents come with PR D2 (B1) |
 | `CurriculumRegulatorDecision` | versionId, regulator, outcome (`APPROVED`/`APPROVED_WITH_CONDITIONS`/`NOT_APPROVED`), decidedOn, reference?, conditions?, recordedBy, recordedAt | **Built**, append-only (Q20). Never a stage: internal approval never stands in for it, nor it for internal approval |
+| `CurriculumDocument` | versionId, decisionId? or regulatorDecisionId? (exactly one), fileId, position (0 to 4) | **Built** ([spec 0048](specs/0048-curricula.md) PR D2a), append-only. A file is linked once; its parent belongs to the same version (a trigger). The file is held by the files module: hidden from its uploader's Documents and never deleted while held. Read only by the version's detailed readers (D2a.4). |
 
 ## 5. Academic calendar
 

@@ -535,6 +535,15 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       FROM curriculum_regulator_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
+    // Spec 0048 D2a: which file is on which decision; the files themselves are file_object's.
+    table: 'curriculum_document',
+    columns: ['id', 'tenant_id', 'version_id', 'decision_id', 'regulator_decision_id', 'file_id', 'position', 'created_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, decision_id::text, regulator_decision_id::text, file_id::text, position, created_at
+      FROM curriculum_document WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.
     table: 'audit_event',
     columns: ['id', 'tenant_id', 'seq', 'occurred_at', 'actor_type', 'actor_id', 'action', 'entity_type', 'entity_id', 'before', 'after', 'reason', 'ip', 'user_agent', 'request_id', 'prev_hash', 'hash'],

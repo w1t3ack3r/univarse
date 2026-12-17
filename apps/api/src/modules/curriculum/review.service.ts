@@ -11,6 +11,7 @@ import { ShardRegistry } from '../../shared/db/db.module.js';
 import { stale } from '../../shared/http/etag.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
 import { CatalogueDirectory } from '../catalogue/programme-directory.js';
+import { FilesService } from '../files/files.service.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { holds, holdsSomewhere, INSTITUTION } from '../identity/policy.js';
@@ -30,6 +31,8 @@ export interface Decision {
   /** A governance body's stage: the meeting's day and its reference. */
   bodyDecidedOn?: string | undefined;
   bodyReference?: string | null | undefined;
+  /** Spec 0048 D2a (B1): the decider's own scanned files, held by the decision for ever. */
+  documents?: readonly string[] | undefined;
 }
 export interface RegulatorBody {
   regulator: string;
@@ -37,9 +40,12 @@ export interface RegulatorBody {
   decidedOn: string;
   reference?: string | null | undefined;
   conditions?: string | null | undefined;
+  documents?: readonly string[] | undefined;
 }
 
 const DESK_ITEMS = 5;
+/** What a held document's file says it belongs to (the files module's `owner`). */
+const DOCUMENT_OWNER = 'curriculum_document';
 
 @Injectable()
 export class CurriculumReviewService {
@@ -50,7 +56,28 @@ export class CurriculumReviewService {
     private readonly reviews: ReviewReader,
     private readonly stageHolders: StageHolderDirectory,
     private readonly catalogue: CatalogueDirectory,
+    private readonly files: FilesService,
   ) {}
+
+  /** Spec 0048 D2a (B1): the files held by a decision, in order, each linked to it once and for ever. */
+  private async attach(tx: TenantTx, tenantId: string, actor: Actor, versionId: string, parent: { decisionId: string } | { regulatorDecisionId: string }, ids: readonly string[] | undefined, meta: SessionMeta): Promise<number> {
+    const held = await this.files.hold(tx, tenantId, actor, ids ?? [], { type: DOCUMENT_OWNER, id: versionId }, meta);
+    if (held.length > 0) await tx.curriculumDocument.createMany({ data: held.map((f, position) => ({ tenantId, versionId, fileId: f.id, position, ...parent })) });
+    return held.length;
+  }
+
+  /** Spec 0048 D2a: a document on one of the version's decisions, to those its review shows names and comments to. */
+  async document(tenant: TenantContext, actor: Actor, id: string, fileId: string, meta: SessionMeta) {
+    if (!UUID.test(id) || !UUID.test(fileId)) throw notFound();
+    const versionId = await this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
+      const { v, p } = await this.curricula.loadVisible(tx, actor, id);
+      const detailed = holds(actor, PREPARE, p.context) || this.reviews.mayReview(actor, await this.reviews.context(tx, actor, v.id, ownerPathOf(p), new Date()));
+      const linked = await tx.curriculumDocument.findFirst({ where: { versionId: v.id, fileId }, select: { id: true } });
+      if (!detailed || !linked) throw notFound();
+      return v.id;
+    });
+    return this.files.readHeld(tenant, actor, fileId, { type: DOCUMENT_OWNER, ids: [versionId] }, meta);
+  }
 
   // ─── Submitting (Q15, Q16)
 
@@ -103,7 +130,7 @@ export class CurriculumReviewService {
         if (!body.bodyDecidedOn || !isCalendarDate(body.bodyDecidedOn)) throw problem(422, 'curriculum.body_day_required', `Give the day ${held.name} decided.`);
         if (body.bodyDecidedOn > lagosToday(now)) throw problem(422, 'curriculum.body_day_future', 'Record the body’s decision once it has met.');
       }
-      await tx.curriculumDecision.create({
+      const decision = await tx.curriculumDecision.create({
         data: {
           tenantId: tenant.tenantId,
           submissionId: s.id,
@@ -116,6 +143,7 @@ export class CurriculumReviewService {
         },
         select: { id: true },
       });
+      const documents = await this.attach(tx, tenant.tenantId, actor, v.id, { decisionId: decision.id }, body.documents, meta);
       const next = kind === 'APPROVED' ? nextStage(s.stage, stages.length) : null;
       if (next !== null) {
         await tx.curriculumSubmission.update({ where: { id: s.id }, data: { stage: next }, select: { id: true } });
@@ -132,7 +160,7 @@ export class CurriculumReviewService {
         kind === 'APPROVED' ? 'curriculum.stage.approved' : kind === 'RETURNED' ? 'curriculum.stage.returned' : 'curriculum.stage.rejected',
         v.id,
         { submission: s.number, stage: s.stage },
-        { stage: s.stage, holder: stages[s.stage], kind, next, bodyDecidedOn: isBody ? body.bodyDecidedOn : null, bodyReference: isBody ? (body.bodyReference ?? null) : null },
+        { stage: s.stage, holder: stages[s.stage], kind, next, bodyDecidedOn: isBody ? body.bodyDecidedOn : null, bodyReference: isBody ? (body.bodyReference ?? null) : null, documents },
         body.comment ?? null,
         meta,
       );
@@ -166,18 +194,18 @@ export class CurriculumReviewService {
       const { v, p } = await this.curricula.loadVisible(tx, actor, id);
       enforceOn(actor, REGULATOR, INSTITUTION);
       if (v.submittedAt === null) throw problem(409, 'curriculum.not_submitted', 'A regulator’s decision is recorded on a version that was submitted.');
-      const regulators = await this.regulatorsOf(tx, p.id);
-      if (!regulators.includes(body.regulator)) throw problem(422, 'curriculum.regulator_unknown', 'That regulator doesn’t regulate this programme’s qualification.');
+      if (!p.regulators.includes(body.regulator)) throw problem(422, 'curriculum.regulator_unknown', 'That regulator doesn’t regulate this programme’s qualification.');
       if (!isCalendarDate(body.decidedOn)) throw problem(422, 'curriculum.regulator_day_invalid', 'Give the day the regulator decided.');
       if (body.decidedOn > lagosToday(now)) throw problem(422, 'curriculum.regulator_day_future', 'Record a regulator’s decision once it has been made.');
       if ((body.outcome === 'APPROVED_WITH_CONDITIONS') !== Boolean(body.conditions)) {
         throw problem(422, 'curriculum.regulator_conditions', body.outcome === 'APPROVED_WITH_CONDITIONS' ? 'Say what the conditions are.' : 'Conditions go with an approval with conditions.');
       }
-      await tx.curriculumRegulatorDecision.create({
+      const recorded = await tx.curriculumRegulatorDecision.create({
         data: { tenantId: tenant.tenantId, versionId: v.id, regulator: body.regulator, outcome: body.outcome, decidedOn: calendarDay(body.decidedOn), reference: body.reference ?? null, conditions: body.conditions ?? null, recordedById: actor.userId, recordedAt: now },
         select: { id: true },
       });
-      await this.record(tx, tenant.tenantId, actor, 'curriculum.regulator.recorded', v.id, null, { regulator: body.regulator, outcome: body.outcome, decidedOn: body.decidedOn, reference: body.reference ?? null }, null, meta);
+      const documents = await this.attach(tx, tenant.tenantId, actor, v.id, { regulatorDecisionId: recorded.id }, body.documents, meta);
+      await this.record(tx, tenant.tenantId, actor, 'curriculum.regulator.recorded', v.id, null, { regulator: body.regulator, outcome: body.outcome, decidedOn: body.decidedOn, reference: body.reference ?? null, documents }, null, meta);
       return this.curricula.viewIn(tx, tenant, actor, v.id);
     });
   }
@@ -302,11 +330,6 @@ export class CurriculumReviewService {
       bodies: bodies.filter((b) => b.status === 'ACTIVE').map((b) => ({ function: b.function ?? '', name: b.name })),
       canManage: holds(actor, CHAIN, INSTITUTION),
     };
-  }
-
-  private async regulatorsOf(tx: TenantTx, programmeId: string): Promise<string[]> {
-    const p = await tx.programme.findUnique({ where: { id: programmeId }, select: { qualification: { select: { regulators: true } } } });
-    return p?.qualification.regulators ?? [];
   }
 
   private async record(tx: TenantTx, tenantId: string, actor: Actor, action: string, entityId: string, before: object | null, after: object, reason: string | null, meta: SessionMeta): Promise<void> {

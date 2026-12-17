@@ -26,6 +26,7 @@ import {
   type Requirement,
   type Rule,
   type CheckResult,
+  REGULATOR_NAMES,
 } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
@@ -559,6 +560,7 @@ export class CurriculaService {
       levels: p.levels.map((l) => ({ position: l.position, label: l.label })),
       periodTypes: periodTypes.map((t: NamedEntry) => ({ key: t.key, name: t.name })),
       options: p.options.map((o) => ({ id: o.id, name: o.name })),
+      regulators: p.regulators.map((key) => ({ key, name: (REGULATOR_NAMES as Readonly<Record<string, string>>)[key] ?? key.toUpperCase() })),
       entries: contents.entries.map((e) => ({ course: this.course(e.courseId, v, facts), level: e.level, period: e.period, kind: e.kind, group: e.group, optionIds: [...e.optionIds] })),
       groups: contents.groups.map((g) => ({ ...g, optionIds: [...g.optionIds] })),
       rules: contents.rules.map((r) => ({ courseId: r.courseId, kind: r.kind, condition: r.condition, courses: coursesIn(r.condition).map(brief) })),

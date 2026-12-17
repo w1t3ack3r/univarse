@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { defineOperations, type PathParam } from './operation.js';
 import { Cursor, paged, PageLimit } from './pagination.js';
+import { FILE_DOWNLOAD_TYPES } from './responses.js';
 
 const Uuid = z.string().meta({ format: 'uuid' });
 const Instant = z.string().meta({ format: 'date-time' });
@@ -153,6 +154,13 @@ export const CurriculumRuleView = z
 export const CurriculumRequirementView = CurriculumRequirementInput;
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).meta({ description: 'A calendar day, YYYY-MM-DD.' });
+/** Spec 0048 D2a (B1, Q18, Q20): a document on a decision, read at `GET /curricula/{id}/documents/{fileId}`. */
+const DocumentRef = z.object({ id: Uuid, name: z.string() }).strict();
+const Documents = z
+  .array(Uuid)
+  .max(5)
+  .optional()
+  .meta({ description: 'Up to five of your own files, uploaded and scanned clean; held by the decision for ever.' });
 const Holder = z.object({ kind: z.enum(['OFFICE', 'BODY']), key: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/) }).strict().meta({ description: 'An office by its key (`department_head`), or a governance body by its function (`academic_governing_body`).' });
 const DecisionKind = z.enum(['APPROVED', 'RETURNED', 'REJECTED']);
 export const CurriculumReview = z
@@ -171,7 +179,15 @@ export const CurriculumReview = z
           state: z.enum(['APPROVED', 'RETURNED', 'REJECTED', 'WAITING', 'PENDING']),
           vacant: z.boolean().meta({ description: 'It waits and nobody holds it (Q17: no override; an appointment fills it).' }),
           decision: z
-            .object({ kind: DecisionKind, decidedAt: Instant, decidedBy: PersonRef.nullable(), comment: z.string().nullable(), bodyDecidedOn: Day.nullable(), bodyReference: z.string().nullable() })
+            .object({
+              kind: DecisionKind,
+              decidedAt: Instant,
+              decidedBy: PersonRef.nullable(),
+              comment: z.string().nullable(),
+              bodyDecidedOn: Day.nullable(),
+              bodyReference: z.string().nullable(),
+              documents: z.array(DocumentRef).meta({ description: 'Shown with the names and comments, to those with a part in the review.' }),
+            })
             .strict()
             .nullable(),
         })
@@ -188,6 +204,7 @@ export const RegulatorDecisionView = z
     reference: z.string().nullable(),
     conditions: z.string().nullable(),
     recordedAt: Instant,
+    documents: z.array(DocumentRef),
   })
   .strict();
 
@@ -196,6 +213,7 @@ export const CurriculumView = CurriculumSummary.extend({
   levels: z.array(z.object({ position: z.number().int(), label: z.string() }).strict()).meta({ description: 'The qualification’s levels, in order.' }),
   periodTypes: z.array(z.object({ key: z.string(), name: z.string() }).strict()).meta({ description: 'The institution’s special periods.' }),
   options: z.array(z.object({ id: Uuid, name: z.string() }).strict()).meta({ description: 'The programme’s options or NCE combinations.' }),
+  regulators: z.array(z.object({ key: z.string(), name: z.string() }).strict()).meta({ description: 'The regulators of the programme’s qualification, for recording their decisions (Q20).' }),
   entries: z.array(CurriculumEntryView),
   groups: z.array(CurriculumGroupView),
   rules: z.array(CurriculumRuleView),
@@ -246,6 +264,7 @@ export const ApproveCurriculumBody = z
     comment: Comment.optional(),
     bodyDecidedOn: Day.optional().meta({ description: 'A governance body’s stage: the day it decided. Required there.' }),
     bodyReference: z.string().trim().min(1).max(120).nullable().optional(),
+    documents: Documents,
   })
   .strict();
 export const ReturnCurriculumBody = ApproveCurriculumBody.extend({ comment: Comment.meta({ description: 'What to correct, or why it’s turned down.' }) }).strict();
@@ -256,6 +275,7 @@ export const RecordRegulatorDecisionBody = z
     decidedOn: Day,
     reference: z.string().trim().min(1).max(120).nullable().optional(),
     conditions: z.string().trim().min(1).max(2000).nullable().optional(),
+    documents: Documents,
   })
   .strict();
 export const CurriculumChain = z
@@ -323,7 +343,7 @@ const CONTENTS = [
   'curriculum.too_large',
 ] as const;
 const FROZEN = 'curriculum.not_editable';
-const STAGE = ['curriculum.stage_not_yours', 'curriculum.own_submission', 'curriculum.decided_before', 'curriculum.comment_required', 'curriculum.body_day_required', 'curriculum.body_day_future'] as const;
+const STAGE = ['curriculum.stage_not_yours', 'curriculum.own_submission', 'curriculum.decided_before', 'curriculum.comment_required', 'curriculum.body_day_required', 'curriculum.body_day_future', 'file.not_holdable'] as const;
 const WRITE = { success: 200, response: CurriculumView, etag: true, ifMatch: true, tag: 'curriculum', params: { id } } as const;
 
 export const CurriculumOps = defineOperations({
@@ -392,7 +412,23 @@ export const CurriculumOps = defineOperations({
     body: RecordRegulatorDecisionBody,
     success: 201,
     response: CurriculumView,
-    errors: { 409: ['curriculum.not_submitted'], 422: ['curriculum.regulator_unknown', 'curriculum.regulator_day_invalid', 'curriculum.regulator_day_future', 'curriculum.regulator_conditions'] },
+    errors: { 409: ['curriculum.not_submitted'], 422: ['curriculum.regulator_unknown', 'curriculum.regulator_day_invalid', 'curriculum.regulator_day_future', 'curriculum.regulator_conditions', 'file.not_holdable'] },
+  },
+  getCurriculumDocument: {
+    operationId: 'getCurriculumDocument',
+    summary: 'A document on one of its decisions (binary), to those with a part in its review',
+    tag: 'curriculum',
+    params: {
+      id,
+      fileId: {
+        schema: Uuid,
+        description: 'The document’s file id. One that isn’t on this version’s decisions, or that you may not read, is 404.',
+        invalid: { status: 404, code: 'resource.not_found' },
+      },
+    },
+    success: 200,
+    binary: FILE_DOWNLOAD_TYPES,
+    errors: { 409: ['file.not_ready'] },
   },
   getCurriculumChain: { operationId: 'getCurriculumChain', summary: 'The institution’s curriculum approval chain', tag: 'curriculum', success: 200, response: CurriculumChain, etag: true },
   putCurriculumChain: {

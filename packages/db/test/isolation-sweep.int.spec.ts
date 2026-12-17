@@ -193,6 +193,9 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     curriculum_decision: (await tx.curriculumDecision.create({ data: { tenantId, submissionId: submission.id, stage: 0, kind: 'APPROVED', decidedById: randomUUID() } })).id,
     curriculum_regulator_decision: (await tx.curriculumRegulatorDecision.create({ data: { ...inVersion, regulator: 'nuc', outcome: 'APPROVED', decidedOn: new Date('2026-01-15'), recordedById: userId } })).id,
   });
+  // Spec 0048 D2a: a document on that decision, holding a file of its own (a held file stays while its link does).
+  const held = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/held/${tag}`, originalName: 'minutes.pdf', mime: 'application/pdf', sizeBytes: 1n, ownerType: 'curriculum_document', ownerId: curriculum.id }, select: { id: true } });
+  rows.curriculum_document = (await tx.curriculumDocument.create({ data: { ...inVersion, decisionId: rows.curriculum_decision, fileId: held.id, position: 0 } })).id;
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.
   const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });

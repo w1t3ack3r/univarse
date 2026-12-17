@@ -76,6 +76,8 @@ export const PURGE_TABLE_ORDER = [
   // Spec 0047: the catalogue, after the appointments on programmes. A programme's code reservations go with it (the
   // cascade, as a unit's do below), so their own step finds none; then the lists programmes used.
   // Spec 0048: curricula first, children before their versions: they name courses and programmes. Then the chain.
+  // A decision's documents first of all: they hold files (removed with the rest of the files below).
+  'curriculum_document',
   'curriculum_decision',
   'curriculum_submission',
   'curriculum_regulator_decision',
@@ -167,6 +169,7 @@ const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org
   curriculum_decision: (tx, tenantId) => tx.curriculumDecision.deleteMany({ where: { tenantId } }),
   curriculum_submission: (tx, tenantId) => tx.curriculumSubmission.deleteMany({ where: { tenantId } }),
   curriculum_regulator_decision: (tx, tenantId) => tx.curriculumRegulatorDecision.deleteMany({ where: { tenantId } }),
+  curriculum_document: (tx, tenantId) => tx.curriculumDocument.deleteMany({ where: { tenantId } }),
   approval_stage: (tx, tenantId) => tx.approvalStage.deleteMany({ where: { tenantId } }),
   approval_chain: (tx, tenantId) => tx.approvalChain.deleteMany({ where: { tenantId } }),
   curriculum_rule: (tx, tenantId) => tx.curriculumRule.deleteMany({ where: { tenantId } }),

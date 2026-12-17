@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
+import { CurriculumDesk } from './CurriculumDesk';
 import { Desk } from './Desk';
 import { ListFilters, type ListValues } from './ListFilters';
 import { ProgrammeTable } from './ProgrammeTable';
@@ -42,11 +43,13 @@ export default async function ProgrammesPage({ searchParams }: { searchParams: P
   const cursor = param(sp, 'cursor');
   const query = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')) as Record<string, string>;
 
-  const [list, desk, settings, units] = await Promise.all([
+  const [list, desk, settings, units, curricula] = await Promise.all([
     serverGet((api) => api.GET('/api/v1/programmes', { params: { query: { ...query, limit: PAGE, ...(cursor ? { cursor } : {}) } } })),
     serverGet((api) => api.GET('/api/v1/catalogue/desk')),
     serverGet((api) => api.GET('/api/v1/catalogue/settings')),
     serverGet((api) => api.GET('/api/v1/org/units')),
+    // Spec 0048 Q26: the curriculum desk, Academics' own; answered only while Academics is on.
+    serverGet((api) => api.GET('/api/v1/curriculum/desk')),
   ]);
   if (list.status === 403 || list.status === 404) notFound();
 
@@ -95,6 +98,7 @@ export default async function ProgrammesPage({ searchParams }: { searchParams: P
       </div>
 
       {desk.status === 200 && desk.data && !filtered && !cursor ? <Desk counts={desk.data} /> : null}
+      {curricula.status === 200 && curricula.data && !filtered && !cursor ? <CurriculumDesk desk={curricula.data} /> : null}
 
       <section className="plist" aria-labelledby="plist-title">
         <h2 id="plist-title" className="section-title">

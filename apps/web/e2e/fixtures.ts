@@ -210,15 +210,33 @@ export async function archiveUnitsNamed(slug: Slug, fragment: string): Promise<n
  * Spec 0044: a department of the run's own, beside CSC under its faculty, written as the API writes a unit (the API's
  * testing/org-units.ts): its path, its code's reservation and its CREATED change. Archived at the end by its name.
  */
-export async function makeDepartment(slug: Slug, name: string, code: string): Promise<string> {
+export async function makeDepartment(slug: Slug, name: string, code: string, parentId?: string): Promise<string> {
   const tid = await tenantId(slug);
   return withTenantTx(shard, tid, async (tx) => {
     const csc = await tx.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { parentId: true, typeId: true } });
-    const parent = await tx.orgUnit.findUniqueOrThrow({ where: { id: csc.parentId! }, select: { id: true, path: true } });
+    const parent = await tx.orgUnit.findUniqueOrThrow({ where: { id: parentId ?? csc.parentId! }, select: { id: true, path: true } });
     const row = await tx.orgUnit.create({ data: { tenantId: tid, code, name, typeId: csc.typeId, parentId: parent.id, path: parent.path, state: 'ACTIVE' }, select: { id: true } });
     await tx.orgUnit.update({ where: { id: row.id }, data: { path: `${parent.path}${row.id}/` } });
     await tx.orgUnitCode.create({ data: { tenantId: tid, code, unitId: row.id } });
     await tx.orgUnitChange.create({ data: { tenantId: tid, unitId: row.id, kind: 'CREATED', code, name, typeId: csc.typeId, parentId: parent.id, state: 'ACTIVE', effectiveFrom: lagosDay() } });
+    return row.id;
+  });
+}
+
+/**
+ * Spec 0048 D2a: a faculty of the run's own, beside CSC's under the institution, written as `makeDepartment` writes a unit;
+ * its offices (a Dean) are the run's alone. Archived at the end by its name.
+ */
+export async function makeFaculty(slug: Slug, name: string, code: string): Promise<string> {
+  const tid = await tenantId(slug);
+  return withTenantTx(shard, tid, async (tx) => {
+    const csc = await tx.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { parentId: true } });
+    const faculty = await tx.orgUnit.findUniqueOrThrow({ where: { id: csc.parentId! }, select: { parentId: true, typeId: true } });
+    const root = await tx.orgUnit.findUniqueOrThrow({ where: { id: faculty.parentId! }, select: { id: true, path: true } });
+    const row = await tx.orgUnit.create({ data: { tenantId: tid, code, name, typeId: faculty.typeId, parentId: root.id, path: root.path, state: 'ACTIVE' }, select: { id: true } });
+    await tx.orgUnit.update({ where: { id: row.id }, data: { path: `${root.path}${row.id}/` } });
+    await tx.orgUnitCode.create({ data: { tenantId: tid, code, unitId: row.id } });
+    await tx.orgUnitChange.create({ data: { tenantId: tid, unitId: row.id, kind: 'CREATED', code, name, typeId: faculty.typeId, parentId: root.id, state: 'ACTIVE', effectiveFrom: lagosDay() } });
     return row.id;
   });
 }
