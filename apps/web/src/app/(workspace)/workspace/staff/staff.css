@@ -4,9 +4,6 @@
  * on a white lane, acting covers in lime-wash, vacancies dashed, the next 60 days shaded.
  */
 
-.page--wide {
-  max-width: 1320px;
-}
 .staff {
   --staff-line: var(--uv-input-border);
 }

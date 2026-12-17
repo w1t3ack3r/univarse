@@ -5,7 +5,6 @@
  */
 .imp {
   --bridge-line: var(--uv-input-border);
-  max-width: 1240px;
 }
 .imp__back {
   justify-self: start;

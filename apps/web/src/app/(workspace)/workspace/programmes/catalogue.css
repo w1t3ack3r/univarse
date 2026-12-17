@@ -4,9 +4,6 @@
  * drawn as a ladder; standings are words and an icon, the colour third.
  */
 
-.page--wide {
-  max-width: 1320px;
-}
 
 /* ---------- Head and tools ---------- */
 .catalogue__head {
