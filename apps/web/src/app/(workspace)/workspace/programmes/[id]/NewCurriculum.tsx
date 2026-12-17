@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Notice, Plus } from '@univarse/ui';
+import { Button, buttonClass, Notice, Plus, Upload } from '@univarse/ui';
+import Link from 'next/link';
 import { TextField } from '@univarse/ui/client';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -34,6 +35,11 @@ export function NewCurriculum({ programmeId, versions }: { programmeId: string; 
             <Plus size={18} aria-hidden="true" />
             Start a curriculum
           </Button>
+          {/* Spec 0048 PR D2b: or from the department's spreadsheet, as a draft checked before it's made. */}
+          <Link className={buttonClass('quiet')} href={`/workspace/imports/new?importer=curriculum.versions&programme=${programmeId}`}>
+            <Upload size={18} aria-hidden="true" />
+            Import from a spreadsheet
+          </Link>
         </div>
       </div>
     );

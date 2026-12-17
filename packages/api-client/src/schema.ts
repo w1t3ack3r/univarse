@@ -23455,6 +23455,17 @@ export interface operations {
                                 units: number;
                                 asterisk: number;
                                 electives: number;
+                                electiveGroups?: {
+                                    level: number;
+                                    /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                    period: {
+                                        semester: number;
+                                    } | {
+                                        special: string;
+                                    };
+                                    courses: number;
+                                    units: number;
+                                }[];
                             } | null;
                             batches: {
                                 total: number;
@@ -24194,6 +24205,17 @@ export interface operations {
                             units: number;
                             asterisk: number;
                             electives: number;
+                            electiveGroups?: {
+                                level: number;
+                                /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                period: {
+                                    semester: number;
+                                } | {
+                                    special: string;
+                                };
+                                courses: number;
+                                units: number;
+                            }[];
                         } | null;
                         batches: {
                             total: number;
@@ -24966,6 +24988,17 @@ export interface operations {
                             units: number;
                             asterisk: number;
                             electives: number;
+                            electiveGroups?: {
+                                level: number;
+                                /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                period: {
+                                    semester: number;
+                                } | {
+                                    special: string;
+                                };
+                                courses: number;
+                                units: number;
+                            }[];
                         } | null;
                         batches: {
                             total: number;
@@ -25680,6 +25713,17 @@ export interface operations {
                             units: number;
                             asterisk: number;
                             electives: number;
+                            electiveGroups?: {
+                                level: number;
+                                /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                period: {
+                                    semester: number;
+                                } | {
+                                    special: string;
+                                };
+                                courses: number;
+                                units: number;
+                            }[];
                         } | null;
                         batches: {
                             total: number;
@@ -26419,6 +26463,17 @@ export interface operations {
                             units: number;
                             asterisk: number;
                             electives: number;
+                            electiveGroups?: {
+                                level: number;
+                                /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                period: {
+                                    semester: number;
+                                } | {
+                                    special: string;
+                                };
+                                courses: number;
+                                units: number;
+                            }[];
                         } | null;
                         batches: {
                             total: number;
@@ -27759,6 +27814,17 @@ export interface operations {
                             units: number;
                             asterisk: number;
                             electives: number;
+                            electiveGroups?: {
+                                level: number;
+                                /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                period: {
+                                    semester: number;
+                                } | {
+                                    special: string;
+                                };
+                                courses: number;
+                                units: number;
+                            }[];
                         } | null;
                         batches: {
                             total: number;
@@ -28555,6 +28621,17 @@ export interface operations {
                             units: number;
                             asterisk: number;
                             electives: number;
+                            electiveGroups?: {
+                                level: number;
+                                /** @description A semester (1 to 3), or a special period by its type: `{ "special": "siwes" }`. */
+                                period: {
+                                    semester: number;
+                                } | {
+                                    special: string;
+                                };
+                                courses: number;
+                                units: number;
+                            }[];
                         } | null;
                         batches: {
                             total: number;

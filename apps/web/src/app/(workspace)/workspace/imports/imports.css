@@ -600,9 +600,6 @@
   display: grid;
   gap: var(--uv-space-4);
 }
-.check__add .uv-field__input {
-  width: 100%;
-}
 .check__add-title {
   margin: 0;
   font-size: var(--uv-text-lg);
@@ -843,4 +840,50 @@
   margin: 0;
   color: var(--uv-text-muted);
   font-size: var(--uv-text-sm);
+}
+
+/* Spec 0048 PR D2b: a curriculum import. Each level and semester's elective bounds, a row of four numbers under its
+   name; a row's courses side by side, stacked; the prerequisites sheet's own fields. */
+.held__bounds {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.held__bounds > li {
+  padding: var(--uv-space-3) 0;
+  border-top: 1px solid var(--uv-border);
+}
+.held__group-name {
+  margin: 0;
+  font-weight: 600;
+}
+.held__open {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+  font-weight: 500;
+}
+.held__group-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: var(--uv-space-3);
+}
+.check__entry {
+  display: block;
+}
+.check__entry + .check__entry {
+  margin-top: var(--uv-space-2);
+}
+.check__note + .check__note {
+  margin-top: var(--uv-space-2);
+}
+.bridge__pre {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--uv-space-3);
+}
+.bridge__controls > .bridge__side-title,
+.bridge__controls > .bridge__check,
+.bridge__controls > .bridge__pre {
+  grid-column: 1 / -1;
 }

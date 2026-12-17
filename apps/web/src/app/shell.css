@@ -256,7 +256,9 @@
   line-height: 1.45;
   cursor: pointer;
 }
-.check input {
+/* The label's own checkbox only: `.check input` also sized every input on the import check step (its wrapper is the
+   `check` block of imports.css), squeezing its date and number fields to 22px. */
+.check > input[type='checkbox'] {
   width: 22px;
   height: 22px;
   margin: 0;
@@ -1112,7 +1114,7 @@
   line-height: 1.45;
   cursor: pointer;
 }
-.check input {
+.check > input[type='checkbox'] {
   flex: none;
   width: 22px;
   height: 22px;

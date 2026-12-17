@@ -8,11 +8,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import { Bridge } from './Bridge';
 import { COURSE_BRIDGE } from './course-import';
+import { CurriculumBridge } from './curriculum-import';
 import { FieldBridge } from './FieldBridge';
 import { PROGRAMME_BRIDGE } from './programme-import';
 import { Preview } from './Preview';
 import { StaffBridge } from './StaffBridge';
-import { BUSY, COURSE_IMPORTER, PROGRAMME_IMPORTER, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
+import { BUSY, COURSE_IMPORTER, CURRICULUM_IMPORTER, PROGRAMME_IMPORTER, recordsOf, STAFF_IMPORTER, stepOf, STEPS, type ImportView } from './words';
 
 export type UnitType = ResponseBody<'/api/v1/org/unit-types', 'get'>['data'][number];
 
@@ -29,12 +30,15 @@ export function ImportFlow({
   types,
   mine = false,
   startSheet,
+  startProgramme,
 }: {
   initial: ImportView;
   types: readonly UnitType[];
   /** Spec 0047 PR D2: the person made this import, so its file is theirs to import another sheet from (E10). */
   mine?: boolean;
   startSheet?: number | undefined;
+  /** Spec 0048 PR D2b: the programme whose page a curriculum import started from. */
+  startProgramme?: string | undefined;
 }) {
   const [view, setView] = useState(initial);
   const [remapping, setRemapping] = useState(false);
@@ -74,6 +78,9 @@ export function ImportFlow({
   const isStaff = view.importer === STAFF_IMPORTER;
   const isProgrammes = view.importer === PROGRAMME_IMPORTER;
   const isCourses = view.importer === COURSE_IMPORTER;
+  const isCurriculum = view.importer === CURRICULUM_IMPORTER;
+  // A curriculum's draft is on its programme's page.
+  const programmeId = view.mapping?.layout.kind === 'curriculum' ? view.mapping.layout.programmeId : null;
   const router = useRouter();
   // Q28: one sheet at a time; the workbook's next sheet with rows, after this import's, is another import of the same file.
   // Only the person who uploaded it may use the file again.
@@ -136,7 +143,16 @@ export function ImportFlow({
           startSheet={startSheet}
         />
       ) : null}
-      {mapping && !isStaff && !isProgrammes && !isCourses ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
+      {mapping && isCurriculum ? (
+        <CurriculumBridge
+          view={view}
+          onMapped={changed}
+          onCancel={remapping ? () => setRemapping(false) : () => void cancel()}
+          cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'}
+          startProgramme={startProgramme}
+        />
+      ) : null}
+      {mapping && !isStaff && !isProgrammes && !isCourses && !isCurriculum ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}
 
       {view.state === 'PREVIEW_READY' && !remapping ? <Preview view={view} types={types} onChanged={changed} onRemap={() => setRemapping(true)} onCancel={() => void cancel()} /> : null}
 
@@ -147,11 +163,19 @@ export function ImportFlow({
           </span>
           <div className="imp-done__text">
             <h2 className="imp-done__title">{words.count(view.createdCount ?? 0)} added</h2>
-            <p>{view.takesEffect ? `${words.since} ${longDay.format(new Date(`${view.takesEffect}T00:00:00Z`))}.` : `${words.since} today.`}</p>
+            {isCurriculum ? (
+              (view.createdCount ?? 0) > 0 ? (
+                <p>It’s a draft: check it on its page, then submit it for review.</p>
+              ) : (
+                <p>A version of this programme for this cohort already holds these courses, so nothing new was made.</p>
+              )
+            ) : (
+              <p>{view.takesEffect ? `${words.since} ${longDay.format(new Date(`${view.takesEffect}T00:00:00Z`))}.` : `${words.since} today.`}</p>
+            )}
             {isStaff ? <p>Nobody has been emailed yet. Invite them from Staff when you’re ready.</p> : null}
           </div>
           <div className="imp-done__actions">
-            <Link className={buttonClass('action')} href={isStaff ? '/workspace/staff?invitable=true' : words.href}>
+            <Link className={buttonClass('action')} href={isStaff ? '/workspace/staff?invitable=true' : isCurriculum && programmeId ? `/workspace/programmes/${programmeId}` : words.href}>
               {words.where}
             </Link>
             {isCourses && nextSheet ? (

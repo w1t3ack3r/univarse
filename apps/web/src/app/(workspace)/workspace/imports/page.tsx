@@ -33,6 +33,8 @@ export default async function ImportsPage() {
   if (usable.length === 0) notFound();
   const titles = new Map(usable.map((i) => [i.key, i.title]));
   const items = list.status === 200 && list.data ? list.data.data.filter((i) => hasScreens(i.importer)) : [];
+  // Spec 0048 PR D2b: someone who imports only curricula starts from a programme's page.
+  const curriculaOnly = !usable.some((i) => i.key === 'org.units' || i.key === STAFF_IMPORTER);
 
   return (
     <div className="page page--wide imp">
@@ -59,7 +61,22 @@ export default async function ImportsPage() {
 
       {list.status !== 200 ? <Notice requestId={list.requestId}>Your imports couldn’t be loaded. Reload the page to try again.</Notice> : null}
 
-      {items.length === 0 && list.status === 200 ? (
+      {items.length === 0 && list.status === 200 && curriculaOnly ? (
+        <Card className="imp-empty">
+          <span className="uv-icon-tile">
+            <FileText />
+          </span>
+          <div className="imp-empty__text">
+            <h2 className="imp-empty__title">No imports yet</h2>
+            <p>A curriculum is imported from its programme’s page: open the programme, then choose Import from a spreadsheet under its Curricula.</p>
+          </div>
+          <Link className={buttonClass('quiet')} href="/workspace/programmes">
+            Open Programmes
+          </Link>
+        </Card>
+      ) : null}
+
+      {items.length === 0 && list.status === 200 && !curriculaOnly ? (
         <Card className="imp-empty">
           <span className="uv-icon-tile">
             <FileText />
