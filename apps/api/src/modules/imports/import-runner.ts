@@ -856,7 +856,7 @@ export class ImportRunner {
   /** What a check of every row found that holds the commit, and the values the bridge lists (spec 0044 Q23). */
   private toMap({ held, values }: Pick<Checked<unknown>, 'held' | 'values'>) {
     return {
-      held: heldCounts(held) ?? TenantModels.Prisma.DbNull,
+      held: (heldCounts(held) as TenantModels.Prisma.InputJsonValue | null) ?? TenantModels.Prisma.DbNull,
       valueSummary: values ? (values as TenantModels.Prisma.InputJsonValue) : TenantModels.Prisma.DbNull,
     };
   }

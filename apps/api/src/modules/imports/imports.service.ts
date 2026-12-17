@@ -356,7 +356,7 @@ export class ImportsService {
         await tx.importJob.update({
           where: { id: job.id },
           data: {
-            held: held ?? TenantModels.Prisma.DbNull,
+            held: (held as TenantModels.Prisma.InputJsonValue | null) ?? TenantModels.Prisma.DbNull,
             updatedAt: now,
             version: { increment: 1 },
           },

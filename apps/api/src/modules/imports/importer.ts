@@ -29,6 +29,14 @@ export interface CheckedRow {
   readonly proposal?: unknown;
 }
 
+/** Spec 0048 Q24: a level and period whose electives have no bounds yet, with what's in it, for the person to bound. */
+export interface HeldElectiveGroup {
+  readonly level: number;
+  readonly period: { readonly semester: number } | { readonly special: string };
+  readonly courses: number;
+  readonly units: number;
+}
+
 /** What holds a commit back until the person acts, as counts: one an importer leaves out is 0. */
 export interface Held {
   /** Spec 0044 Q23: values not mapped, and name splits not confirmed. */
@@ -40,10 +48,12 @@ export interface Held {
   readonly units?: number;
   readonly asterisk?: number;
   readonly electives?: number;
+  /** Spec 0048 Q24: which they are (`electives` counts them), so the screen can ask for each one's bounds. */
+  readonly electiveGroups?: readonly HeldElectiveGroup[];
 }
 
-/** The counts as an import's view shows them, or null when nothing holds the commit. */
-export function heldCounts(held: Held | null | undefined): Required<Held> | null {
+/** The counts as an import's view shows them (with the electives' groups when some wait), or null when nothing holds the commit. */
+export function heldCounts(held: Held | null | undefined): (Required<Omit<Held, 'electiveGroups'>> & Pick<Held, 'electiveGroups'>) | null {
   const h = {
     values: held?.values ?? 0,
     names: held?.names ?? 0,
@@ -52,7 +62,9 @@ export function heldCounts(held: Held | null | undefined): Required<Held> | null
     asterisk: held?.asterisk ?? 0,
     electives: held?.electives ?? 0,
   };
-  return Object.values(h).some((n) => n > 0) ? h : null;
+  if (!Object.values(h).some((n) => n > 0)) return null;
+  const groups = h.electives > 0 ? (held?.electiveGroups ?? []) : [];
+  return groups.length > 0 ? { ...h, electiveGroups: groups } : h;
 }
 
 /** Why a commit can't go on, as a code; null when nothing holds it. */

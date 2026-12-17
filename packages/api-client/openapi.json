@@ -61435,6 +61435,68 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "electiveGroups": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "level": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "period": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "semester": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "semester"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "special": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                                }
+                                              },
+                                              "required": [
+                                                "special"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          ],
+                                          "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                        },
+                                        "courses": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "units": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "level",
+                                        "period",
+                                        "courses",
+                                        "units"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
@@ -65594,6 +65656,68 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "electiveGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "period": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "semester": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "semester"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "special": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "special"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                  },
+                                  "courses": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "level",
+                                  "period",
+                                  "courses",
+                                  "units"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -69816,6 +69940,68 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "electiveGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "period": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "semester": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "semester"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "special": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "special"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                  },
+                                  "courses": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "level",
+                                  "period",
+                                  "courses",
+                                  "units"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -73923,6 +74109,68 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "electiveGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "period": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "semester": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "semester"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "special": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "special"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                  },
+                                  "courses": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "level",
+                                  "period",
+                                  "courses",
+                                  "units"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -78092,6 +78340,68 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "electiveGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "period": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "semester": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "semester"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "special": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "special"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                  },
+                                  "courses": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "level",
+                                  "period",
+                                  "courses",
+                                  "units"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -85936,6 +86246,68 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "electiveGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "period": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "semester": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "semester"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "special": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "special"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                  },
+                                  "courses": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "level",
+                                  "period",
+                                  "courses",
+                                  "units"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -90223,6 +90595,68 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "electiveGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "period": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "semester": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          }
+                                        },
+                                        "required": [
+                                          "semester"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "special": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "special"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "A semester (1 to 3), or a special period by its type: `{ \"special\": \"siwes\" }`."
+                                  },
+                                  "courses": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "level",
+                                  "period",
+                                  "courses",
+                                  "units"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [

@@ -8,10 +8,11 @@ import { useStepUp } from '@/components/StepUp';
 import { ApiError, client, importReportUrl, unwrap } from '@/lib/client-api';
 import type { UnitType } from './ImportFlow';
 import { CourseCells, courseChoices, COURSE_VALUE_FIELDS, StruckQuestion } from './course-import';
+import { CurriculumCells, CurriculumQuestions, useLevels } from './curriculum-import';
 import { HeldValues } from './HeldValues';
 import { ProgrammeCells, programmeChoices, PROGRAMME_VALUE_FIELDS } from './programme-import';
 import { StaffHeld } from './StaffHeld';
-import { at, COURSE_IMPORTER, OUTCOME_WORDS, PROGRAMME_IMPORTER, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
+import { at, COURSE_IMPORTER, CURRICULUM_IMPORTER, OUTCOME_WORDS, PROGRAMME_IMPORTER, recordsOf, rows as rowsWord, STAFF_IMPORTER, today, type ImportRow, type ImportView, type Outcome } from './words';
 
 const PAGE = 100;
 const FILTERS: readonly (Outcome | 'ALL')[] = ['ALL', 'CREATE', 'EXISTS', 'SKIPPED', 'ERROR'];
@@ -40,7 +41,11 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
   const isStaff = view.importer === STAFF_IMPORTER;
   const isProgrammes = view.importer === PROGRAMME_IMPORTER;
   const isCourses = view.importer === COURSE_IMPORTER;
-  const held = (view.held?.values ?? 0) + (view.held?.names ?? 0) + (view.held?.struck ?? 0);
+  const isCurriculum = view.importer === CURRICULUM_IMPORTER;
+  // Spec 0048: a curriculum's levels, named as its programme names them.
+  const levels = useLevels(isCurriculum && view.mapping?.layout.kind === 'curriculum' ? view.mapping.layout.programmeId : null);
+  const held =
+    (view.held?.values ?? 0) + (view.held?.names ?? 0) + (view.held?.struck ?? 0) + (view.held?.units ?? 0) + (view.held?.asterisk ?? 0) + (view.held?.electives ?? 0);
 
   const load = (outcome: Outcome | 'ALL', after: string | null) => {
     setLoading(true);
@@ -99,13 +104,15 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
         ) : null}
         {view.sameFileBefore ? (
           <Notice tone="info">
-            This file was imported before, on {at(view.sameFileBefore.at)}. {isStaff ? 'Staff' : isProgrammes ? 'Programmes' : isCourses ? 'Courses' : 'Units'} already in UniVarse are left as they are.
+            This file was imported before, on {at(view.sameFileBefore.at)}.{' '}
+            {isCurriculum ? 'A version that already holds these courses for the cohort is left as it is.' : `${isStaff ? 'Staff' : isProgrammes ? 'Programmes' : isCourses ? 'Courses' : 'Units'} already in UniVarse are left as they are.`}
           </Notice>
         ) : null}
         {isStaff && view.held ? <StaffHeld view={view} onChanged={onChanged} /> : null}
         {isProgrammes && view.held && view.held.values > 0 ? <HeldValues view={view} fields={PROGRAMME_VALUE_FIELDS} load={programmeChoices} onChanged={onChanged} /> : null}
         {isCourses && view.held && view.held.values > 0 ? <HeldValues view={view} fields={COURSE_VALUE_FIELDS} load={courseChoices} onChanged={onChanged} /> : null}
         {isCourses ? <StruckQuestion view={view} onChanged={onChanged} /> : null}
+        {isCurriculum ? <CurriculumQuestions view={view} onChanged={onChanged} levels={levels} /> : null}
 
         <div className="check__filters" role="group" aria-label="Show rows">
           {FILTERS.map((f) => (
@@ -122,8 +129,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
             <thead>
               <tr role="row">
                 <th scope="col" role="columnheader">Row</th>
-                <th scope="col" role="columnheader">{isStaff ? 'Person' : isProgrammes ? 'Programme' : isCourses ? 'Course' : 'Unit'}</th>
-                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : isProgrammes ? 'Owner, duration and ways in' : isCourses ? 'Owner, units and level' : 'Type'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Person' : isProgrammes ? 'Programme' : isCourses ? 'Course' : isCurriculum ? 'Courses' : 'Unit'}</th>
+                <th scope="col" role="columnheader">{isStaff ? 'Unit and post' : isProgrammes ? 'Owner, duration and ways in' : isCourses ? 'Owner, units and level' : isCurriculum ? 'Where, what and what it needs' : 'Type'}</th>
                 <th scope="col" role="columnheader">What happens</th>
               </tr>
             </thead>
@@ -137,6 +144,8 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
                     <ProgrammeCells p={r.programme} />
                   ) : r.course ? (
                     <CourseCells c={r.course} />
+                  ) : r.curriculum ? (
+                    <CurriculumCells c={r.curriculum} levels={levels} />
                   ) : (
                     <>
                   <td role="cell">
@@ -192,7 +201,7 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
       <aside className="check__side" aria-labelledby="check-add-title">
         <Card className="check__add">
           <h2 id="check-add-title" className="check__add-title">
-            {counts.toCreate ? `${words.count(counts.toCreate)} to add` : 'Nothing new to add'}
+            {isCurriculum ? (counts.toCreate ? 'A draft to make' : 'No draft to make') : counts.toCreate ? `${words.count(counts.toCreate)} to add` : 'Nothing new to add'}
           </h2>
           <p className="check__add-text">
             {rowsWord(counts.rows)} read: {counts.toCreate.toLocaleString('en-NG')} new, {counts.existing.toLocaleString('en-NG')} already there, {counts.skipped.toLocaleString('en-NG')} skipped
@@ -207,15 +216,24 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
               </a>
               <label className="bridge__check">
                 <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
-                Add the rest, leaving out the {rowsWord(counts.errors)} that can’t be imported {isStaff ? 'and the other rows of the same people' : isProgrammes ? '' : 'and the units under them'}
+                {isCurriculum
+                  ? `Make the draft without the ${rowsWord(counts.errors)} that can’t be imported (add those courses on its page)`
+                  : `Add the rest, leaving out the ${rowsWord(counts.errors)} that can’t be imported ${isStaff ? 'and the other rows of the same people' : isProgrammes || isCourses ? '' : 'and the units under them'}`}
               </label>
             </>
           ) : null}
-          <TextField label={words.since} type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} hint="Today, or an earlier day." />
+          {isCurriculum ? null : <TextField label={words.since} type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} hint="Today, or an earlier day." />}
           {held > 0 ? (
             <p className="check__hold">
               First{' '}
-              {[view.held?.values ? 'match the values above' : null, view.held?.names ? 'confirm the names above' : null, view.held?.struck ? 'say what the struck-through rows mean' : null]
+              {[
+                view.held?.values ? 'match the values above' : null,
+                view.held?.names ? 'confirm the names above' : null,
+                view.held?.struck ? 'say what the struck-through rows mean' : null,
+                view.held?.asterisk ? 'say what the asterisk means' : null,
+                view.held?.units ? 'accept the catalogue’s units' : null,
+                view.held?.electives ? 'give the electives’ bounds' : null,
+              ]
                 .filter(Boolean)
                 .join(' and ')}
               .
@@ -224,7 +242,7 @@ export function Preview({ view, types, onChanged, onRemap, onCancel }: { view: I
             <p className="check__hold">First choose to leave out the {rowsWord(counts.errors)} that can’t be imported, or fix your file and upload it again.</p>
           ) : null}
           <Button type="button" block pending={pending} disabled={blocked || counts.toCreate === 0 || !day || day > today()} onClick={() => void add()}>
-            {counts.toCreate ? `Add ${words.count(counts.toCreate)}` : `Add ${words.all}`}
+            {isCurriculum ? 'Make the draft' : counts.toCreate ? `Add ${words.count(counts.toCreate)}` : `Add ${words.all}`}
           </Button>
           <div className="check__secondary">
             <Button type="button" variant="plain" onClick={onRemap}>

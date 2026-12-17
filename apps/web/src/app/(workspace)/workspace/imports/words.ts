@@ -57,15 +57,32 @@ export const STAFF_IMPORTER = 'staff.profiles';
 export const PROGRAMME_IMPORTER = 'catalogue.programmes';
 /** Spec 0047 PR D2: the course importer's key (the API's `CoursesImporter.key`). */
 export const COURSE_IMPORTER = 'catalogue.courses';
+/** Spec 0048 PR D2b: the curriculum importer's key (the API's `CurriculumImporter.key`, Academics'). */
+export const CURRICULUM_IMPORTER = 'curriculum.versions';
 /** The importers these screens know. */
-export const hasScreens = (importer: string): boolean => importer === 'org.units' || importer === STAFF_IMPORTER || importer === PROGRAMME_IMPORTER || importer === COURSE_IMPORTER;
+export const hasScreens = (importer: string): boolean =>
+  importer === 'org.units' || importer === STAFF_IMPORTER || importer === PROGRAMME_IMPORTER || importer === COURSE_IMPORTER || importer === CURRICULUM_IMPORTER;
 /** Spec 0047: "1 programme", "40 programmes". */
 export const programmes = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'programme' : 'programmes'}`;
 /** Spec 0047 PR D2: "1 course", "640 courses". */
 export const courses = (n: number) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'course' : 'courses'}`;
 
+/** Spec 0048: one sheet makes at most one draft, whatever its rows: the count an import reports is of the rows written. */
+export const drafts = (n: number) => (n === 0 ? 'No draft curriculum' : 'A draft curriculum');
+
 /** What an importer brings in, in words: its title, its counted noun, where its records live afterwards. */
 export function recordsOf(importer: string) {
+  if (importer === CURRICULUM_IMPORTER)
+    return {
+      title: 'Import a curriculum',
+      count: drafts,
+      all: 'the draft',
+      where: 'See it on the programme’s page',
+      href: '/workspace/programmes',
+      adding: 'Making the draft…',
+      checking: 'Checking every course against the catalogue and the programme’s levels…',
+      since: 'Made',
+    };
   if (importer === COURSE_IMPORTER)
     return {
       title: 'Import courses',

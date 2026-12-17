@@ -96,7 +96,15 @@ export class CurriculumImporter implements Importer<Layout, CurriculumPlan>, OnM
       rows: plan.rows.map((r) => ({ n: r.n, outcome: OUTCOME[r.outcome], errors: r.errors, warnings: r.warnings, preview: r.preview })),
       counts: { rows: plan.rows.length, toCreate: n('CREATE'), existing: n('EXISTS'), skipped: n('SKIPPED'), errors: n('ERROR') },
       plan,
-      held: plan.held,
+      // Q24: the groups still without bounds, by level and period, so the screen asks for each.
+      held: {
+        ...plan.held,
+        electiveGroups: plan.electiveGroups
+          .filter((g) => !g.bounded)
+          .map((g) => ({ level: g.level, period: g.period.special !== undefined ? { special: g.period.special } : { semester: g.period.semester }, courses: g.courses, units: g.units }))
+          // In the curriculum's order: by level, then semester, special periods after.
+          .sort((a, b) => a.level - b.level || ('semester' in a.period ? a.period.semester : 9) - ('semester' in b.period ? b.period.semester : 9)),
+      },
     };
   }
 

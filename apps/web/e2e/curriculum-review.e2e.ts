@@ -6,121 +6,17 @@
  * the regulator's decision; a lecturer reads it, sees the outcome without names, comments or documents, and can do
  * nothing. axe on every screen. Runs on desktop and mobile. Needs ClamAV (the document is scanned).
  */
-import AxeBuilder from '@axe-core/playwright';
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { activateStaff, animationsSettled, archiveUnitsNamed, cleanup, clearReplayGuardFor, currentTotp, hostUrl, makeDepartment, makeFaculty, makeUser, PASSWORD, randomClientIp, type TestUser } from './fixtures';
+import { randomBytes } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { academics, api, DEMO, Leftovers, letters, putChain, seriousA11y, signIn, stepUp, thenStepUpIfAsked, type Chain } from './curriculum-helpers';
+import { activateStaff, archiveUnitsNamed, cleanup, makeDepartment, makeFaculty, makeUser, type TestUser } from './fixtures';
 
-const DEMO = hostUrl('demo-uni');
 const tags: string[] = [];
-
-type Viewport = { width: number; height: number } | null;
-type Signed = { page: Page; u: TestUser };
-
-async function seriousA11y(page: Page) {
-  await animationsSettled(page);
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-  // And nothing wider than the screen (a phone then zooms out, and taps land on the wrong thing).
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  return [...r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`), ...(wide > 1 ? [`the page is ${String(wide)}px wider than the screen`] : [])];
-}
-
-async function signIn(browser: Browser, viewport: Viewport, u: TestUser): Promise<Signed> {
-  const context = await browser.newContext({ ...(viewport ? { viewport } : {}), extraHTTPHeaders: { 'x-forwarded-for': randomClientIp() } });
-  const page = await context.newPage();
-  await page.goto(`${DEMO}/login`);
-  await page.getByLabel('Matric number, staff number or email').fill(u.username);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(`${DEMO}/login/verify`);
-  await clearReplayGuardFor('demo-uni', u.username);
-  await page.getByLabel('6-digit code').fill(currentTotp(u));
-  await expect(page).toHaveURL(`${DEMO}/workspace`);
-  return { page, u };
-}
-
-async function confirmItsMe(s: Signed) {
-  const dialog = s.page.getByRole('dialog', { name: 'Confirm it’s you' });
-  await expect(dialog).toBeVisible();
-  await clearReplayGuardFor('demo-uni', s.u.username);
-  await dialog.getByLabel('Your password').fill(PASSWORD);
-  await dialog.getByLabel('Code from your authenticator app').fill(currentTotp(s.u));
-  await dialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(dialog).toBeHidden();
-}
-
-/** A step-up is asked for only when the last one is stale: confirm it if it comes, then wait for the outcome. */
-async function thenStepUpIfAsked(s: Signed, outcome: Locator) {
-  const dialog = s.page.getByRole('dialog', { name: 'Confirm it’s you' });
-  await expect(dialog.or(outcome).first()).toBeVisible({ timeout: 30_000 });
-  if (await dialog.isVisible()) await confirmItsMe(s);
-  await expect(outcome).toBeVisible({ timeout: 30_000 });
-}
-
-/** Switches Academics through the Products page, so the API's product cache is told at once. */
-async function academics(admin: Signed, on: boolean) {
-  await admin.page.goto(`${DEMO}/workspace/products`);
-  const confirm = admin.page.getByRole('button', { name: 'Confirm it’s me' });
-  if (await confirm.isVisible()) {
-    await confirm.click();
-    await confirmItsMe(admin);
-  }
-  const sw = admin.page.getByRole('switch', { name: 'Academics' });
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.click();
-  await expect(sw).toHaveAttribute('aria-checked', String(on));
-}
-
-/** A call to the API from the signed-in page, as its own screens make them (same origin, its cookie). */
-async function api<T>(page: Page, method: string, path: string, body?: object, headers: Record<string, string> = {}): Promise<T> {
-  const r = await page.evaluate(
-    async ([m, p, b, h]) => {
-      const res = await fetch(p, { method: m, headers: { 'content-type': 'application/json', ...h }, ...(b ? { body: b } : {}) });
-      return { status: res.status, body: (await res.json().catch(() => ({}))) as unknown };
-    },
-    [method, path, body ? JSON.stringify(body) : null, { 'idempotency-key': randomUUID(), ...headers }] as const,
-  );
-  expect(r.status, `${method} ${path}: ${JSON.stringify(r.body)}`).toBeLessThan(300);
-  return r.body as T;
-}
-/** Confirms it's them through the API (the screens' dialog does the same), for the setup's privileged calls. */
-async function stepUp(s: Signed) {
-  await clearReplayGuardFor('demo-uni', s.u.username);
-  await api(s.page, 'POST', '/api/v1/auth/step-up', { password: PASSWORD, code: currentTotp(s.u) });
-}
-
-type Holder = { kind: 'OFFICE' | 'BODY'; key: string };
-type Chain = { version: number; stages: { holder: Holder; enabled: boolean }[] };
-const sameStages = (a: Chain['stages'], b: Chain['stages']) => JSON.stringify(a.map((x) => [x.holder, x.enabled])) === JSON.stringify(b.map((x) => [x.holder, x.enabled]));
-/** Puts the chain's stages as given, if they differ (step-up first; a chain write asks for it). */
-async function putChain(s: Signed, stages: Chain['stages']) {
-  const now = await api<Chain>(s.page, 'GET', '/api/v1/curriculum/chain');
-  if (sameStages(now.stages, stages)) return;
-  await stepUp(s);
-  await api(s.page, 'PUT', '/api/v1/curriculum/chain', { stages: stages.map(({ holder, enabled }) => ({ holder, enabled })) }, { 'if-match': `"v${String(now.version)}"` });
-}
-
-const letters = (n: number) => Array.from({ length: n }, () => 'BCDFGHJKLMNPQRSTVWXZ'[randomInt(20)]).join('');
 const pdf = () => Buffer.from(`%PDF-1.4\n% e2e minutes ${randomBytes(8).toString('hex')}\n%%EOF\n`);
-
-/**
- * What a run changed and hasn't put back yet: the chain as it found it, and Academics switched on. Put back here when the
- * test ended before it could (a timeout closes its pages, so its own `finally` can't).
- */
-let unrestored: Chain['stages'] | undefined;
-let academicsLeftOn = false;
+const left = new Leftovers();
 
 test.afterAll(async ({ browser }) => {
-  if (unrestored || academicsLeftOn) {
-    const admin = await signIn(browser, null, await makeUser('demo-uni', { role: 'INSTITUTION_ADMIN', mfa: true }));
-    await academics(admin, true); // the chain answers 404 while Academics is off
-    if (unrestored) {
-      const reg = await signIn(browser, null, await makeUser('demo-uni', { role: 'REGISTRAR', mfa: true }));
-      await putChain(reg, unrestored);
-      unrestored = undefined;
-    }
-    await academics(admin, false);
-    academicsLeftOn = false;
-  }
+  await left.restore(browser);
   for (const tag of tags) {
     await archiveUnitsNamed('demo-uni', `E2E Review Department ${tag}`);
     await archiveUnitsNamed('demo-uni', `E2E Review Faculty ${tag}`);
@@ -138,7 +34,7 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
   const code = (n: number) => `${tag} ${String(n)}`;
 
   const admin = await signIn(browser, viewport, await makeUser('demo-uni', { role: 'INSTITUTION_ADMIN', mfa: true }));
-  academicsLeftOn = true;
+  left.academicsOn = true;
   await academics(admin, true);
   try {
     // ─── Setup, through the API as the screens would: a programme and its courses; an HOD and a Dean, appointed.
@@ -146,7 +42,7 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
     // The chain as found, put back at the end whatever happens; the journey runs with its governance-body stages off (it
     // has no body's secretary: the integration tests record a body's decision).
     const found = (await api<Chain>(reg.page, 'GET', '/api/v1/curriculum/chain')).stages;
-    unrestored = found;
+    left.chain = found;
     await putChain(reg, found.map((x) => (x.holder.kind === 'BODY' ? { ...x, enabled: false } : x)));
     const settings = await api<{ qualifications: { id: string; family: string }[] }>(reg.page, 'GET', '/api/v1/catalogue/settings');
     const bsc = settings.qualifications.find((q) => q.family === 'bachelor');
@@ -308,9 +204,9 @@ test('[CUR14a] a curriculum through its review: returned with a comment, approve
     expect(await seriousA11y(lect.page)).toEqual([]);
     await lect.page.screenshot({ path: info.outputPath('3-lecturer.png'), fullPage: true });
     await putChain(reg, found);
-    unrestored = undefined;
+    left.chain = undefined;
   } finally {
     await academics(admin, false); // the seeded state
-    academicsLeftOn = false;
+    left.academicsOn = false;
   }
 });
