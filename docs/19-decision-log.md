@@ -734,3 +734,25 @@ Alternatives considered: option — why not.
 **Alternatives considered:**
 - **Keep both in Academics and require it for Admissions and Bursary:** that ends the products' independence.
 - **Copy programmes into each product:** several versions of one fact.
+
+## ADR-042 — A tenant client is models only; raw SQL and transactions go through `withTenantTx`
+**Status:** Accepted (2026-12-17), the owner's decision. Refines ADR-004 (forced RLS) and ADR-014 (explicit tenant context), and invariant 1 (tenant isolation); RLS stays the enforcement.
+
+**Context:**
+- `forTenant` sets `app.tenant_id` for each model operation, in a transaction of its own. Raw SQL (`$queryRaw`, `$executeRaw` and their unsafe forms) on that client didn't get it, nor did `$transaction`.
+- Forced RLS made both **fail closed:** no row of another institution is ever exposed. But they **failed silently:** a raw read returned nothing and a raw write changed nothing, with no error. The route sweep's clean-up archived nothing this way for weeks, and local demo-uni filled with about 2,000 of its units.
+- Measured as the app role (2026-12-17): inside `forTenant(...).$transaction(...)` the tenant was unset, raw SQL saw nothing, and model calls still worked, each in its own separate transaction. So the "transaction" wasn't atomic: a failure wouldn't roll back the writes before it.
+- At scale, silent non-action is the danger: an erasure that never erases, a report or billing count of zero, a backfill that "succeeds". The tempting fixes are worse: setting the tenant for the session leaks it to the next request on a pooled connection, and running as the superuser bypasses RLS altogether. A comment wasn't enough to prevent either.
+
+**Decision:**
+- **`forTenant` returns a `TenantClient`: models only.** Its type leaves out `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, `$executeRawUnsafe` and `$transaction`, so using them doesn't compile. Calling them anyway (a cast) throws `TenantClientMisuse`: the client's own Prisma extension refuses them (query hooks for raw SQL, a client override for `$transaction`), so the client never passes through a wrapper the session-SQL analyzer can't follow.
+- **`withTenantTx` is the route for raw SQL and multi-statement work.** It sets the tenant with `set_config('app.tenant_id', …, true)`, transaction-local, inside the same transaction, before the callback.
+- These are guardrails against code that silently does nothing; **RLS remains the security boundary.**
+
+**Consequences:**
+- The type change caught the one existing misuse (the route sweep's archive), now done through the model API.
+- Tests:
+  - `packages/db/src/tenant.spec.ts`: compile-time refusals (`@ts-expect-error`, checked by `pnpm typecheck`), and runtime refusals.
+  - `packages/db/test/tenant-client.int.spec.ts`, as the app role: `withTenantTx` raw SQL sees its tenant and only its tenant; the setting doesn't outlive the transaction; another tenant's rows can't be read, inserted or changed; without a tenant, nothing is seen or changed.
+  - All three guarantees are mutation-checked.
+- A future need for raw SQL inside a model-only flow means `withTenantTx`, not a cast.

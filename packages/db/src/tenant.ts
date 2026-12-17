@@ -18,11 +18,25 @@ export function createTenantShardClient(connectionString: string): PrismaClient 
 export type TenantShardClient = PrismaClient;
 
 /**
- * Returns a client where every single operation is executed as
- * `BEGIN; SELECT set_config('app.tenant_id', $1, true); <op>; COMMIT`.
+ * What a tenant client refuses (ADR-042). Its model operations each set the tenant in their own transaction, but these
+ * don't: raw SQL runs without `app.tenant_id`, so forced RLS shows it no rows and it silently reads or changes nothing;
+ * and in `$transaction` the tenant isn't set either, while each model operation inside still runs in a transaction of its
+ * own, so the "transaction" isn't atomic. Raw SQL and multi-statement work go through `withTenantTx`.
  */
-export function forTenant(shard: TenantShardClient, tenantId: string) {
-  assertTenantId(tenantId);
+export const TENANT_CLIENT_REFUSES = ['$queryRaw', '$queryRawUnsafe', '$executeRaw', '$executeRawUnsafe', '$transaction'] as const;
+
+/** Thrown when code calls, past the type, what a tenant client refuses. */
+export class TenantClientMisuse extends Error {
+  constructor(member: string) {
+    super(`forTenant(...).${member} would run without the tenant: use withTenantTx for raw SQL and transactions`);
+    this.name = 'TenantClientMisuse';
+  }
+}
+
+function scoped(shard: TenantShardClient, tenantId: string) {
+  const refuse = (member: string) => (): never => {
+    throw new TenantClientMisuse(member);
+  };
   return shard.$extends({
     query: {
       $allModels: {
@@ -34,8 +48,31 @@ export function forTenant(shard: TenantShardClient, tenantId: string) {
           return result;
         },
       },
+      // Reached past the type (a cast), they throw rather than run without the tenant.
+      $queryRaw: refuse('$queryRaw'),
+      $queryRawUnsafe: refuse('$queryRawUnsafe'),
+      $executeRaw: refuse('$executeRaw'),
+      $executeRawUnsafe: refuse('$executeRawUnsafe'),
     },
+    client: { $transaction: refuse('$transaction') },
   });
+}
+
+/** A tenant's client: its models, each operation tenant-scoped; never raw SQL or `$transaction` (ADR-042). */
+export type TenantClient = Omit<ReturnType<typeof scoped>, (typeof TENANT_CLIENT_REFUSES)[number]>;
+
+/**
+ * Returns a client where every single model operation is executed as
+ * `BEGIN; SELECT set_config('app.tenant_id', $1, true); <op>; COMMIT`.
+ *
+ * Model operations only (ADR-042): raw SQL and `$transaction` are absent from its type, and calling them anyway (a cast)
+ * throws `TenantClientMisuse`. Raw SQL and multi-statement work go through `withTenantTx`, whose transaction has the
+ * tenant set, transaction-locally, before the callback runs. RLS stays the enforcement; this only stops code that would
+ * silently do nothing.
+ */
+export function forTenant(shard: TenantShardClient, tenantId: string): TenantClient {
+  assertTenantId(tenantId);
+  return scoped(shard, tenantId);
 }
 
 export type TenantTx = Parameters<Parameters<TenantShardClient['$transaction']>[0]>[0];

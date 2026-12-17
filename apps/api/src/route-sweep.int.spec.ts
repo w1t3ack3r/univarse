@@ -2783,10 +2783,10 @@ afterAll(async () => {
   await own.entryMode.deleteMany(entries);
   await own.courseLevel.deleteMany(entries);
   await own.courseTag.deleteMany(entries);
-  // Spec 0042 Q5: units are never deleted; the sweep's are archived (hidden from A's tree), as the migrator.
+  // Spec 0042 Q5: units are never deleted; the sweep's are archived (hidden from A's tree), as the migrator. Through the
+  // model API: raw SQL on a tenant client ran without the tenant and archived nothing (ADR-042 now refuses it).
   for (const parent of [org.parentA, org.parentB].filter(Boolean)) {
-    await forTenant(tenantMigrator, tenant.A).$executeRaw`
-      UPDATE org_unit SET state = 'ARCHIVED' WHERE path LIKE '%/' || ${parent} || '/%'`;
+    await forTenant(tenantMigrator, tenant.A).orgUnit.updateMany({ where: { path: { contains: `/${parent}/` }, state: { not: 'ARCHIVED' } }, data: { state: 'ARCHIVED' } });
   }
   // Spec 0038: the sweep's exports and their archives.
   const storage = app.get(FileStorage);
