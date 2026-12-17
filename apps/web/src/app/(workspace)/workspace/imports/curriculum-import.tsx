@@ -23,7 +23,8 @@ type Block = CurriculumLayout['blocks'][number];
 type Kind = NonNullable<CurriculumLayout['asterisk']>;
 type Bounds = NonNullable<CurriculumLayout['electives']>[number];
 type Period = Bounds['period'];
-type Programme = ResponseBody<'/api/v1/programmes', 'get'>['data'][number];
+type ProgrammePage = ResponseBody<'/api/v1/programmes', 'get'>;
+type Programme = ProgrammePage['data'][number];
 type FieldMap = NonNullable<CurriculumLayout['level']>;
 
 const BLOCK_KEYS = ['code', 'title', 'units', 'status', 'prerequisites'] as const;
@@ -174,11 +175,23 @@ export function CurriculumBridge({
     unwrap(client.GET('/api/v1/importers'))
       .then((r) => setImporter(r.data.find((i) => i.key === view.importer) ?? null))
       .catch(fail);
-    unwrap(
-      client.GET('/api/v1/programmes', { params: { query: { status: 'ACTIVE', limit: '100' } } }),
-    )
-      .then((r) => setProgrammes(r.data))
-      .catch(fail);
+    // Every programme that isn't closed (a planned one's curriculum is prepared before it starts), page by page.
+    const all = async (): Promise<Programme[]> => {
+      const out: Programme[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < 20; page++) {
+        const r: ProgrammePage = await unwrap(
+          client.GET('/api/v1/programmes', {
+            params: { query: { limit: '100', ...(cursor ? { cursor } : {}) } },
+          }),
+        );
+        out.push(...r.data);
+        cursor = r.page.nextCursor;
+        if (!cursor) break;
+      }
+      return out;
+    };
+    all().then(setProgrammes).catch(fail);
   }, [view.importer]);
 
   useEffect(() => {
@@ -823,6 +836,16 @@ export function CurriculumQuestions({
         setBoundsProblem(`${name}: bounds are whole numbers, 0 or more.`);
         return;
       }
+      // The contract's limits, said here with the group's name.
+      if (
+        (b.minCourses ?? 0) > 60 ||
+        (b.maxCourses ?? 0) > 60 ||
+        (b.minUnits ?? 0) > 600 ||
+        (b.maxUnits ?? 0) > 600
+      ) {
+        setBoundsProblem(`${name}: at most 60 courses and 600 units.`);
+        return;
+      }
       if (
         (b.minCourses !== null && b.maxCourses !== null && b.minCourses > b.maxCourses) ||
         (b.minUnits !== null && b.maxUnits !== null && b.minUnits > b.maxUnits)
@@ -886,6 +909,26 @@ export function CurriculumQuestions({
               </Button>
             </div>
           )}
+        </Card>
+      ) : null}
+      {(view.held?.electives ?? 0) > 0 && waiting.length === 0 ? (
+        // Checked before the groups were listed (an older import): a fresh check lists them.
+        <Card className="held">
+          <h2 className="held__title">How many electives a student takes</h2>
+          <p className="held__lede">
+            The draft waits for the electives’ bounds. Check the rows again to list each level and
+            semester that has electives.
+          </p>
+          <div className="held__actions">
+            <Button
+              type="button"
+              pending={pending === 'recheck'}
+              disabled={pending !== null}
+              onClick={() => send('recheck', {})}
+            >
+              Check the rows again
+            </Button>
+          </div>
         </Card>
       ) : null}
       {groups.length > 0 ? (

@@ -15,13 +15,20 @@ const tags: string[] = [];
 const pdf = () => Buffer.from(`%PDF-1.4\n% e2e minutes ${randomBytes(8).toString('hex')}\n%%EOF\n`);
 const left = new Leftovers();
 
+// Each step runs even when one before it throws, and the accounts are always disabled last.
 test.afterAll(async ({ browser }) => {
-  await left.restore(browser);
-  for (const tag of tags) {
-    await archiveUnitsNamed('demo-uni', `E2E Review Department ${tag}`);
-    await archiveUnitsNamed('demo-uni', `E2E Review Faculty ${tag}`);
+  try {
+    await left.restore(browser);
+  } finally {
+    try {
+      for (const tag of tags) {
+        await archiveUnitsNamed('demo-uni', `E2E Review Department ${tag}`);
+        await archiveUnitsNamed('demo-uni', `E2E Review Faculty ${tag}`);
+      }
+    } finally {
+      await cleanup();
+    }
   }
-  await cleanup();
 });
 
 test('[CUR14a] a curriculum through its review: returned with a comment, approved with a document, published, read by a lecturer', async ({ browser, viewport }, info) => {

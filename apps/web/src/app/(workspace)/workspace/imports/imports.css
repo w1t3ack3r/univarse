@@ -601,9 +601,6 @@
   display: grid;
   gap: var(--uv-space-4);
 }
-.check__add .uv-field__input {
-  width: 100%;
-}
 .check__add-title {
   margin: 0;
   font-size: var(--uv-text-lg);
@@ -890,8 +887,4 @@
 .bridge__controls > .bridge__check,
 .bridge__controls > .bridge__pre {
   grid-column: 1 / -1;
-}
-/* As the other screens' fields: the input fills its field (the bounds rendered as narrow pills without it). */
-.held__group-fields .uv-field__input {
-  width: 100%;
 }

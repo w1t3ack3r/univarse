@@ -29,18 +29,28 @@ async function upload(page: Page, name: string, body: Buffer) {
   await expect(page).toHaveURL(/\/workspace\/imports\/[0-9a-f-]{36}(\?.*)?$/, { timeout: 60_000 });
 }
 
+// Each step runs even when one before it throws, and the accounts are always disabled last.
 test.afterAll(async ({ browser }) => {
-  if (memberships.length > 0) {
-    const admin = await signIn(browser, null, await makeUser('demo-uni', { role: 'INSTITUTION_ADMIN', mfa: true }));
-    await stepUp(admin);
-    for (const m of memberships.splice(0)) await api(admin.page, 'POST', `/api/v1/governance-bodies/${m.bodyId}/members/${m.memberId}/end`, { reason: 'End of the E2E run' });
+  try {
+    if (memberships.length > 0) {
+      const admin = await signIn(browser, null, await makeUser('demo-uni', { role: 'INSTITUTION_ADMIN', mfa: true }));
+      await stepUp(admin);
+      for (const m of memberships.splice(0)) await api(admin.page, 'POST', `/api/v1/governance-bodies/${m.bodyId}/members/${m.memberId}/end`, { reason: 'End of the E2E run' });
+    }
+  } finally {
+    try {
+      await left.restore(browser);
+    } finally {
+      try {
+        for (const tag of tags) {
+          await archiveUnitsNamed('demo-uni', `E2E Journey Department ${tag}`);
+          await archiveUnitsNamed('demo-uni', `E2E Journey Faculty ${tag}`);
+        }
+      } finally {
+        await cleanup();
+      }
+    }
   }
-  await left.restore(browser);
-  for (const tag of tags) {
-    await archiveUnitsNamed('demo-uni', `E2E Journey Department ${tag}`);
-    await archiveUnitsNamed('demo-uni', `E2E Journey Faculty ${tag}`);
-  }
-  await cleanup();
 });
 
 test('[CUR14] a curriculum imported, prepared, returned, approved through Senate, published and read: one journey across S4 and S5', async ({ browser, viewport }, info) => {
@@ -140,6 +150,8 @@ test('[CUR14] a curriculum imported, prepared, returned, approved through Senate
     await expect(pc.page.getByRole('button', { name: 'Make the draft' })).toBeDisabled();
     expect(await seriousA11y(pc.page)).toEqual([]);
     await pc.page.screenshot({ path: info.outputPath('2-curriculum-check.png'), fullPage: true });
+    // The fields fill their column (a global `.check input` rule once squeezed every input of this step to 22px).
+    expect((await electives.getByLabel('Fewest courses').boundingBox())?.width ?? 0).toBeGreaterThan(100);
     await electives.getByLabel('Fewest courses').fill('1');
     await electives.getByLabel('Most courses').fill('1');
     await pc.page.getByRole('button', { name: 'Save the bounds' }).click();
