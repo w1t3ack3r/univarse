@@ -79,6 +79,8 @@ export function forTenant(base: PrismaClient, tenantId: string) {
 ```
 For interactive transactions, the `TenantTx` helper runs `set_config` as the first statement inside `$transaction(async tx => …)`. **All** tenant data access goes through `TenantPrismaService`, and an ESLint rule bans importing the raw tenant `PrismaClient` elsewhere.
 
+**A tenant client is models only ([ADR-042](19-decision-log.md#adr-042--a-tenant-client-is-models-only-raw-sql-and-transactions-go-through-withtenanttx)).** Raw SQL and `$transaction` don't get the extension's `set_config`, so through `forTenant` they would run without the tenant: forced RLS would show them nothing, and they would silently read or change nothing. They aren't in `forTenant`'s type (`TenantClient`), and calling them through a cast throws `TenantClientMisuse`. **Raw SQL and multi-statement work go through `withTenantTx`** (`ShardRegistry.tx`), whose transaction sets the tenant transaction-locally (`set_config(…, true)`) before the callback runs. Never set it for the session (`false`): behind transaction pooling it would stay on the connection for the next institution's request.
+
 ### 3.3 Enforcement in CI (`tools/rls/check.ts`)
 After migrations run on the test DB, the checker queries `pg_class` / `pg_policies` and fails the build if any table in the tenant schema (except an explicit allowlist, e.g. `_prisma_migrations`):
 - lacks `tenant_id`, or
