@@ -4,6 +4,7 @@ import {
   ancestorsOf,
   buildTree,
   moveTargets,
+  openByDefault,
   searchHits,
   subtreeIds,
 } from './tree';
@@ -107,5 +108,21 @@ describe('search (Q3)', () => {
     expect([...(searchHits(tree, 'csc')?.matches ?? [])]).toEqual(['csc']);
     expect([...(searchHits(tree, 'agriculture')?.matches ?? [])]).toEqual(['old']);
     expect(searchHits(tree, '   ')).toBeNull();
+  });
+});
+
+describe('openByDefault', () => {
+  it('opens the root and the branches, folds below them', () => {
+    expect(openByDefault({ state: 'ACTIVE' }, 0)).toBe(true);
+    expect(openByDefault({ state: 'ACTIVE' }, 1)).toBe(true);
+    expect(openByDefault({ state: 'ACTIVE' }, 2)).toBe(false);
+    expect(openByDefault({ state: 'INACTIVE' }, 1)).toBe(true);
+  });
+  it('folds an archived unit at any depth, so "Show archived" draws it without its archived children', () => {
+    expect(openByDefault({ state: 'ARCHIVED' }, 1)).toBe(false);
+    expect(openByDefault({ state: 'ARCHIVED' }, 0)).toBe(false);
+  });
+  it('treats a unit not in the list as open at the top levels', () => {
+    expect(openByDefault(undefined, 1)).toBe(true);
   });
 });

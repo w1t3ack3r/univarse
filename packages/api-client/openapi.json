@@ -2566,6 +2566,39 @@
             }
           },
           {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "With current=false: only appointments in force on or after this day (not cancelled, and not ended or ending before it). Ended ones need staff.appointment.manage, as without it.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "withinUnitId",
+            "in": "query",
+            "required": false,
+            "description": "Only appointments held at this unit or a unit under it.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "openUnits",
+            "in": "query",
+            "required": false,
+            "description": "Leave out appointments held at archived units (institution and programme offices stay).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,

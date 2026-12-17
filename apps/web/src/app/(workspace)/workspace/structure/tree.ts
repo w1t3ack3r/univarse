@@ -25,6 +25,15 @@ export function buildTree(units: readonly Unit[]): Tree {
   return { byId, children, tops };
 }
 
+/**
+ * Whether a unit's branch starts open: the root and the branches show their children (depth ≤ 1), anything deeper is
+ * folded. An archived unit starts folded at any depth, so "Show archived" draws the archived units themselves and
+ * their archived children only when opened (a search still opens what it finds).
+ */
+export function openByDefault(unit: Pick<Unit, 'state'> | undefined, depth: number): boolean {
+  return depth <= 1 && unit?.state !== 'ARCHIVED';
+}
+
 /** The unit's ancestors in the list, nearest last (the root first). */
 export function ancestorsOf(tree: Tree, id: string): Unit[] {
   const out: Unit[] = [];

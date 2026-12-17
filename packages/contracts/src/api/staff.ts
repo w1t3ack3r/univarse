@@ -269,6 +269,11 @@ export const AppointmentsQuery = z
     staffId: Uuid.optional(),
     current: Bool.optional().meta({ description: 'Only appointments running today (default true).' }),
     endingWithin: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number).optional().meta({ description: 'Running, and ending within this many days.' }),
+    since: Day.optional().meta({
+      description: 'With current=false: only appointments in force on or after this day (not cancelled, and not ended or ending before it). Ended ones need staff.appointment.manage, as without it.',
+    }),
+    withinUnitId: Uuid.optional().meta({ description: 'Only appointments held at this unit or a unit under it.' }),
+    openUnits: Bool.optional().meta({ description: 'Leave out appointments held at archived units (institution and programme offices stay).' }),
     cursor: Cursor.optional(),
     limit: PageLimit.optional(),
   })

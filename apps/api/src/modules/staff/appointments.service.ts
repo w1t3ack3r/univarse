@@ -85,7 +85,19 @@ export class AppointmentsService implements OnModuleInit {
   async list(
     tenant: TenantContext,
     actor: Actor,
-    q: { officeId?: string | undefined; unitId?: string | undefined; programmeId?: string | undefined; staffId?: string | undefined; current?: 'true' | 'false' | undefined; endingWithin?: number | undefined; cursor?: string | undefined; limit?: number | undefined },
+    q: {
+      officeId?: string | undefined;
+      unitId?: string | undefined;
+      programmeId?: string | undefined;
+      staffId?: string | undefined;
+      current?: 'true' | 'false' | undefined;
+      endingWithin?: number | undefined;
+      since?: string | undefined;
+      withinUnitId?: string | undefined;
+      openUnits?: 'true' | 'false' | undefined;
+      cursor?: string | undefined;
+      limit?: number | undefined;
+    },
     now = new Date(),
   ): Promise<{ data: AppointmentRowView[]; page: { nextCursor: string | null; limit: number; hasMore: boolean } }> {
     const limit = q.limit ?? 50;
@@ -95,6 +107,8 @@ export class AppointmentsService implements OnModuleInit {
     const after = q.cursor === undefined ? null : decodeCursor(q.cursor);
     if (q.cursor !== undefined && after === null) throw problem(400, 'request.invalid', 'That cursor isn’t one of ours.');
     const current = q.current !== 'false';
+    const since = q.since !== undefined && isDay(q.since) ? q.since : null;
+    if (q.since !== undefined && since === null) throw problem(400, 'request.invalid', 'That day isn’t one.');
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const rows = await tx.appointment.findMany({
         where: {
@@ -102,18 +116,26 @@ export class AppointmentsService implements OnModuleInit {
           ...(q.unitId && UUID.test(q.unitId) ? { unitId: q.unitId } : {}),
           ...(q.programmeId && UUID.test(q.programmeId) ? { programmeId: q.programmeId } : {}),
           ...(q.staffId && UUID.test(q.staffId) ? { staffId: q.staffId } : {}),
-          ...(current || !manager
-            ? {
-                cancelledAt: null,
-                endedAt: null,
-                startsOn: { lte: calendarDay(t) },
-                OR: [{ endsOn: null }, { endsOn: { gte: calendarDay(t) } }],
-              }
-            : {}),
           ...(q.endingWithin !== undefined ? { endsOn: { gte: calendarDay(t), lte: calendarDay(addDays(t, q.endingWithin)) } } : {}),
           // Q21: an acting cover is for those who make appointments; an acting holder of a vacancy leads the unit.
           ...(manager ? {} : { coversAppointmentId: null }),
           ...(after ? { id: { gt: after } } : {}),
+          AND: [
+            ...(current || !manager
+              ? [{ cancelledAt: null, endedAt: null, startsOn: { lte: calendarDay(t) } }, { OR: [{ endsOn: null }, { endsOn: { gte: calendarDay(t) } }] }]
+              : []),
+            // The Offices board's window: in force on or after the day, so years of ended terms aren't read to draw months.
+            ...(since
+              ? [
+                  { cancelledAt: null },
+                  { OR: [{ endsOn: null }, { endsOn: { gte: calendarDay(since) } }] },
+                  { OR: [{ endedAt: null }, { endedAt: { gte: new Date(`${since}T00:00:00.000Z`) } }] },
+                ]
+              : []),
+            // The unit and every unit under it: a unit's path holds its own id and every ancestor's.
+            ...(q.withinUnitId && UUID.test(q.withinUnitId) ? [{ unit: { path: { contains: `/${q.withinUnitId.toLowerCase()}/` } } }] : []),
+            ...(q.openUnits === 'true' ? [{ OR: [{ unitId: null }, { unit: { state: { not: 'ARCHIVED' as const } } }] }] : []),
+          ],
         },
         orderBy: { id: 'asc' },
         take: limit * 4 + 1,

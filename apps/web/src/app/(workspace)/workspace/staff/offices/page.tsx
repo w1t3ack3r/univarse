@@ -15,7 +15,7 @@ import '../staff.css';
 
 export const metadata: Metadata = { title: 'Offices' };
 
-/** Pages of appointments read for the board: enough for an institution's offices, bounded. */
+/** Pages of appointments read for the board, bounded; past them the page says so and asks for a unit. */
 const MAX_PAGES = 10;
 
 type View = 'all' | 'vacant' | 'ending';
@@ -42,12 +42,29 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
   ]);
   if (offices.status === 403 || offices.status === 404) notFound();
 
+  const t = today();
+  const from = addDays(t, -WINDOW.back);
+  // The API narrows to what the board draws: the window (for appointers, who see ended terms), the chosen unit and
+  // everything under it, and units that aren't archived. Nothing older or elsewhere is read.
   const all: Appointment[] = [];
   let cursor: string | undefined;
   let failed: string | undefined;
+  let more = false;
   for (let n = 0; n < MAX_PAGES; n++) {
     const page = await serverGet((api) =>
-      api.GET('/api/v1/appointments', { params: { query: { current: appointer ? 'false' : 'true', limit: '200', ...(officeId ? { officeId } : {}), ...(cursor ? { cursor } : {}) } } }),
+      api.GET('/api/v1/appointments', {
+        params: {
+          query: {
+            current: appointer ? 'false' : 'true',
+            ...(appointer ? { since: from } : {}),
+            openUnits: 'true',
+            limit: '200',
+            ...(officeId ? { officeId } : {}),
+            ...(unitId ? { withinUnitId: unitId } : {}),
+            ...(cursor ? { cursor } : {}),
+          },
+        },
+      }),
     );
     if (page.status !== 200 || !page.data) {
       failed = page.requestId;
@@ -56,10 +73,9 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
     all.push(...page.data.data);
     cursor = page.data.page.nextCursor ?? undefined;
     if (!cursor) break;
+    more = n === MAX_PAGES - 1;
   }
 
-  const t = today();
-  const from = addDays(t, -WINDOW.back);
   const soon = addDays(t, ENDING_DAYS);
   const unitList = units.status === 200 && units.data ? units.data.data : [];
   // The chosen unit and every unit under it (the tree's parent links); no unit chosen: everything.
@@ -160,6 +176,11 @@ export default async function OfficesPage({ searchParams }: { searchParams: Prom
         </div>
 
         {failed ? <Notice requestId={failed}>Some appointments couldn’t be loaded. Reload the page to try again.</Notice> : null}
+        {more ? (
+          <Notice tone="info">
+            There are more appointments than this page shows at once. {unitId ? 'Choose a unit under this one' : 'Choose a unit'} to see all of its offices.
+          </Notice>
+        ) : null}
 
         <Card className="offices__card">
           {list.length ? (
