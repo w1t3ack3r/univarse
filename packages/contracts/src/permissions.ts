@@ -19,6 +19,10 @@ export const PERMISSIONS = {
   // Spec 0042 Q12: moving, retyping and archiving move authority (T41), so they're split from editing.
   'org.unit.restructure': { description: 'Move, retype, archive or reactivate an archived org unit, and change a locked code', privileged: true, stepUp: true },
   'org.unit_type.manage': { description: 'Edit the institution’s unit types and what each may contain', privileged: true, stepUp: true },
+  // Spec 0049 Q21: the academic calendar. Everyone reads it; the Registry sets it. Step-up is per action (activating,
+  // starting a semester, and changing a window or an override once it has opened: Q6, Q10, Q11).
+  'calendar.view': { description: 'See the academic calendar: sessions, periods, windows and which window applies' },
+  'calendar.manage': { description: 'Set the academic calendar: sessions, periods, windows, overrides and their types', privileged: true },
   'settings.tenant.view': { description: 'View institution settings and who changed them' },
   'settings.tenant.manage': { description: 'Change institution settings', privileged: true, stepUp: true },
   'settings.registration.manage': {
@@ -67,8 +71,8 @@ export type Permission = keyof typeof PERMISSIONS;
 
 export const isPermission = (p: string): p is Permission => Object.hasOwn(PERMISSIONS, p);
 
-/** Granted to every seeded role, on top of its own list (spec 0010 D2: everyone manages their own files). */
-export const EVERY_ROLE_PERMISSIONS: readonly Permission[] = ['files.file.upload', 'files.file.read', 'files.file.delete'];
+/** Granted to every seeded role, on top of its own list (spec 0010 D2: everyone manages their own files; spec 0049 Q21: everyone reads the calendar). */
+export const EVERY_ROLE_PERMISSIONS: readonly Permission[] = ['files.file.upload', 'files.file.read', 'files.file.delete', 'calendar.view'];
 
 /**
  * The system roles every institution starts with (docs/03 §2), as [key, name]: the seed and provisioning's seed step
@@ -162,6 +166,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'curriculum.version.publish',
     'curriculum.regulator.record',
     'curriculum.chain.manage',
+    // Spec 0049 Q21: the academic calendar.
+    'calendar.manage',
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',

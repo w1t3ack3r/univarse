@@ -9,6 +9,7 @@ import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import { Bridge } from './Bridge';
 import { COURSE_BRIDGE } from './course-import';
 import { CurriculumBridge } from './curriculum-import';
+import { NO_SESSIONS, type InstitutionSessions } from '../calendar/sessions';
 import { FieldBridge } from './FieldBridge';
 import { PROGRAMME_BRIDGE } from './programme-import';
 import { Preview } from './Preview';
@@ -31,6 +32,7 @@ export function ImportFlow({
   mine = false,
   startSheet,
   startProgramme,
+  own = NO_SESSIONS,
 }: {
   initial: ImportView;
   types: readonly UnitType[];
@@ -39,6 +41,8 @@ export function ImportFlow({
   startSheet?: number | undefined;
   /** Spec 0048 PR D2b: the programme whose page a curriculum import started from. */
   startProgramme?: string | undefined;
+  /** Spec 0049 Q5: the institution's sessions, for a curriculum's cohort. */
+  own?: InstitutionSessions;
 }) {
   const [view, setView] = useState(initial);
   const [remapping, setRemapping] = useState(false);
@@ -150,6 +154,7 @@ export function ImportFlow({
           onCancel={remapping ? () => setRemapping(false) : () => void cancel()}
           cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'}
           startProgramme={startProgramme}
+          own={own}
         />
       ) : null}
       {mapping && !isStaff && !isProgrammes && !isCourses && !isCurriculum ? <Bridge view={view} types={types} onMapped={changed} onCancel={remapping ? () => setRemapping(false) : () => void cancel()} cancelLabel={remapping ? 'Keep the matching' : 'Cancel the import'} /> : null}

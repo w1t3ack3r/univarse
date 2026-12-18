@@ -6,6 +6,7 @@ import { SelectField, TextField } from '@univarse/ui/client';
 import { useEffect, useMemo, useState, type SubmitEvent } from 'react';
 import { ApiError, client, unwrap, type ResponseBody } from '@/lib/client-api';
 import { admittingNow, KINDS, levelName, periodName, sessionProblem } from '../curricula/words';
+import { currentSession, NO_SESSIONS, type InstitutionSessions } from '../calendar/sessions';
 import { FileColumns, Lines, useColumns, useLines } from './bridge-parts';
 import {
   columnName,
@@ -117,6 +118,7 @@ export function CurriculumBridge({
   onCancel,
   cancelLabel,
   startProgramme,
+  own = NO_SESSIONS,
 }: {
   view: ImportView;
   onMapped: (v: ImportView) => void;
@@ -124,13 +126,15 @@ export function CurriculumBridge({
   cancelLabel: string;
   /** The programme whose page the import started from. */
   startProgramme?: string | undefined;
+  /** Spec 0049 Q5: the institution's sessions: the cohort starts at its active one. */
+  own?: InstitutionSessions;
 }) {
   const before = view.mapping?.layout.kind === 'curriculum' ? view.mapping.layout : null;
   const sheets = (view.sheets ?? []).filter((s) => s.rows > 0);
   const [importer, setImporter] = useState<Importer | null>(null);
   const [programmes, setProgrammes] = useState<Programme[] | null>(null);
   const [programmeId, setProgrammeId] = useState(before?.programmeId ?? startProgramme ?? '');
-  const [cohort, setCohort] = useState(before?.cohort ?? admittingNow());
+  const [cohort, setCohort] = useState(before?.cohort ?? currentSession(own, admittingNow()));
   const [label, setLabel] = useState(before?.label ?? '');
   const [sheet, setSheet] = useState<number>(
     view.mapping?.sheet ?? sheets.find((s) => !s.hidden)?.index ?? sheets[0]?.index ?? 0,

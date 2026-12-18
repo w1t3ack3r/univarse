@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { client, unwrap } from '@/lib/client-api';
 import { DayField, Frame, ReasonField, text, today, useAction } from '../../task';
 import { creditUnits, sessionOn, sessionsAround, type Equivalence } from '../../courses/words';
+import { currentSession, NO_SESSIONS, sessionsOffered, type InstitutionSessions } from '../../calendar/sessions';
 
 type Task = 'approve' | 'reject' | 'withdraw' | 'end' | null;
 
@@ -15,7 +16,7 @@ type Task = 'approve' | 'reject' | 'withdraw' | 'end' | null;
  * with the academic body's decision, or turn it down), withdraw their own, or propose ending an approved one from a
  * session. Approving and turning down ask for step-up; the frame retries once after it. Every write sends its version.
  */
-export function EquivalenceActions({ e }: { e: Equivalence }) {
+export function EquivalenceActions({ e, own = NO_SESSIONS }: { e: Equivalence; own?: InstitutionSessions }) {
   const router = useRouter();
   const [task, setTask] = useState<Task>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function EquivalenceActions({ e }: { e: Equivalence }) {
   const waiting = e.proposals.find((p) => p.status === 'PROPOSED');
   const ending = waiting?.kind === 'END';
   const gap = Math.abs(e.passedUnits - e.countsAsUnits);
-  const later = sessionsAround(today(), 0, 4).filter((s) => s > e.appliesFrom);
+  const later = sessionsOffered(own, sessionsAround(today(), 0, 4)).filter((s) => s > e.appliesFrom);
   if (!e.can.decide && !e.can.withdraw && !e.can.proposeEnd && !done) return null;
 
   return (
@@ -147,7 +148,7 @@ export function EquivalenceActions({ e }: { e: Equivalence }) {
           }}
         >
           <div className="task__grid">
-            <SelectField label="No longer applies from" name="endsFrom" defaultValue={later.find((s) => s > sessionOn(today())) ?? later[0] ?? ''} required>
+            <SelectField label="No longer applies from" name="endsFrom" defaultValue={later.find((s) => s > currentSession(own, sessionOn(today()))) ?? later[0] ?? ''} required>
               {later.map((s) => (
                 <option key={s} value={s}>
                   {s}
