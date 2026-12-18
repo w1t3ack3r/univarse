@@ -183,7 +183,7 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 
 ## Decisions made while building
 
-**PR A, for the owner's approval:**
+**PR A (approved by the owner on 2026-12-18):**
 
 | # | Decision | Why |
 | --- | --- | --- |
