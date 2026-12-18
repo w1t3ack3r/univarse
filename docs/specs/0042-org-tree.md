@@ -320,5 +320,5 @@ The release of 2026-12-17 failed on "Show archived": `demo-uni` held 2,871 archi
 
 | # | Decision | Why |
 | --- | --- | --- |
-| Q-C1 | **An archived unit starts folded**, at any depth. "Show archived" draws the archived units in their places, and an archived unit's own archived children only when it's opened. A search still opens what it finds. Q14 is unchanged: the tree still comes whole, once. | Archived branches are history; drawing every one at once made the chart slow past a few thousand. The rule is `openByDefault` in `tree.ts`, unit-tested; the Structure journey checks it. For the owner's approval. |
+| Q-C1 | **An archived unit starts folded**, at any depth. "Show archived" draws the archived units in their places, and an archived unit's own archived children only when it's opened. A search still opens what it finds. Q14 is unchanged: the tree still comes whole, once. | Archived branches are history; drawing every one at once made the chart slow past a few thousand. The rule is `openByDefault` in `tree.ts`, unit-tested; the Structure journey checks it. Approved by the owner on 2026-12-17. |
 

@@ -154,7 +154,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 
 **PR C, the importer:**
 
-11. **The pilot's curricula** import as drafts as the answer key says (locally, not in CI): four sheets, their entries and prerequisite links; the hidden legacy sheet isn't offered first; the course whose units differ is held.
+11. **Met locally on 2026-12-17** (the pilot set, kept locally, through the real importers and database; counts only): 210 entries over the four sheets as the answer key says, 35 courses with prerequisites and 38 links, the hidden legacy sheet listed last and not offered, and CSC 407's units held until the catalogue's were accepted. No code change; only the person's answers (value maps, the asterisk's meaning and elective bounds, each from its sheet's footnote). **The pilot's curricula** import as drafts as the answer key says (locally, not in CI): four sheets, their entries and prerequisite links; the hidden legacy sheet isn't offered first; the course whose units differ is held.
 12. A second import of a sheet makes nothing new. A worker stopped between batches resumes.
 
 **PR D, the screens, in two PRs:**
@@ -164,7 +164,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 
 **After the release:**
 
-15. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a curriculum, take it through the chain and publish it.
+15. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a curriculum, take it through the chain and publish it. **Done:** released as `c3b61bf` and deployed on 2026-12-17; checked by the owner on 2026-12-18 (staff imported with their offices, a curriculum imported, approved by the HOD and the Dean, and published by the Registrar).
 
 ## The PRs and the size
 

@@ -1,6 +1,7 @@
 /**
  * Spec 0009 — the API route sweep (isolation layer 3). Every AC ID appears in a test name.
- * Tenant A = demo-uni, tenant B = test-poly, both seeded; markers are random per run.
+ * Tenant A = the sweep's own institution, made as the seed makes demo-uni and removed after the run (so its records never
+ * land in demo-uni); tenant B = test-poly, seeded. Markers are random per run.
  * Prereqs: `pnpm db:migrate && pnpm db:seed`, Valkey and Vault running, `pnpm --filter @univarse/api build`
  * (RS8 boots the compiled production build).
  */
@@ -19,6 +20,7 @@ import { loadConfig, type AppConfig } from './config/config.js';
 import { hashPassword } from './modules/identity/password.js';
 import { base32Decode } from './modules/identity/totp.js';
 import { codeIn, createHarness, HOSTS, PASSWORD, randomIp, type Harness, type InjectResult } from './testing/int-harness.js';
+import { makeSweepInstitution, removeSweepInstitutions, type SweepInstitution } from './testing/sweep-institution.js';
 import { enrolTestTotp, resetReplayGuard, totpCode } from './testing/mfa-helpers.js';
 import { FileScanWorker } from './modules/files/file-scan.worker.js';
 import { FileStorage } from './modules/files/file-storage.js';
@@ -38,7 +40,8 @@ import {
   type RouteKey,
 } from './testing/route-sweep.js';
 
-const A = HOSTS.demo;
+/** The sweep's own institution's host, set before anything runs. */
+let A: string = HOSTS.demo;
 const B = HOSTS.poly;
 const PAUSED = 'paused-uni.univarse.localhost';
 const run = randomBytes(3).toString('hex').toUpperCase();
@@ -52,6 +55,7 @@ let config: AppConfig;
 const fastifyRoutes = new Set<RouteKey>();
 let nestCount = 0;
 const tenant = { A: '', B: '' };
+let sweepA: SweepInstitution;
 let shardId = '';
 
 // ---------------------------------------------------------------------------------------------------
@@ -674,7 +678,7 @@ const DECLS: Record<RouteKey, Decl> = {
       req: { method: 'GET', host: A, url: '/api/v1/tenant/public-profile' },
       verify: (r) => {
         expectStatus(r, 200);
-        expect(json(r)).toMatchObject({ slug: 'demo-uni' });
+        expect(json(r)).toMatchObject({ slug: sweepA.slug });
       },
     }),
   },
@@ -2624,7 +2628,11 @@ const count = (k: string) => (coverage[k] = (coverage[k] ?? 0) + 1);
 
 // ---------------------------------------------------------------------------------------------------
 beforeAll(async () => {
-  h = await createHarness();
+  // A stopped run's institution goes first, then this run's is made.
+  await removeSweepInstitutions();
+  sweepA = await makeSweepInstitution();
+  A = sweepA.host;
+  h = await createHarness({ demoId: sweepA.id });
   tenant.A = h.tenants.demo;
   tenant.B = h.tenants.poly;
   shardId = (await h.platform.tenant.findUniqueOrThrow({ where: { id: tenant.A } })).shardId;
@@ -2758,8 +2766,8 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  // Each clean-up step runs even when one before it fails, so one problem can't leave the rest of the sweep's records in
-  // demo-uni (it once did, run after run: see the units below); the first failure is reported at the end.
+  // Each clean-up step runs even when one before it fails; the first failure is reported at the end. A's records go
+  // with its institution, removed last; B's are taken out one by one (test-poly is seeded and stays).
   const failures: unknown[] = [];
   const step = async (f: () => Promise<unknown>) => {
     try {
@@ -2770,24 +2778,14 @@ afterAll(async () => {
   };
   const setProduct = (tenantId: string, product: string, enabled: boolean) =>
     h.platform.tenantProduct.update({ where: { tenantId_product: { tenantId, product } }, data: { enabled } });
-  // Spec 0044: the sweep's staff's appointments still running are ended through the API, as the institution would end
-  // them (their grants revoked, audited), while the app is up. The staff and their history stay.
-  await step(async () => {
-    const running = await db('A').appointment.findMany({ where: { endedAt: null, cancelledAt: null, staff: { surname: stf.surname } }, select: { id: true } });
-    for (const a of running) {
-      const res = await send({ method: 'POST', host: A, url: `/api/v1/appointments/${a.id}/end`, cookie: await staffSession(), body: { now: true, reason: 'End of the route sweep' } });
-      expectStatus(res, 200);
-    }
-  });
-  await step(() => setProduct(tenant.A, 'academics', false));
   await step(() => setProduct(tenant.B, 'admissions', false));
   await step(() => db('B').setting.deleteMany({ where: { key: 'registration.unitLimits' } }));
   // Spec 0047: the sweep's programmes, with their records and history, and its list entries: the app deletes none of them.
-  for (const [t, name] of [['A', cat.name], ['B', cat.nameB]] as const) {
+  for (const [t, name] of [['B', cat.nameB]] as const) {
     await step(async () => {
       const mine = { name: { startsWith: name } };
       const d = forTenant(tenantMigrator, tenant[t]);
-      const title = t === 'A' ? crs.title : crs.titleB;
+      const title = crs.titleB;
       // Spec 0048: curricula first (their entries name courses), by the tables' owner, which alone deletes a published one.
       await d.curriculumVersion.deleteMany({ where: { programme: mine } });
       await d.courseEquivalence.deleteMany({ where: { courses: { some: { course: { title } } } } });
@@ -2796,21 +2794,6 @@ afterAll(async () => {
       await d.accreditationRecord.deleteMany({ where: { programme: mine } });
       await d.programme.deleteMany({ where: mine });
     });
-  }
-  await step(async () => {
-    const entries = { where: { key: { startsWith: `sweep_${run.toLowerCase()}_` } } };
-    const own = forTenant(tenantMigrator, tenant.A);
-    await own.teachingSubject.deleteMany(entries);
-    await own.qualification.deleteMany(entries);
-    await own.entryMode.deleteMany(entries);
-    await own.courseLevel.deleteMany(entries);
-    await own.courseTag.deleteMany(entries);
-  });
-  // Spec 0042 Q5: units are never deleted; the sweep's are archived (hidden from A's tree), as the migrator. Through the
-  // model API, which sets the tenant for RLS: a raw `$executeRaw` on a `forTenant` client runs without it, and so
-  // archived nothing, which is how demo-uni came to hold thousands of the sweep's units.
-  for (const parent of [org.parentA, org.parentB].filter(Boolean)) {
-    await step(() => forTenant(tenantMigrator, tenant.A).orgUnit.updateMany({ where: { path: { contains: `/${parent}/` }, state: { not: 'ARCHIVED' } }, data: { state: 'ARCHIVED' } }));
   }
   // Spec 0038: the sweep's exports and their archives.
   await step(async () => {
@@ -2831,6 +2814,8 @@ afterAll(async () => {
   await step(() => migrator.$disconnect());
   await step(() => app.close());
   await step(() => h.close());
+  // A's institution and everything in it, as the migrator (the sweep's own; nothing else carries its prefix).
+  await step(removeSweepInstitutions);
   const realResources = real.filter(([, d]) => d.classes.includes('resource')).length;
   process.stdout.write(
     `\n[route-sweep] routes discovered: ${String(fastifyRoutes.size)} Fastify registrations ` +
@@ -3114,7 +3099,7 @@ describe('[RS4] collections never cross', () => {
   it('[RS4] the public profile is the host’s own institution', async () => {
     const a = json(await send({ method: 'GET', host: A, url: '/api/v1/tenant/public-profile' }));
     const b = json(await send({ method: 'GET', host: B, url: '/api/v1/tenant/public-profile' }));
-    expect([a.slug, b.slug]).toEqual(['demo-uni', 'test-poly']);
+    expect([a.slug, b.slug]).toEqual([sweepA.slug, 'test-poly']);
     count('RS4 collection checks');
   });
 

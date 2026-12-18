@@ -182,6 +182,7 @@ pnpm stack:down                              # stop it; named volumes are kept, 
 ```
 
 - **The address:** `https://demo-uni.stack.univarse.localhost` (Caddy on `127.0.0.1:443`; `:80` only redirects). Mailpit is at `https://mail.stack.univarse.localhost`, and the platform console at `https://console.stack.univarse.localhost`.
+- **Uploads need the scanner:** the deploy never starts the stack's ClamAV, to save memory. Until `pnpm stack:scan up`, an upload on the stack shows "Checking the file is taking longer than usual" and then fails closed, so start it before testing an import or a document, upload the file again, and `pnpm stack:scan down` after (2026-12-18).
 - **Trust:** the certificate comes from UniVarse's own edge CA, which can vouch only for `stack.univarse.localhost` and its subdomains. Install it in your user's trust store after checking its fingerprint (`pnpm stack:trust` prints the commands, including removal). Chrome and Edge use that store; Firefox keeps its own. Verification is never disabled.
 - **Tests against the stack:** `stack:e2e` and `stack:isolation` open a temporary tunnel that publishes PgBouncer (never PostgreSQL) on `127.0.0.1:16432` for the run only, with TLS and passwords still required. It is removed afterwards, even after a failure, and checked gone. Their settings come from `~/.univarse/stack`, never the root `.env`.
 - **The deploy only runs verified digests.** It holds the registry lock throughout, and it verifies the record with the committed public key before anything is created. A rejected record starts nothing.

@@ -203,7 +203,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
     - the top-bar token.
 
     E2E on desktop and phone with axe, using a levels-layout XLSX and a list-layout CSV built by the test.
-12. **Locally, not in CI:** the pilot set's structure sheet imports into a fresh institution as its answer key says (4 faculties, 20 departments with one uncoded, General Studies as a directorate and Entrepreneurship as a centre under the institution; the note row skipped). The result is reported in the PR.
+12. **Met locally on 2026-12-17** (counts only): 4 faculties, 20 departments (one uncoded), General Studies a directorate and Entrepreneurship a centre, the note rows skipped. **Locally, not in CI:** the pilot set's structure sheet imports into a fresh institution as its answer key says (4 faculties, 20 departments with one uncoded, General Studies as a directorate and Entrepreneurship as a centre under the institution; the note row skipped). The result is reported in the PR.
 13. Released, deployed and checked on the stack by the owner: in `demo-uni`, import a small structure sheet in the levels layout; see the preview, commit, and find the units on the Structure page; import the same file again and see nothing new.
 
 ## The PRs
