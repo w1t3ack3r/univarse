@@ -496,7 +496,7 @@ The defaults were compared with the owner's synthetic pilot set and Phase 2 guid
 
 The release of 2026-12-17 failed on the Offices and Structure journeys. `demo-uni` had collected about 2,900 units (all but 10 archived) and 1,090 appointments from test runs in three weeks. Offices read every appointment, ended and cancelled ones too, in up to ten requests of 200 one after another, then drew about 930 lanes for archived units and stopped reading silently past 2,000. Structure's "Show archived" drew all 2,871 archived units. The roadmap's Phase 4 item, pulled forward by the owner's decision of 2026-12-17; [spec 0042](0042-org-tree.md) has the Structure half.
 
-### Decisions made while building, for the owner's approval
+### Decisions made while building (approved by the owner on 2026-12-17)
 
 | # | Decision | Why |
 | --- | --- | --- |
@@ -508,9 +508,9 @@ The release of 2026-12-17 failed on the Offices and Structure journeys. `demo-un
 
 **Tests:** the API's filters, each with what it keeps and leaves out (a term ended early long ago, a lapsed term, a cancelled one, an archived department's head, an institution office), a unit-scoped viewer asking for more than Q21 allows, an invalid day, no session, and another institution's unit both ways. Removing any one of the five conditions fails a test.
 
-**Found, not changed here:** archiving a unit doesn't end the appointments held at it, so a holder keeps the office's role on an archived unit. In `demo-uni`, 90 terms still run at archived units (the E2E fixtures archive units directly). For the owner to decide.
+**Found, not changed here:** archiving a unit doesn't end the appointments held at it, so a holder keeps the office's role on an archived unit. In `demo-uni`, 90 terms still run at archived units (the E2E fixtures archive units directly). **The owner's decision (2026-12-17): it stays as it is.**
 
-**Next, in its own PR (the owner's decision of 2026-12-17):** test runs add about 1,000 units a week to `demo-uni`, nearly all from the route sweep, and archived units count toward spec 0042's 5,000. The route sweep moves to a test institution of its own, purged and provisioned again when it nears the cap.
+**The next PR (the owner's decisions of 2026-12-17 and 2026-12-18):** test runs added about 1,000 units a week to `demo-uni`, nearly all from the route sweep, and archived units count toward spec 0042's 5,000. The route sweep now runs on an institution of its own, made for each run and removed after it (docs/12). A sweep run leaves `demo-uni` unchanged: 2,996 units, 1,142 appointments, 3,067 staff and 134 programmes before and after. The E2E journeys still add about 150 units a week there, about 14 weeks from the cap: a follow-up.
 
 ## The owner's steps
 

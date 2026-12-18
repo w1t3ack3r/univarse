@@ -90,12 +90,16 @@ export interface Harness {
  * @param opts.mailDelayMs simulated SMTP latency. The default in-memory mailer is instant, which hides
  *   timing differences that real SMTP would expose; timing tests must set a realistic delay.
  */
-export async function createHarness(opts: { mailDelayMs?: number } = {}): Promise<Harness> {
+/**
+ * `demoId`: an institution to use in demo-uni's place (the route sweep's own, made for its run), so a suite's records
+ * land there and not in the development data.
+ */
+export async function createHarness(opts: { mailDelayMs?: number; demoId?: string } = {}): Promise<Harness> {
   const outbox: OutboundEmail[] = [];
   const platform = createPlatformClient(process.env.PLATFORM_DATABASE_URL!);
   const shard = createTenantShardClient(process.env.TENANT_POOL_01_DATABASE_URL!);
   const tenants = {
-    demo: (await platform.tenant.findUniqueOrThrow({ where: { slug: 'demo-uni' } })).id,
+    demo: opts.demoId ?? (await platform.tenant.findUniqueOrThrow({ where: { slug: 'demo-uni' } })).id,
     poly: (await platform.tenant.findUniqueOrThrow({ where: { slug: 'test-poly' } })).id,
   };
   const config = loadConfig({ ...process.env, NODE_ENV: 'test' });

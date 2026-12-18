@@ -77,7 +77,7 @@ The images carry the same walls: the image smoke runs the platform API from the 
 - `second-server.int.spec.ts` (Q14): a second PostgreSQL started with `docker run` (`postgres:18`, a random port and superuser password, removed afterwards). It gets UniVarse's roles from the bootstrap's own code and is registered as a server of its own; an institution is provisioned there, and its rows are on that server only. The repository doesn't use the Testcontainers library, and one CLI call needs no new dependency.
 - `shard-health.int.spec.ts`, and the purge's own suite on a dedicated institution.
 
-The route sweep stays on the seeded pair (`demo-uni`, `test-poly`), both on `pool-01`; the tests above cover the dedicated side.
+The route sweep's institution A is **its own, made for each run and removed after it** (`testing/sweep-institution.ts`, slug prefix `swp-`): a university made as the seed makes `demo-uni`, with the same plan, profile lists, approval chain and small tree. Its start also removes any a stopped run left. So the sweep's records (about 50 units a run, and the staff, appointments and programmes its routes make) never land in the development data; they once filled `demo-uni` toward spec 0042's 5,000 units (2026-12-17). Institution B stays `test-poly`, seeded, which a run grows by a staff member and an appointment. Both are on `pool-01`; the tests above cover the dedicated side.
 
 The platform API's role, `univarse_console`, is checked in the real database: `CONNECT` on the platform database only, read from the catalogue for every UniVarse database, and a real connection to a tenant database refused. A reserved name (`console`, `api`…) never resolves to a tenant.
 
