@@ -33,6 +33,7 @@ import { ShardRegistry } from '../../shared/db/db.module.js';
 import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import { stale } from '../../shared/http/etag.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
+import { CalendarDirectory } from '../calendar/calendar-directory.js';
 import { CatalogueDirectory, type CourseFacts, type CurriculumProgramme } from '../catalogue/programme-directory.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
@@ -181,6 +182,7 @@ export class CurriculaService {
     private readonly profile: InstitutionProfileReader,
     private readonly settings: SettingsService,
     private readonly reviews: ReviewReader,
+    private readonly calendar: CalendarDirectory,
   ) {}
 
   // ─── Reading
@@ -488,7 +490,8 @@ export class CurriculaService {
   /** Q25: for each programme, the published version new students are admitted to today, by id. */
   private async currentOf(tx: TenantTx, programmeIds: readonly string[]): Promise<Set<string>> {
     const published = await tx.curriculumVersion.findMany({ where: { programmeId: { in: [...programmeIds] }, status: 'PUBLISHED' }, select: { id: true, programmeId: true, cohort: true } });
-    const cohort = admissionSessionOn(lagosToday(new Date()));
+    // Spec 0049 Q5: the active session where the institution has one; only otherwise the September guess.
+    const cohort = (await this.calendar.activeSessionName(tx)) ?? admissionSessionOn(lagosToday(new Date()));
     const current = new Set<string>();
     for (const programmeId of programmeIds) {
       const v = versionFor(

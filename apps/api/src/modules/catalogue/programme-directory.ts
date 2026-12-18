@@ -31,6 +31,17 @@ export class ProgrammeDirectory {
     const p = await tx.programme.findUniqueOrThrow({ where: { id }, select: PROGRAMME_BRIEF });
     return { id: p.id, name: p.name, code: p.code, status: p.status, context: programme(p) };
   }
+
+  /**
+   * Spec 0049 Q12: where a programme sits, for "which window applies": its name, and the units from the institution down to
+   * its owner (the owner last), from the owner's path. 404 with `missing` if there's no such programme.
+   */
+  async place(tx: TenantTx, id: string, missing: string): Promise<{ readonly id: string; readonly name: string; readonly unitPath: readonly string[] }> {
+    if (!UUID.test(id)) throw notFound(missing);
+    const p = await tx.programme.findUnique({ where: { id }, select: { id: true, name: true, owner: { select: { path: true } } } });
+    if (!p) throw notFound(missing);
+    return { id: p.id, name: p.name, unitPath: p.owner.path.split('/').filter((x) => x !== '') };
+  }
 }
 
 /** Spec 0048: a programme as its curriculum is checked against it (the qualification's levels, its options, its units). */

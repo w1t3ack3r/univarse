@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { isUuid, param } from '../../programmes/words';
+import { institutionSessions } from '../../calendar/institution-sessions';
 import { ProposeEquivalence, type Pick } from './ProposeEquivalence';
 import '../../worklist.css';
 import '../../programmes/catalogue.css';
@@ -39,7 +40,7 @@ export default async function NewEquivalencePage({ searchParams }: { searchParam
         <h1 className="page__title">Propose an equivalence</h1>
         <p className="page__lede">Courses that stand for the same learning. Someone else records the academic body’s decision.</p>
       </div>
-      <ProposeEquivalence start={start} />
+      <ProposeEquivalence start={start} own={await institutionSessions()} />
     </div>
   );
 }

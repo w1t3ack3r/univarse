@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { institutionSessions } from '../../calendar/institution-sessions';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverGet } from '@/lib/server-api';
@@ -28,7 +29,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
       <Link className="imp__back" href="/workspace/imports">
         Imports
       </Link>
-      <ImportFlow initial={view.data} types={types.status === 200 && types.data ? types.data.data : []} mine={view.data.createdBy.id === me.id} startSheet={startSheet} startProgramme={startProgramme} />
+      <ImportFlow initial={view.data} types={types.status === 200 && types.data ? types.data.data : []} mine={view.data.createdBy.id === me.id} startSheet={startSheet} startProgramme={startProgramme} own={await institutionSessions()} />
     </div>
   );
 }

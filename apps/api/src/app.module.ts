@@ -51,6 +51,9 @@ import { CatalogueDirectory, ProgrammeClosing, ProgrammeDirectory } from './modu
 import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
 import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
+import { CalendarController } from './modules/calendar/calendar.controller.js';
+import { CalendarService } from './modules/calendar/calendar.service.js';
+import { CalendarDirectory } from './modules/calendar/calendar-directory.js';
 import { CurriculaController } from './modules/curriculum/curricula.controller.js';
 import { CurriculaService } from './modules/curriculum/curricula.service.js';
 import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js';
@@ -108,6 +111,7 @@ export const API_CONTROLLERS = [
   CatalogueController,
   CoursesController,
   CurriculaController,
+  CalendarController,
 ] as const;
 
 export interface AppOverrides {
@@ -195,6 +199,9 @@ export class AppModule {
         CatalogueDirectory,
         InstitutionProfileReader,
         CurriculaService,
+        // Spec 0049: the academic calendar (Core).
+        CalendarService,
+        CalendarDirectory,
         StageHolderDirectory,
         ReviewReader,
         // Spec 0048 PR C: the curriculum importer (Academics), registered with the engine.

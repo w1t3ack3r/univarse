@@ -10,3 +10,4 @@ export * from './staff.js';
 export * from './catalogue.js';
 export * from './courses.js';
 export * from './curricula.js';
+export * from './calendar.js';
