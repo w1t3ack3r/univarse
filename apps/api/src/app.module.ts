@@ -60,7 +60,6 @@ import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js'
 import { ReviewReader } from './modules/curriculum/review-reader.js';
 import { CurriculumReviewService } from './modules/curriculum/review.service.js';
 import { StageHolderDirectory } from './modules/curriculum/stage-holders.js';
-import { InstitutionProfileReader } from './modules/profiles/profile-reader.js';
 import { UnitUses } from './modules/org/unit-uses.js';
 import { StaffAuthority } from './modules/staff/authority.js';
 import { StaffCatalogueService } from './modules/staff/catalogue.service.js';
@@ -197,7 +196,6 @@ export class AppModule {
         CoursesService,
         EquivalencesService,
         CatalogueDirectory,
-        InstitutionProfileReader,
         CurriculaService,
         // Spec 0049: the academic calendar (Core).
         CalendarService,

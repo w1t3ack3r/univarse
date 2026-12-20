@@ -26,7 +26,7 @@ import { SessionService } from '../identity/session.service.js';
 import { ImporterRegistry, MappingProblem, type Checked, type CommitOptions, type ImportContext, type Importer, type ImporterTemplate, type RowOutcome } from '../imports/importer.js';
 import { templateWorkbook } from '../imports/template-workbook.js';
 import type { XlsxSheet } from '../imports/xlsx-write.js';
-import { InstitutionProfileReader } from '../profiles/profile-reader.js';
+import { CalendarDirectory } from '../calendar/calendar-directory.js';
 import { insertVersion, labelFor, writeContents } from './curriculum-store.js';
 import { PREPARE, refuse } from './curriculum-support.js';
 
@@ -69,7 +69,7 @@ export class CurriculumImporter implements Importer<Layout, CurriculumPlan>, OnM
   constructor(
     private readonly registry: ImporterRegistry,
     private readonly catalogue: CatalogueDirectory,
-    private readonly profile: InstitutionProfileReader,
+    private readonly calendar: CalendarDirectory,
     private readonly audit: AuditWriter,
   ) {}
 
@@ -113,7 +113,7 @@ export class CurriculumImporter implements Importer<Layout, CurriculumPlan>, OnM
     if (!d) return new Map();
     const { tx, tenantId, actor } = ctx;
     const p = await this.programme(tx, actor, d.programmeId);
-    const problem = contentsProblem(d.contents, { levels: p.levels.length, periodTypes: (await this.profile.specialPeriodTypes(tx)).map((t) => t.key), optionIds: new Set(p.options.map((o) => o.id)) });
+    const problem = contentsProblem(d.contents, { levels: p.levels.length, periodTypes: (await this.calendar.specialPeriodTypes(tx)).map((t) => t.key), optionIds: new Set(p.options.map((o) => o.id)) });
     if (problem) throw refuse(problem);
     const label = await labelFor(tx, p.id, d.cohort, d.label);
     // The import's own id keys its draft: the database holds one draft per import.
@@ -173,7 +173,7 @@ export class CurriculumImporter implements Importer<Layout, CurriculumPlan>, OnM
     );
     return {
       levels: p.levels,
-      periodTypes: (await this.profile.specialPeriodTypes(tx)).map((t) => ({ key: t.key, name: t.name })),
+      periodTypes: (await this.calendar.specialPeriodTypes(tx)).map((t) => ({ key: t.key, name: t.name })),
       optionIds: new Set(p.options.map((o) => o.id)),
       courses,
       above,

@@ -199,6 +199,12 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 | A10 | **`calendar.view` is every role's** (on the list every role holds, beside the own-files permissions), applicants included. | Q21's "every role": when the application window closes is an applicant's business too. |
 | A11 | **"Current" from the active session is also offered on the screens:** where a session is chosen (a curriculum's cohort, an equivalence's sessions), the institution's scheduled and later sessions come first, then the guessed ones it doesn't have; the default is the active session. | Q5. Drafts aren't offered: they aren't anyone's to choose yet. |
 
+**Added to PR A after that approval (approved by the owner on 2026-12-20):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A12 | **The curricula read the special period types from the calendar's table** (Q8, acceptance 5), and the profile snapshot's reader is gone. **An archived type** isn't offered to a new curriculum and can't be used in one; a version that already names it keeps it, by its name today. | PR A was first opened still reading the snapshot, so a type the Registry added or renamed wouldn't have reached the curricula. The calendar is Core and can't see which curricula (Academics) name a type, so it can't refuse the archiving; keeping the type where it's named means archiving never breaks a draft. |
+
 ## Out of scope
 
 - A public academic calendar page (Phase 3's public pages).
