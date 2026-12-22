@@ -530,6 +530,71 @@ const ownCreate = (url: string, as: () => Promise<string> | string, body: () => 
     },
   }),
 });
+// Spec 0049: the calendar (Core). The sweep's own Registrar sets it. Each write makes the sessions and windows it consumes,
+// each session in a year of its own (sessions never overlap) far in the future, so every window there is upcoming. One
+// session spans today, for closing an open window.
+let calA: Person;
+const cal = { session: '', window: '', now: '', year: 2300 + randomInt(0, 300), n: 0 };
+const calSessionBody = () => {
+  const y = ++cal.year;
+  return { name: `${String(y)}/${String(y + 1)}`, startDay: `${String(y)}-09-01`, endDay: `${String(y + 1)}-08-31` };
+};
+const calSession = async () => {
+  const b = calSessionBody();
+  return { id: await made('/api/v1/calendar/sessions', calA.session, b), year: Number(b.name.slice(0, 4)) };
+};
+const calSemester = (s: { id: string; year: number }, number: 1 | 2 = 1) =>
+  made(`/api/v1/calendar/sessions/${s.id}/periods`, calA.session, {
+    typeKey: 'semester',
+    number,
+    name: number === 1 ? 'First Semester' : 'Second Semester',
+    ...(number === 1 ? { startDay: `${String(s.year)}-09-01`, endDay: `${String(s.year + 1)}-01-31` } : { startDay: `${String(s.year + 1)}-02-01`, endDay: `${String(s.year + 1)}-07-31` }),
+  });
+const calWindow = (s: { id: string; year: number }) => made(`/api/v1/calendar/sessions/${s.id}/windows`, calA.session, { typeKey: 'clearance', opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-20` });
+const calSchedule = async (id: string, version = 0) =>
+  expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/sessions/${id}/schedule`, cookie: calA.session, headers: { 'if-match': `"v${String(version)}"` } }), 200);
+/** A scheduled session with its first semester, activated (the session active before is completed). */
+const calActive = async () => {
+  const s = await calSession();
+  await calSemester(s);
+  await calSchedule(s.id);
+  expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/sessions/${s.id}/activate`, cookie: await calStepUp(), headers: { 'if-match': '"v1"' } }), 200);
+  return s;
+};
+/** One step-up reused while it's fresh: the step-up route is rate-limited, and the calendar's fixtures activate often. */
+let calSteppedAt = 0;
+const calStepUp = async (): Promise<string> => {
+  if (Date.now() - calSteppedAt > 120_000) {
+    await stepUp(calA);
+    calSteppedAt = Date.now();
+  }
+  return calA.session;
+};
+const lagosDayNow = (n: number) => lagosToday(new Date(Date.now() + n * 86_400_000));
+/** A custom calendar write: `make` sets up what it consumes, `req` builds the request, `after` is what it answers with. */
+const calWrite = (
+  method: Method,
+  skeleton: (id: string) => string,
+  make: () => Promise<{ url: string; headers?: Record<string, string>; body?: object; stepUp?: true }>,
+  status: number,
+  after: object,
+  skeletonBody?: object,
+): Decl => ({
+  auth: 'session',
+  classes: [],
+  ...(skeletonBody ? { strictBody: true } : {}),
+  skeleton: (cookie) => ({ method, host: A, url: skeleton(randomUUID()), ...(cookie ? { cookie } : {}), ...(skeletonBody ? { body: skeletonBody } : {}), headers: { 'if-match': '"v0"', 'idempotency-key': randomUUID() } }),
+  prepare: async () => {
+    const m = await make();
+    return {
+      req: { method, host: A, url: m.url, cookie: m.stepUp ? await calStepUp() : calA.session, ...(m.body ? { body: m.body } : {}), headers: { ...(m.headers ?? {}) } },
+      verify: (r) => {
+        expectStatus(r, status);
+        if (status !== 204) expect(json(r)).toMatchObject(after);
+      },
+    };
+  },
+});
 // Spec 0048: curricula, Academics'. An HOD of the sweep's own department prepares them; the marker version is published
 // (by the tables' owner, as PR B's publishing will) so the Registrar, who only reads published ones, sees it. B's marker is
 // written directly: B has no Academics.
@@ -2614,6 +2679,77 @@ const DECLS: Record<RouteKey, Decl> = {
     },
   },
 
+  // Spec 0049: the calendar (Core).
+  'GET /api/v1/calendar': ownRead(() => '/api/v1/calendar', '/api/v1/calendar', () => ({})),
+  'GET /api/v1/calendar/types': { ...ownRead(() => '/api/v1/calendar/types', '/api/v1/calendar/types', () => ({ canManage: true })) },
+  'PUT /api/v1/calendar/period-types/:key': calWrite('PUT', () => '/api/v1/calendar/period-types/sweep_none', () => Promise.resolve({ url: `/api/v1/calendar/period-types/sweep_${run.toLowerCase()}_${String(++cal.n)}`, headers: { 'if-match': '"v0"' }, body: { name: 'Sweep leave', status: 'ACTIVE' } }), 200, { special: true }, { name: 'x', status: 'ACTIVE' }),
+  'PUT /api/v1/calendar/window-types/:key': calWrite('PUT', () => '/api/v1/calendar/window-types/sweep_none', () => Promise.resolve({ url: `/api/v1/calendar/window-types/sweep_${run.toLowerCase()}_${String(++cal.n)}`, headers: { 'if-match': '"v0"' }, body: { name: 'Sweep window', status: 'ACTIVE' } }), 200, { needsPeriod: null }, { name: 'x', status: 'ACTIVE' }),
+  'GET /api/v1/calendar/sessions': ownRead(() => '/api/v1/calendar/sessions', '/api/v1/calendar/sessions', () => ({ canManage: true })),
+  'POST /api/v1/calendar/sessions': ownCreate('/api/v1/calendar/sessions', () => calA.session, calSessionBody, { name: '2900/2901', startDay: '2900-09-01', endDay: '2901-08-31' }, { status: 'DRAFT' }),
+  'GET /api/v1/calendar/sessions/:id': ownRead(() => `/api/v1/calendar/sessions/${cal.session}`, '/api/v1/calendar/sessions/:id', () => ({ id: cal.session })),
+  'PATCH /api/v1/calendar/sessions/:id': calWrite('PATCH', (id) => `/api/v1/calendar/sessions/${id}`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/sessions/${s.id}`, headers: { 'if-match': '"v0"' }, body: { endDay: `${String(s.year + 1)}-08-30` } };
+  }, 200, { status: 'DRAFT' }, { endDay: '2901-08-30' }),
+  'DELETE /api/v1/calendar/sessions/:id': calWrite('DELETE', (id) => `/api/v1/calendar/sessions/${id}`, async () => ({ url: `/api/v1/calendar/sessions/${(await calSession()).id}`, headers: { 'if-match': '"v0"' } }), 204, {}),
+  'POST /api/v1/calendar/sessions/:id/schedule': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/schedule`, async () => ({ url: `/api/v1/calendar/sessions/${(await calSession()).id}/schedule`, headers: { 'if-match': '"v0"' } }), 200, { status: 'SCHEDULED' }),
+  'POST /api/v1/calendar/sessions/:id/activate': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/activate`, async () => {
+    const s = await calSession();
+    await calSemester(s);
+    await calSchedule(s.id);
+    return { url: `/api/v1/calendar/sessions/${s.id}/activate`, headers: { 'if-match': '"v1"' }, stepUp: true };
+  }, 200, { status: 'ACTIVE' }),
+  'POST /api/v1/calendar/sessions/:id/archive': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/archive`, async () => {
+    const done = await calActive();
+    await calActive(); // completes `done`
+    const v = (await db('A').academicSession.findUniqueOrThrow({ where: { id: done.id }, select: { version: true } })).version;
+    return { url: `/api/v1/calendar/sessions/${done.id}/archive`, headers: { 'if-match': `"v${String(v)}"` } };
+  }, 200, { status: 'ARCHIVED' }),
+  'POST /api/v1/calendar/sessions/:id/periods': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/periods`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/sessions/${s.id}/periods`, body: { typeKey: 'semester', number: 1, name: 'First Semester', startDay: `${String(s.year)}-09-01`, endDay: `${String(s.year + 1)}-01-31` } };
+  }, 201, { number: 1, status: 'SCHEDULED' }, { typeKey: 'semester', number: 1, name: 'x', startDay: '2900-09-01', endDay: '2901-01-31' }),
+  'PATCH /api/v1/calendar/periods/:id': calWrite('PATCH', (id) => `/api/v1/calendar/periods/${id}`, async () => ({ url: `/api/v1/calendar/periods/${await calSemester(await calSession())}`, headers: { 'if-match': '"v0"' }, body: { name: 'Harmattan Semester' } }), 200, { name: 'Harmattan Semester' }, { name: 'x' }),
+  'DELETE /api/v1/calendar/periods/:id': calWrite('DELETE', (id) => `/api/v1/calendar/periods/${id}`, async () => ({ url: `/api/v1/calendar/periods/${await calSemester(await calSession())}`, headers: { 'if-match': '"v0"' } }), 204, {}),
+  'POST /api/v1/calendar/periods/:id/start': calWrite('POST', (id) => `/api/v1/calendar/periods/${id}/start`, async () => {
+    const s = await calSession();
+    await calSemester(s, 1);
+    const second = await calSemester(s, 2);
+    await calSchedule(s.id);
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/sessions/${s.id}/activate`, cookie: await calStepUp(), headers: { 'if-match': '"v1"' } }), 200);
+    return { url: `/api/v1/calendar/periods/${second}/start`, headers: { 'if-match': '"v0"' }, stepUp: true };
+  }, 200, { number: 2, status: 'ACTIVE' }),
+  'POST /api/v1/calendar/sessions/:id/windows': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/windows`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/sessions/${s.id}/windows`, headers: { 'idempotency-key': randomUUID() }, body: { typeKey: 'clearance', opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-20` } };
+  }, 201, { typeKey: 'clearance', state: 'UPCOMING' }, { typeKey: 'clearance', opensOn: '2900-10-01', closesOn: '2900-10-20' }),
+  'GET /api/v1/calendar/windows/:id': ownRead(() => `/api/v1/calendar/windows/${cal.window}`, '/api/v1/calendar/windows/:id', () => ({ id: cal.window, canManage: true })),
+  'PATCH /api/v1/calendar/windows/:id': calWrite('PATCH', (id) => `/api/v1/calendar/windows/${id}`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/windows/${await calWindow(s)}`, headers: { 'if-match': '"v0"' }, body: { closesOn: `${String(s.year)}-10-25` } };
+  }, 200, { state: 'UPCOMING' }, { closesOn: '2900-10-25' }),
+  'DELETE /api/v1/calendar/windows/:id': calWrite('DELETE', (id) => `/api/v1/calendar/windows/${id}`, async () => ({ url: `/api/v1/calendar/windows/${await calWindow(await calSession())}`, headers: { 'if-match': '"v0"' } }), 204, {}),
+  'POST /api/v1/calendar/windows/:id/close': calWrite('POST', (id) => `/api/v1/calendar/windows/${id}/close`, async () => {
+    // A window type of its own each time, in the session spanning today: open now, so it can be closed.
+    const key = `swclose_${run.toLowerCase()}_${String(++cal.n)}`;
+    expectStatus(await send({ method: 'PUT', host: A, url: `/api/v1/calendar/window-types/${key}`, cookie: calA.session, body: { name: 'Sweep close', status: 'ACTIVE' }, headers: { 'if-match': '"v0"' } }), 200);
+    const id = await made(`/api/v1/calendar/sessions/${cal.now}/windows`, calA.session, { typeKey: key, opensOn: lagosDayNow(-1), closesOn: lagosDayNow(5) });
+    return { url: `/api/v1/calendar/windows/${id}/close`, headers: { 'if-match': '"v0"' }, body: { reason: 'Closed by the sweep' }, stepUp: true };
+  }, 200, { state: 'CLOSED' }, { reason: 'x' }),
+  'POST /api/v1/calendar/windows/:id/overrides': calWrite('POST', (id) => `/api/v1/calendar/windows/${id}/overrides`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/windows/${await calWindow(s)}/overrides`, headers: { 'if-match': '"v0"' }, body: { unitId: org.sci, opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-22`, reason: 'Faculty request' } };
+  }, 200, { overrides: 1 }, { unitId: randomUUID(), opensOn: '2900-10-01', closesOn: '2900-10-22', reason: 'x' }),
+  'POST /api/v1/calendar/overrides/:id/remove': calWrite('POST', (id) => `/api/v1/calendar/overrides/${id}/remove`, async () => {
+    const s = await calSession();
+    const w = await calWindow(s);
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/windows/${w}/overrides`, cookie: calA.session, body: { unitId: org.sci, opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-22`, reason: 'Faculty request' }, headers: { 'if-match': '"v0"' } }), 200);
+    const o = (await db('A').calendarWindowOverride.findFirstOrThrow({ where: { windowId: w }, select: { id: true } })).id;
+    return { url: `/api/v1/calendar/overrides/${o}/remove`, headers: { 'if-match': '"v1"' }, body: {} };
+  }, 200, { overrides: 0 }, {}),
+  'GET /api/v1/calendar/windows/:id/applies': ownRead(() => `/api/v1/calendar/windows/${cal.window}/applies?programmeId=${cat.programme}`, '/api/v1/calendar/windows/:id/applies', () => ({ decidedBy: { kind: 'WINDOW' } }), true),
+  'GET /api/v1/calendar/applies': ownRead(() => `/api/v1/calendar/applies?programmeId=${cat.programme}`, '/api/v1/calendar/applies', () => ({}), true),
+
   // Synthetic negative controls (RS8). Registered only in this test app.
   'GET /api/v1/__test/leaky-user/:id': { auth: 'session', classes: ['resource'], control: true },
   'GET /api/v1/__test/leaky-users': { auth: 'session', classes: ['collection'], control: true },
@@ -2707,6 +2843,16 @@ beforeAll(async () => {
   cat.bsc = (await db('A').qualification.findUniqueOrThrow(keyed('A', 'bsc'))).id;
   cat.utme = (await db('A').entryMode.findUniqueOrThrow(keyed('A', 'utme'))).id;
   cat.programme = await sweepProgramme();
+  // Spec 0049: the calendar's Registrar, a session and window of its own, and a session spanning today.
+  calA = await mfaPerson('A', 'REGISTRAR');
+  const calFixture = await calSession();
+  cal.session = calFixture.id;
+  cal.window = await calWindow(calFixture);
+  {
+    const [y = 2026, m = 1] = lagosToday(new Date()).split('-').map(Number);
+    const first = m >= 9 ? y : y - 1;
+    cal.now = await made('/api/v1/calendar/sessions', calA.session, { name: `${String(first)}/${String(first + 1)}`, startDay: `${String(first)}-09-01`, endDay: `${String(first + 1)}-08-31` });
+  }
   cat.record = await sweepRecord(cat.programme);
   // B's seeded school: its departments' owner, and an academic unit itself.
   const nd = (await db('B').qualification.findUniqueOrThrow(keyed('B', 'nd'))).id;
@@ -2974,6 +3120,27 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'POST /api/v1/curricula/:id/reject': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/publish': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/regulator-decisions': { role: 'REGISTRAR', body: { regulator: 'nuc', outcome: 'APPROVED', decidedOn: '2026-01-15' } },
+    // Spec 0049: the calendar.
+    'PUT /api/v1/calendar/period-types/:key': { role: 'REGISTRAR', body: { name: 'x', status: 'ACTIVE' }, headers: { 'if-match': '"v0"' } },
+    'PUT /api/v1/calendar/window-types/:key': { role: 'REGISTRAR', body: { name: 'x', status: 'ACTIVE' }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/calendar/sessions/:id': { role: 'REGISTRAR' },
+    'PATCH /api/v1/calendar/sessions/:id': { role: 'REGISTRAR', body: { endDay: '2901-08-30' }, headers: { 'if-match': '"v0"' } },
+    'DELETE /api/v1/calendar/sessions/:id': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/schedule': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/activate': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/archive': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/periods': { role: 'REGISTRAR', body: { typeKey: 'semester', number: 1, name: 'x', startDay: '2900-09-01', endDay: '2901-01-31' } },
+    'PATCH /api/v1/calendar/periods/:id': { role: 'REGISTRAR', body: { name: 'x' }, headers: { 'if-match': '"v0"' } },
+    'DELETE /api/v1/calendar/periods/:id': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/periods/:id/start': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/windows': { role: 'REGISTRAR', body: { typeKey: 'clearance', opensOn: '2900-10-01', closesOn: '2900-10-20' }, headers: { 'idempotency-key': randomUUID() } },
+    'GET /api/v1/calendar/windows/:id': { role: 'REGISTRAR' },
+    'PATCH /api/v1/calendar/windows/:id': { role: 'REGISTRAR', body: { closesOn: '2900-10-25' }, headers: { 'if-match': '"v0"' } },
+    'DELETE /api/v1/calendar/windows/:id': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/windows/:id/close': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/windows/:id/overrides': { role: 'REGISTRAR', body: { unitId: randomUUID(), opensOn: '2900-10-01', closesOn: '2900-10-22', reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/overrides/:id/remove': { role: 'REGISTRAR', body: {}, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/calendar/windows/:id/applies': { role: 'REGISTRAR' },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 

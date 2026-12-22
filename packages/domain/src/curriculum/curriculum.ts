@@ -128,8 +128,8 @@ export function versionFor<T extends PublishedVersion>(published: readonly T[], 
 }
 
 /**
- * Q25: the cohort being admitted on a day (`YYYY-MM-DD`), for "the version new students get now". A session is taken to
- * begin in September `[VERIFY]` until S6 makes sessions and this reads the active one.
+ * Q25: the cohort being admitted on a day (`YYYY-MM-DD`), for "the version new students get now", when the institution has
+ * no active session (spec 0049 Q5: otherwise it's the active one). A session is taken to begin in September `[VERIFY]`.
  */
 export function admissionSessionOn(day: string): string {
   const year = Number(day.slice(0, 4));

@@ -39,6 +39,14 @@ const TENANT_TABLES = [
   'staff_grade',
   'employment_type',
   'employment_status',
+  // Spec 0049: the calendar, before the units and programmes its overrides name; the history first.
+  'calendar_window_change',
+  'calendar_window_override',
+  'calendar_window',
+  'academic_period',
+  'academic_session',
+  'calendar_window_type',
+  'calendar_period_type',
   // Spec 0048: curricula, before the courses and programmes they name; the chain. Documents first: they hold files.
   'curriculum_document',
   'curriculum_decision',

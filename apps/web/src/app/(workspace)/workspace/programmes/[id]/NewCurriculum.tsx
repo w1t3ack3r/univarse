@@ -7,13 +7,14 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { client, unwrap } from '@/lib/client-api';
 import { admittingNow, sessionProblem, type VersionRow } from '../../curricula/words';
+import { currentSession, NO_SESSIONS, type InstitutionSessions } from '../../calendar/sessions';
 import { Frame, text, useAction } from '../../task';
 
 /**
  * Spec 0048 Q3, Q7: a new curriculum for a cohort, empty (the programme's levels, ready to fill) or made from one of its
  * versions. Either way it's a draft; the API decides who may.
  */
-export function NewCurriculum({ programmeId, versions }: { programmeId: string; versions: readonly VersionRow[] }) {
+export function NewCurriculum({ programmeId, versions, own = NO_SESSIONS }: { programmeId: string; versions: readonly VersionRow[]; own?: InstitutionSessions }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function NewCurriculum({ programmeId, versions }: { programmeId: string; 
         }}
       >
         <div className="task__grid">
-          <TextField label="First cohort" name="cohort" defaultValue={admittingNow()} maxLength={9} required hint="It applies to the students admitted in this session, and after, until a newer one." />
+          <TextField label="First cohort" name="cohort" defaultValue={currentSession(own, admittingNow())} maxLength={9} required hint="It applies to the students admitted in this session, and after, until a newer one." />
           <TextField label="Label (optional)" name="label" maxLength={20} hint="Left empty, the next free one for that year, such as 2025.1." />
         </div>
         <fieldset className="pactions__checks">

@@ -561,6 +561,7 @@ describe('[6][7] the PROGRAMME scope and the coordinator (Q22 to Q26)', () => {
     expect([me.permissions, me.unitPermissions]).toEqual([[], []]);
     // Spec 0048 Q23: and their programme's curricula.
     expect(me.programmePermissions).toEqual([
+      'calendar.view',
       'catalogue.accreditation.view',
       'catalogue.course.view',
       'catalogue.programme.view',

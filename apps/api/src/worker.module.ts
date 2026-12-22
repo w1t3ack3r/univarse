@@ -42,7 +42,7 @@ import { PolicyService } from './modules/identity/policy.js';
 import { CoursesImporter } from './modules/catalogue/courses.importer.js';
 import { CatalogueDirectory } from './modules/catalogue/programme-directory.js';
 import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js';
-import { InstitutionProfileReader } from './modules/profiles/profile-reader.js';
+import { CalendarDirectory } from './modules/calendar/calendar-directory.js';
 import { CoursesService } from './modules/catalogue/courses.service.js';
 import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
 import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
@@ -172,7 +172,7 @@ export class WorkerModule {
         CoursesImporter,
         // Spec 0048 Q24: the curriculum importer's commit (Academics), through the catalogue's directory (ADR-041).
         CatalogueDirectory,
-        InstitutionProfileReader,
+        CalendarDirectory,
         CurriculumImporter,
         ImportMirror,
         ImportRunner,

@@ -262,7 +262,8 @@ describe('[OA5][OA6] authentication, step-up, CSRF and path parameters as enforc
     // Spec 0047 Q7, Q10, Q23: a programme's owner, status and locked code (explicit); accreditation and the academic lists
     // (stepUp-flagged permissions), as is deciding an equivalence.
     // Spec 0048 PR B: deciding a curriculum's stage, publishing one, and changing its approval chain (stepUp-flagged).
-    expect(ids((o) => o['x-step-up'] === true)).toEqual(['addGovernanceMember', 'approveCurriculum', 'approveEquivalence', 'archiveOrgUnit', 'cancelAppointment', 'changeOrgUnitCode', 'changeProgrammeCode', 'changeProgrammeOwner', 'changeProgrammeStatus', 'commitImport', 'correctContact', 'createGovernanceBody', 'disableTotp', 'downloadExport', 'endAppointment', 'endGovernanceMember', 'extendAppointment', 'grantStaffRole', 'inviteStaff', 'inviteStaffBulk', 'listExports', 'makeAppointment', 'moveOrgUnit', 'productsOverview', 'publishCurriculum', 'putCurriculumChain', 'recordAccreditation', 'regenerateRecoveryCodes', 'rejectCurriculum', 'rejectEquivalence', 'requestContactChange', 'requestExport', 'returnCurriculum', 'revokeStaffRole', 'saveCourseLevel', 'saveCourseTag', 'saveEntryMode', 'saveOffice', 'saveQualification', 'saveStaffCatalogueEntry', 'saveTeachingSubject', 'saveUnitType', 'setProductEnabled', 'updateGovernanceBody', 'voidAccreditation']);
+    // Spec 0049: activating a session, starting a semester, and closing an open window (@RequireStepUp).
+    expect(ids((o) => o['x-step-up'] === true)).toEqual(['activateSession', 'addGovernanceMember', 'approveCurriculum', 'approveEquivalence', 'archiveOrgUnit', 'cancelAppointment', 'changeOrgUnitCode', 'changeProgrammeCode', 'changeProgrammeOwner', 'changeProgrammeStatus', 'closeWindow', 'commitImport', 'correctContact', 'createGovernanceBody', 'disableTotp', 'downloadExport', 'endAppointment', 'endGovernanceMember', 'extendAppointment', 'grantStaffRole', 'inviteStaff', 'inviteStaffBulk', 'listExports', 'makeAppointment', 'moveOrgUnit', 'productsOverview', 'publishCurriculum', 'putCurriculumChain', 'recordAccreditation', 'regenerateRecoveryCodes', 'rejectCurriculum', 'rejectEquivalence', 'requestContactChange', 'requestExport', 'returnCurriculum', 'revokeStaffRole', 'saveCourseLevel', 'saveCourseTag', 'saveEntryMode', 'saveOffice', 'saveQualification', 'saveStaffCatalogueEntry', 'saveTeachingSubject', 'saveUnitType', 'setProductEnabled', 'startPeriod', 'updateGovernanceBody', 'voidAccreditation']);
   });
 
   it('[OA5] enrolment-only sessions are allowed exactly where @AllowRestricted is (spec 0001 M15′)', () => {
@@ -363,7 +364,7 @@ describe('[OA4] every response, including every error', () => {
 describe('[OA5][OA6] headers, cookies, ETags, binary and empty responses', () => {
   it('[OA6] 204 responses document no content', () => {
     for (const { op } of ops) expect(responses(op)['204']?.content, op.operationId).toBeUndefined();
-    expect(ids((o) => '204' in responses(o))).toEqual(['confirmActivation', 'confirmContactChange', 'confirmContactCorrection', 'confirmPasswordReset', 'deleteCurriculum', 'deleteFile', 'deleteImportMapping', 'dismissNotice', 'logout', 'undoContactChange']);
+    expect(ids((o) => '204' in responses(o))).toEqual(['confirmActivation', 'confirmContactChange', 'confirmContactCorrection', 'confirmPasswordReset', 'deleteCurriculum', 'deleteFile', 'deleteImportMapping', 'deletePeriod', 'deleteSession', 'deleteWindow', 'dismissNotice', 'logout', 'undoContactChange']);
   });
 
   it('[OA6] the download is binary: PDF, PNG or JPEG, attachment, verified length, sandboxed', () => {

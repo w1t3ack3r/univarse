@@ -33,12 +33,12 @@ import { ShardRegistry } from '../../shared/db/db.module.js';
 import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import { stale } from '../../shared/http/etag.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
+import { CalendarDirectory, type SpecialPeriodType } from '../calendar/calendar-directory.js';
 import { CatalogueDirectory, type CourseFacts, type CurriculumProgramme } from '../catalogue/programme-directory.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { holds } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
-import { InstitutionProfileReader, type NamedEntry } from '../profiles/profile-reader.js';
 import { ReviewReader, type ReviewContext } from './review-reader.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { insertVersion, labelFor, labelTaken, writeContents } from './curriculum-store.js';
@@ -172,15 +172,21 @@ function lowerIds(c: Condition): Condition {
   }
 }
 
+/** The special period types a version's contents name: they stay its own even once archived (spec 0049 Q8). */
+const specialsIn = (v: Loaded): string[] => {
+  const c = contentsOf(v);
+  return [...new Set([...c.entries, ...c.groups, ...c.requirements].flatMap((x) => (x.period.special === undefined ? [] : [x.period.special])))];
+};
+
 @Injectable()
 export class CurriculaService {
   constructor(
     private readonly shards: ShardRegistry,
     private readonly audit: AuditWriter,
     private readonly catalogue: CatalogueDirectory,
-    private readonly profile: InstitutionProfileReader,
     private readonly settings: SettingsService,
     private readonly reviews: ReviewReader,
+    private readonly calendar: CalendarDirectory,
   ) {}
 
   // ─── Reading
@@ -342,7 +348,7 @@ export class CurriculaService {
   async putContents(tenant: TenantContext, actor: Actor, id: string, expected: number, body: ContentsInput, meta: SessionMeta) {
     return this.change(tenant, actor, id, expected, async (tx, v, p) => {
       const contents = contentsFrom(body);
-      check(contentsProblem(contents, { levels: p.levels.length, periodTypes: (await this.profile.specialPeriodTypes(tx)).map((t) => t.key), optionIds: new Set(p.options.map((o) => o.id)) }));
+      check(contentsProblem(contents, { levels: p.levels.length, periodTypes: (await this.calendar.specialPeriodTypes(tx, specialsIn(v))).map((t) => t.key), optionIds: new Set(p.options.map((o) => o.id)) }));
       const named = coursesNamed(contents);
       if ((await this.catalogue.courses(tx, named)).size !== named.length) throw notFound('curriculum.course_not_found');
       await writeContents(tx, tenant.tenantId, v.id, contents);
@@ -429,11 +435,11 @@ export class CurriculaService {
 
   /** Q15: the version's checks against the catalogue and the institution as they are now. */
   async checksIn(tx: TenantTx, tenant: TenantContext, v: Loaded, p: CurriculumProgramme): Promise<CheckResult> {
-    const [facts, periodTypes] = await Promise.all([this.facts(tx, [v]), this.profile.specialPeriodTypes(tx)]);
+    const [facts, periodTypes] = await Promise.all([this.facts(tx, [v]), this.calendar.specialPeriodTypes(tx, specialsIn(v))]);
     return this.checksOf(tenant, v, p, facts, periodTypes);
   }
 
-  private async checksOf(tenant: TenantContext, v: Loaded, p: CurriculumProgramme, facts: ReadonlyMap<string, CourseFacts>, periodTypes: readonly NamedEntry[]): Promise<CheckResult> {
+  private async checksOf(tenant: TenantContext, v: Loaded, p: CurriculumProgramme, facts: ReadonlyMap<string, CourseFacts>, periodTypes: readonly SpecialPeriodType[]): Promise<CheckResult> {
     return curriculumChecks(
       contentsOf(v),
       {
@@ -488,7 +494,8 @@ export class CurriculaService {
   /** Q25: for each programme, the published version new students are admitted to today, by id. */
   private async currentOf(tx: TenantTx, programmeIds: readonly string[]): Promise<Set<string>> {
     const published = await tx.curriculumVersion.findMany({ where: { programmeId: { in: [...programmeIds] }, status: 'PUBLISHED' }, select: { id: true, programmeId: true, cohort: true } });
-    const cohort = admissionSessionOn(lagosToday(new Date()));
+    // Spec 0049 Q5: the active session where the institution has one; only otherwise the September guess.
+    const cohort = (await this.calendar.activeSessionName(tx)) ?? admissionSessionOn(lagosToday(new Date()));
     const current = new Set<string>();
     for (const programmeId of programmeIds) {
       const v = versionFor(
@@ -544,7 +551,7 @@ export class CurriculaService {
     const { review, regulatorDecisions, reviewCan } = await this.reviews.block(tx, actor, v, ctx, prepare);
     const [facts, periodTypes, current, sources, creator] = await Promise.all([
       this.facts(tx, [v]),
-      this.profile.specialPeriodTypes(tx),
+      this.calendar.specialPeriodTypes(tx, specialsIn(v)),
       this.currentOf(tx, [p.id]),
       this.sources(tx, [v]),
       prepare ? tx.userAccount.findUnique({ where: { id: v.createdById }, select: { id: true, displayName: true } }) : null,
@@ -558,7 +565,7 @@ export class CurriculaService {
       ...this.summary(v, p, current, sources),
       notes: v.notes,
       levels: p.levels.map((l) => ({ position: l.position, label: l.label })),
-      periodTypes: periodTypes.map((t: NamedEntry) => ({ key: t.key, name: t.name })),
+      periodTypes: periodTypes.map((t: SpecialPeriodType) => ({ key: t.key, name: t.name })),
       options: p.options.map((o) => ({ id: o.id, name: o.name })),
       regulators: p.regulators.map((key) => ({ key, name: (REGULATOR_NAMES as Readonly<Record<string, string>>)[key] ?? key.toUpperCase() })),
       entries: contents.entries.map((e) => ({ course: this.course(e.courseId, v, facts), level: e.level, period: e.period, kind: e.kind, group: e.group, optionIds: [...e.optionIds] })),

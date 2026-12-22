@@ -6,6 +6,7 @@ import { serverGet } from '@/lib/server-api';
 import { isUuid } from '../../programmes/words';
 import { pairWords } from '../../courses/words';
 import { EquivalenceStatus, Sides, Terms, Trail } from '../parts';
+import { institutionSessions } from '../../calendar/institution-sessions';
 import { EquivalenceActions } from './EquivalenceActions';
 import '../../worklist.css';
 import '../../programmes/catalogue.css';
@@ -49,7 +50,7 @@ export default async function EquivalencePage({ params }: { params: Promise<{ id
           <EquivalenceStatus e={e} />
         </div>
         <Sides e={e} />
-        <EquivalenceActions e={e} />
+        <EquivalenceActions e={e} own={await institutionSessions()} />
       </header>
 
       <div className="pgrid">

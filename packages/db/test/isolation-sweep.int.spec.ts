@@ -168,6 +168,22 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     course_equivalence_programme: (await tx.courseEquivalenceProgramme.create({ data: { ...between, programmeId: programme.id } })).id,
     course_equivalence_decision: (await tx.courseEquivalenceDecision.create({ data: { ...between, kind: 'APPROVAL', reason: 'Sweep', proposedById: userId } })).id,
   });
+  // Spec 0049: the calendar's types, a draft session with a semester, a window with an override for a unit and one for a
+  // programme, and its history.
+  const periodType = await tx.calendarPeriodType.upsert({ where: { tenantId_key: { tenantId, key: 'semester' } }, update: {}, create: { tenantId, key: 'semester', name: 'Semester', sortOrder: 0 } });
+  const windowType = await tx.calendarWindowType.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep window', sortOrder: 0 } });
+  const session = await tx.academicSession.create({ data: { tenantId, name: '2040/2041', startDay: new Date('2040-09-01'), endDay: new Date('2041-08-31'), createdById: userId } });
+  const window = await tx.calendarWindow.create({ data: { tenantId, sessionId: session.id, typeKey: windowType.key, opensAt: new Date('2040-10-01T00:00:00+01:00'), closesAt: new Date('2040-10-20T23:59:59+01:00'), createdById: userId } });
+  const timesAndReason = { opensAt: new Date('2040-10-01T00:00:00+01:00'), closesAt: new Date('2040-10-25T23:59:59+01:00'), reason: 'Sweep', createdById: userId };
+  Object.assign(rows, {
+    calendar_period_type: periodType.id,
+    calendar_window_type: windowType.id,
+    academic_session: session.id,
+    academic_period: (await tx.academicPeriod.create({ data: { tenantId, sessionId: session.id, typeKey: periodType.key, number: 1, name: 'First Semester', startDay: new Date('2040-09-01'), endDay: new Date('2041-01-31') } })).id,
+    calendar_window: window.id,
+    calendar_window_override: (await tx.calendarWindowOverride.create({ data: { tenantId, windowId: window.id, unitId: rootId, ...timesAndReason } })).id,
+    calendar_window_change: (await tx.calendarWindowChange.create({ data: { tenantId, windowId: window.id, kind: 'CREATED', newOpensAt: window.opensAt, newClosesAt: window.closesAt, byId: userId } })).id,
+  });
   // Spec 0048: a draft curriculum with one of everything; a rule's course and an elective's group are the version's own.
   const curriculum = await tx.curriculumVersion.create({ data: { tenantId, programmeId: programme.id, label: '2025.1', cohort: '2025/2026', createdById: userId } });
   const inVersion = { tenantId, versionId: curriculum.id };

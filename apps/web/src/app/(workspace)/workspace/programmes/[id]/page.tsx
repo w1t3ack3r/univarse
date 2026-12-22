@@ -1,4 +1,5 @@
 import { ArrowRight, ChevronRight } from '@univarse/ui';
+import { institutionSessions } from '../../calendar/institution-sessions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -248,7 +249,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
       </div>
 
       {curricula.status === 200 && curricula.data ? (
-        <Curricula programmeId={p.id} rows={curricula.data.data} more={curricula.data.page.nextCursor !== null} canStart={heldHere('curriculum.version.prepare') && p.status !== 'CLOSED'} />
+        <Curricula programmeId={p.id} rows={curricula.data.data} more={curricula.data.page.nextCursor !== null} canStart={heldHere('curriculum.version.prepare') && p.status !== 'CLOSED'} own={await institutionSessions()} />
       ) : null}
 
       <section className="uv-card pcard" aria-labelledby="history-title">

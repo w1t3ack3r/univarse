@@ -4,8 +4,8 @@
 // base, unit types, staff groups, academic lists and approval chain, and the same small tree.
 import { randomBytes } from 'node:crypto';
 import { keyProviderFrom, provisionTenantKey } from '@univarse/crypto';
-import { createPlatformClient, createTenantShardClient, projectApprovalChain, projectCatalogue, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx } from '@univarse/db';
-import { approvalChainProjection, catalogueProjection, staffProjection, TEMPLATES } from '@univarse/domain';
+import { createPlatformClient, createTenantShardClient, projectApprovalChain, projectCalendar, projectCatalogue, projectStaff, projectUnitTypes, seedTenantBase, withTenantTx } from '@univarse/db';
+import { approvalChainProjection, calendarProjection, catalogueProjection, staffProjection, TEMPLATES } from '@univarse/domain';
 import { loadConfig } from '../config/config.js';
 import { pruneTestTenants } from './tenant-cleanup.js';
 import { testTree } from './org-units.js';
@@ -60,6 +60,7 @@ export async function makeSweepInstitution(): Promise<SweepInstitution> {
       await projectStaff(tx, t.id, staffProjection(profile));
       await projectCatalogue(tx, t.id, catalogueProjection(profile));
       await projectApprovalChain(tx, t.id, approvalChainProjection(profile));
+      await projectCalendar(tx, t.id, calendarProjection(profile));
     });
     await testTree(shard, t.id, TREE, legalName);
     return { id: t.id, slug, host };

@@ -181,6 +181,30 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 - [12](../12-testing-strategy.md): the calendar and rollover tests, and J2.
 - [18](../18-roadmap.md): P2-S6.
 
+## Decisions made while building
+
+**PR A (approved by the owner on 2026-12-18):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A1 | **A session's days belong to its name:** it starts in either of its two years and ends by the end of the year after its second (`2025/2026` starts in 2025 or 2026, and ends by 31 December 2027). | A session delayed by a strike starts in its second year; one that starts outside both is a mistyped year. |
+| A2 | **A session only moves forward** (draft, scheduled, active, completed, archived): a scheduled one isn't taken back to draft. The database holds the moves. | Q3's lifecycle. Once scheduled, everyone sees it and its name is fixed; going back would hide what people have read. |
+| A3 | **The type routes are one per type:** `PUT /calendar/period-types/{key}` and `/window-types/{key}` (If-Match `"v0"` adds one), not one `PUT /calendar/types`. A window type may need a special period, never a semester, and what it needs is fixed once added. A type in use (a period in a session not yet ended) isn't archived; the semester type never is. | Unit types and the catalogue's lists already work this way (Q8). Changing what a window needs would leave windows without the period they need. |
+| A4 | **A window type that needs a period the institution has no type for is left out of the projection.** | Its foreign key would refuse it; an institution adds the period type first. |
+| A5 | **A window is kept once it, or any of its overrides, has opened:** it's closed, not deleted. The database refuses the deletion of an opened window too. | T44: a window students may have acted on stays in the record, with its history. |
+| A6 | **Closing a window now sets its close to the instant before now,** so it's closed from that moment. | A window is open up to and including its closing instant (Q9); closing it at "now" would leave it open for that instant. |
+| A7 | **Overrides: `POST /calendar/windows/{id}/overrides`** sets one (a unit's or a programme's; set again, it changes), and **`POST /calendar/overrides/{id}/remove`** removes one with an optional reason, instead of `PUT`/`DELETE …/overrides/{scope}`. Both are guarded by the window's ETag. Step-up is needed once the window, the override or its new times have opened. | A removal carries a reason, which a `DELETE` body shouldn't. One ETag on the window keeps two overrides changed at once from both winning. |
+| A8 | **An override is for a unit that isn't archived,** or a programme. | An archived unit has no programmes under it to apply to. |
+| A9 | **A programme's windows in a session:** `GET /calendar/applies?programmeId=&sessionId=` answers every window with what decided it (the active session by default), beside the one-window route. The one-window route finds the window before reading its query. | A programme's page (PR C) shows all its windows in one call. The path's 404 comes first, as for every route (spec 0011 OA2). |
+| A10 | **`calendar.view` is every role's** (on the list every role holds, beside the own-files permissions), applicants included. | Q21's "every role": when the application window closes is an applicant's business too. |
+| A11 | **"Current" from the active session is also offered on the screens:** where a session is chosen (a curriculum's cohort, an equivalence's sessions), the institution's scheduled and later sessions come first, then the guessed ones it doesn't have; the default is the active session. | Q5. Drafts aren't offered: they aren't anyone's to choose yet. |
+
+**Added to PR A after that approval (approved by the owner on 2026-12-20):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A12 | **The curricula read the special period types from the calendar's table** (Q8, acceptance 5), and the profile snapshot's reader is gone. **An archived type** isn't offered to a new curriculum and can't be used in one; a version that already names it keeps it, by its name today. | PR A was first opened still reading the snapshot, so a type the Registry added or renamed wouldn't have reached the curricula. The calendar is Core and can't see which curricula (Academics) name a type, so it can't refuse the archiving; keeping the type where it's named means archiving never breaks a draft. |
+
 ## Out of scope
 
 - A public academic calendar page (Phase 3's public pages).
