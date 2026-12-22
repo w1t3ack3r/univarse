@@ -205,7 +205,7 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 | --- | --- | --- |
 | A12 | **The curricula read the special period types from the calendar's table** (Q8, acceptance 5), and the profile snapshot's reader is gone. **An archived type** isn't offered to a new curriculum and can't be used in one; a version that already names it keeps it, by its name today. | PR A was first opened still reading the snapshot, so a type the Registry added or renamed wouldn't have reached the curricula. The calendar is Core and can't see which curricula (Academics) name a type, so it can't refuse the archiving; keeping the type where it's named means archiving never breaks a draft. |
 
-**PR B, for the owner's approval:**
+**PR B (approved by the owner on 2026-12-22):**
 
 | # | Decision | Why |
 | --- | --- | --- |
