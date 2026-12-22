@@ -3,7 +3,7 @@
 // the pause before activation (Q18, Q19); confirming the activation (step-up, the digest of what activating does now) lets
 // the worker finish. One open run per institution, which the database holds too (T50). Every step is audited.
 import { Injectable } from '@nestjs/common';
-import type { TenantTx } from '@univarse/db';
+import type { TenantModels, TenantTx } from '@univarse/db';
 import { ROLLOVER_OPEN, type RolloverStatus, type StructureReport } from '@univarse/domain';
 import type { ActivationPlanView, ConfirmRolloverBody, PreparePlanView, RolloverRow, RolloverView, StartRolloverBody, StructureReportView } from '@univarse/contracts';
 import type { z } from 'zod';
@@ -92,7 +92,7 @@ export class RolloverService {
           tenantId: tenant.tenantId,
           sourceSessionId: p.source?.id ?? null,
           targetName: p.stored.activation.activates,
-          plan: p.stored,
+          plan: p.stored as unknown as TenantModels.Prisma.InputJsonValue,
           planDigest: p.digest,
           creationKey,
           startedById: actor.userId,

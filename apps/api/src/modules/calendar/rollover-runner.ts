@@ -10,7 +10,7 @@
 // a later pass can't finish, and no operation ever runs twice. Logs carry ids and codes only.
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { PlatformClient, TenantTx } from '@univarse/db';
+import type { PlatformClient, TenantModels, TenantTx } from '@univarse/db';
 import { APP_CONFIG, type AppConfig } from '../../config/config.js';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/db.module.js';
@@ -129,7 +129,7 @@ export class RolloverRunner {
       if ((active?.id ?? null) !== run.sourceSessionId) throw new Stop('calendar.rollover.source_changed', true);
       const actor = await this.runner(tx, t.id, run.runnerId);
       const result = await op.run(tx, { tenantId: t.id, runId: id, targetName: run.targetName, targetId: run.targetSessionId, actor, now });
-      await tx.rolloverOperation.update({ where: { tenantId_runId_key: { tenantId: t.id, runId: id, key: op.key } }, data: { status: 'DONE', result: result, doneAt: now } });
+      await tx.rolloverOperation.update({ where: { tenantId_runId_key: { tenantId: t.id, runId: id, key: op.key } }, data: { status: 'DONE', result: result as TenantModels.Prisma.InputJsonValue, doneAt: now } });
       await this.audit.write(tx, t.id, { actorType: 'USER', actorId: actor.userId, action: 'calendar.rollover.operation_done', entityType: 'rollover_run', entityId: id, after: { operation: op.key, result } });
       return true;
     });
