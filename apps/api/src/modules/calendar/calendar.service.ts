@@ -252,8 +252,8 @@ export class CalendarService {
     });
   }
 
-  /** Q6's activation, shared with the rollover (spec 0049 PR B). `s` is held. */
-  async activate(tx: Tx, tenantId: string, actor: Actor, s: { id: string; name: string }, now: Date, meta: SessionMeta): Promise<void> {
+  /** Q6's activation, shared with the rollover's worker (spec 0049 PR B; `meta` undefined there). `s` is held. */
+  async activate(tx: Tx, tenantId: string, actor: Actor, s: { id: string; name: string }, now: Date, meta: SessionMeta | undefined): Promise<void> {
     const periods = await tx.academicPeriod.findMany({ where: { sessionId: s.id }, select: { id: true, typeKey: true, number: true } });
     const first = firstSemester(periods.map((p) => ({ ...p, kind: p.typeKey === SEMESTER_TYPE ? 'SEMESTER' : p.typeKey })));
     if (!first) throw problem(422, 'calendar.session.no_semester', 'Add at least one semester before making the session active.');
@@ -643,7 +643,7 @@ export class CalendarService {
     await tx.calendarWindowChange.create({ data: { tenantId, byId: actor.userId, ...c } });
   }
 
-  private async record(tx: Tx, tenantId: string, actor: Actor, action: string, entityType: string, entityId: string, before: object | null, after: object, meta: SessionMeta, reason: string | null = null): Promise<void> {
+  private async record(tx: Tx, tenantId: string, actor: Actor, action: string, entityType: string, entityId: string, before: object | null, after: object, meta: SessionMeta | undefined, reason: string | null = null): Promise<void> {
     await this.audit.write(tx, tenantId, { actorType: 'USER', actorId: actor.userId, action, entityType, entityId, ...(before ? { before } : {}), after, reason, ...SessionService.auditMeta(meta) });
   }
 }

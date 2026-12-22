@@ -129,6 +129,8 @@ const schema = z.object({
   EXPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(15_000),
   /** Spec 0043: how often the worker reads, checks, commits, mirrors and expires imports; 0 turns it off. */
   IMPORT_INTERVAL_MS: z.coerce.number().int().min(0).default(2_000),
+  /** Spec 0049 Q19: how often the worker runs the rollover's confirmed operations; 0 turns it off. */
+  ROLLOVER_INTERVAL_MS: z.coerce.number().int().min(0).default(2_000),
   /**
    * Spec 0044 Q24, B12: about how many rows a batched commit writes in one transaction (whole groups, so a batch may run over).
    * A batch has a transaction's 10 seconds (it may encrypt, so it keeps that limit: spec 0020 D15), and the institution's other

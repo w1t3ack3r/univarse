@@ -42,6 +42,11 @@ export class ProgrammeDirectory {
     if (!p) throw notFound(missing);
     return { id: p.id, name: p.name, unitPath: p.owner.path.split('/').filter((x) => x !== '') };
   }
+
+  /** Spec 0049 Q16: the programmes admitting students (ACTIVE), by name, for the rollover's structure report. */
+  async active(tx: TenantTx): Promise<{ readonly id: string; readonly name: string; readonly code: string | null }[]> {
+    return tx.programme.findMany({ where: { status: 'ACTIVE' }, orderBy: [{ name: 'asc' }, { id: 'asc' }], select: { id: true, name: true, code: true } });
+  }
 }
 
 /** Spec 0048: a programme as its curriculum is checked against it (the qualification's levels, its options, its units). */

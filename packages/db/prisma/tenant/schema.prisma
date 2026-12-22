@@ -2347,8 +2347,10 @@ model AcademicSession {
   updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   version       Int                   @default(0)
 
-  periods AcademicPeriod[]
-  windows CalendarWindow[]
+  periods         AcademicPeriod[]
+  windows         CalendarWindow[]
+  rolloverSources RolloverRun[]    @relation("RolloverSource")
+  rolloverTargets RolloverRun[]    @relation("RolloverTarget")
 
   @@unique([tenantId, id])
   @@unique([tenantId, name])
@@ -2454,4 +2456,88 @@ model CalendarWindowChange {
   @@unique([tenantId, id])
   @@index([tenantId, windowId, at])
   @@map("calendar_window_change")
+}
+
+/// Spec 0049 Q15: a rollover run's state. A dry run holds nothing; CONFIRMED to PARTIAL hold the institution's one open run.
+enum RolloverStatus {
+  DRY_RUN
+  CONFIRMED
+  RUNNING
+  AWAITING_ACTIVATION
+  DONE
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum RolloverOperationStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+/// Spec 0049 Q15–Q19: a move from the active session (the source) to the next (the target, by name until it exists). The
+/// dry run's plan is kept, with its digest: confirming checks the plan hasn't changed since. One open run per institution;
+/// the worker runs it under a lease, as the confirmer (then the person who confirmed the activation).
+model RolloverRun {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  sourceSessionId  String?        @map("source_session_id") @db.Uuid
+  targetName       String         @map("target_name")
+  targetSessionId  String?        @map("target_session_id") @db.Uuid
+  status           RolloverStatus @default(DRY_RUN)
+  /// Q17: the dry run's report (counts, dates and names only: nothing personal).
+  plan             Json
+  planDigest       String         @map("plan_digest")
+  creationKey      String?        @map("creation_key") @db.Uuid
+  startedById      String         @map("started_by_id") @db.Uuid
+  confirmKey       String?        @map("confirm_key") @db.Uuid
+  confirmedById    String?        @map("confirmed_by_id") @db.Uuid
+  confirmedAt      DateTime?      @map("confirmed_at") @db.Timestamptz(3)
+  /// Whose permission the worker checks as it runs: the confirmer, then the person who confirmed the activation.
+  runnerId         String?        @map("runner_id") @db.Uuid
+  activationById   String?        @map("activation_by_id") @db.Uuid
+  activationAt     DateTime?      @map("activation_at") @db.Timestamptz(3)
+  activationDigest String?        @map("activation_digest")
+  endedAt          DateTime?      @map("ended_at") @db.Timestamptz(3)
+  failure          String?
+  failedOperation  String?        @map("failed_operation")
+  leaseToken       String?        @map("lease_token") @db.Uuid
+  leaseUntil       DateTime?      @map("lease_until") @db.Timestamptz(3)
+  attempts         Int            @default(0)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int            @default(0)
+
+  source     AcademicSession?    @relation("RolloverSource", fields: [tenantId, sourceSessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  target     AcademicSession?    @relation("RolloverTarget", fields: [tenantId, targetSessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  operations RolloverOperation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@unique([tenantId, confirmKey])
+  @@index([tenantId, status])
+  @@map("rollover_run")
+}
+
+/// Spec 0049 Q19: one operation of a run, in its place. Done is final: a resumed run starts at the first not done.
+model RolloverOperation {
+  id        String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String                  @map("tenant_id") @db.Uuid
+  runId     String                  @map("run_id") @db.Uuid
+  position  Int
+  key       String
+  status    RolloverOperationStatus @default(PENDING)
+  result    Json?
+  failure   String?
+  doneAt    DateTime?               @map("done_at") @db.Timestamptz(3)
+  createdAt DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  run RolloverRun @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, runId, key])
+  @@unique([tenantId, runId, position])
+  @@map("rollover_operation")
 }

@@ -511,6 +511,25 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       SELECT id::text, tenant_id::text, window_id::text, override_id::text, kind::text, unit_id::text, programme_id::text, old_opens_at, old_closes_at, new_opens_at, new_closes_at, reason, by_id::text, at
       FROM calendar_window_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
+  {
+    // Spec 0049 PR B: the rollover's runs, their dry runs and who confirmed what. A worker's claim and the requests' keys
+    // are meaningless outside the API.
+    table: 'rollover_run',
+    columns: ['id', 'tenant_id', 'source_session_id', 'target_name', 'target_session_id', 'status', 'plan', 'plan_digest', 'started_by_id', 'confirmed_by_id', 'confirmed_at', 'runner_id', 'activation_by_id', 'activation_at', 'activation_digest', 'ended_at', 'failure', 'failed_operation', 'lease_until', 'attempts', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing', confirm_key: 'plumbing', lease_token: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, source_session_id::text, target_name, target_session_id::text, status::text, plan, plan_digest, started_by_id::text, confirmed_by_id::text, confirmed_at,
+        runner_id::text, activation_by_id::text, activation_at, activation_digest, ended_at, failure, failed_operation, lease_until, attempts, created_at, updated_at, version
+      FROM rollover_run WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'rollover_operation',
+    columns: ['id', 'tenant_id', 'run_id', 'position', 'key', 'status', 'result', 'failure', 'done_at', 'created_at', 'updated_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, run_id::text, position, key, status::text, result, failure, done_at, created_at, updated_at
+      FROM rollover_operation WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
   // Spec 0048: curricula, Academics'.
   {
     table: 'curriculum_version',

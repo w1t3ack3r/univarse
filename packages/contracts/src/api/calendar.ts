@@ -201,6 +201,94 @@ export const AppliedWindow = z
   .strict();
 export const ProgrammeWindows = z.object({ session: SessionRow.nullable(), data: z.array(AppliedWindow) }).strict();
 
+// ─── The rollover (Q15–Q19, PR B)
+
+export const RolloverStatus = z.enum(['DRY_RUN', 'CONFIRMED', 'RUNNING', 'AWAITING_ACTIVATION', 'DONE', 'PARTIAL', 'FAILED', 'CANCELLED']);
+const Digest = z.string().regex(/^[0-9a-f]{64}$/).meta({ description: 'The plan’s digest, as the run showed it: confirming refuses a plan that has changed since.' });
+
+export const StartRolloverBody = z.object({ targetName: Session.meta({ description: 'The session to move to: the one after the active session, or one set up by hand that hasn’t started.' }) }).strict();
+export const ConfirmRolloverBody = z.object({ planDigest: Digest }).strict();
+
+const PeriodKeyView = z.object({ kind: z.string(), number: z.number().int().nullable(), name: z.string() }).strict();
+const Skipped = z.object({ what: z.string(), code: z.string().meta({ description: 'Why it wasn’t copied: an error code the screens explain.' }) }).strict();
+const PlannedWindow = z
+  .object({
+    typeKey: z.string(),
+    period: PeriodKeyView.nullable(),
+    opensAt: Instant,
+    closesAt: Instant,
+    overrides: z.array(z.object({ unitId: Uuid.nullable(), programmeId: Uuid.nullable(), scopeName: z.string(), opensAt: Instant, closesAt: Instant }).strict()),
+  })
+  .strict();
+export const PreparePlanView = z
+  .object({
+    session: z.object({ name: z.string(), startDay: Day, endDay: Day, action: z.enum(['CREATE', 'SCHEDULE', 'KEEP']) }).strict(),
+    periods: z.object({ action: z.enum(['COPY', 'KEEP', 'NONE']), items: z.array(PeriodKeyView.extend({ startDay: Day, endDay: Day }).strict()), skipped: z.array(Skipped) }).strict(),
+    windows: z.object({ action: z.enum(['COPY', 'KEEP', 'NONE']), items: z.array(PlannedWindow), skipped: z.array(Skipped) }).strict(),
+  })
+  .strict();
+export const StructureReportView = z
+  .object({
+    semesters: z.number().int(),
+    curricula: z
+      .object({ programmes: z.number().int(), without: z.array(z.object({ id: Uuid, name: z.string(), code: z.string().nullable() }).strict()), inReview: z.number().int() })
+      .strict()
+      .nullable()
+      .meta({ description: 'Null when Academics is off for the institution: curricula weren’t checked.' }),
+    windowTypesWithoutPeriod: z.array(z.object({ typeKey: z.string(), name: z.string(), needs: z.string() }).strict()),
+  })
+  .strict();
+export const ActivationPlanView = z
+  .object({ completes: z.string().nullable(), activates: z.string(), firstSemester: z.string().nullable(), problem: z.string().nullable().meta({ description: 'Why it can’t be activated now, as an error code.' }) })
+  .strict();
+const Person = z.object({ id: Uuid, displayName: z.string() }).strict();
+const PrepareResult = z
+  .object({ session: z.enum(['CREATED', 'SCHEDULED', 'KEPT']), sessionName: z.string(), periods: z.number().int(), windows: z.number().int(), overrides: z.number().int(), skipped: z.array(Skipped) })
+  .strict();
+const ActivateResult = z.object({ completed: z.string().nullable(), activated: z.string(), semester: z.string().nullable() }).strict();
+export const RolloverRow = z
+  .object({
+    id: Uuid,
+    status: RolloverStatus,
+    sourceName: z.string().nullable(),
+    targetName: z.string(),
+    startedBy: Person,
+    startedAt: Instant,
+    endedAt: Instant.nullable(),
+    version: z.number().int(),
+  })
+  .strict();
+export const RolloverList = z.object({ data: z.array(RolloverRow) }).strict();
+export const RolloverView = RolloverRow.extend({
+  source: z.object({ id: Uuid, name: z.string() }).strict().nullable(),
+  target: z.object({ id: Uuid, name: z.string(), status: SessionStatus }).strict().nullable(),
+  plan: z.object({ prepare: PreparePlanView, structure: StructureReportView, activation: ActivationPlanView }).strict().meta({ description: 'The dry run, as it was confirmed (Q17).' }),
+  planDigest: Digest,
+  operations: z.array(
+    z
+      .object({
+        key: z.string(),
+        position: z.number().int(),
+        status: z.enum(['PENDING', 'DONE', 'FAILED']),
+        result: z.union([PrepareResult, StructureReportView, ActivateResult]).nullable().meta({ description: 'What it did: prepare’s counts, check’s report, activate’s sessions.' }),
+        failure: z.string().nullable(),
+        doneAt: Instant.nullable(),
+      })
+      .strict(),
+  ),
+  activation: z
+    .object({ plan: ActivationPlanView, structure: StructureReportView, digest: Digest })
+    .strict()
+    .nullable()
+    .meta({ description: 'While it awaits activation: what activating does now, read fresh (Q18).' }),
+  confirmedBy: Person.nullable(),
+  confirmedAt: Instant.nullable(),
+  activationBy: Person.nullable(),
+  activationAt: Instant.nullable(),
+  failure: z.string().nullable(),
+  failedOperation: z.string().nullable(),
+}).strict();
+
 // ─── Operations (`@Product('core')`)
 
 const param = (what: string): PathParam => ({ schema: Uuid, description: `The ${what}’s id. A malformed or unknown id is 404.`, invalid: { status: 404, code: 'resource.not_found' } });
@@ -208,6 +296,7 @@ const sessionId = param('session');
 const periodId = param('period');
 const windowId = param('window');
 const overrideId = param('override');
+const rolloverId = param('rollover run');
 const typeKey: PathParam = { schema: TypeKey, description: 'The type’s key.', invalid: { status: 404, code: 'resource.not_found' } };
 
 const SESSION_DAYS = ['calendar.session.name_invalid', 'calendar.session.dates_invalid', 'calendar.session.dates_outside_name', 'calendar.session.overlaps'] as const;
@@ -408,5 +497,51 @@ export const CalendarOps = defineOperations({
     success: 200,
     response: ProgrammeWindows,
     errors: { 404: ['calendar.programme_not_found', 'calendar.session_not_found'] },
+  },
+  listRollovers: { operationId: 'listRollovers', summary: 'The institution’s rollover runs, newest first (at most 20)', tag: 'calendar', success: 200, response: RolloverList },
+  startRollover: {
+    operationId: 'startRollover',
+    summary: 'A dry run of the rollover to a session: it changes nothing and says what each operation would do (Idempotency-Key required)',
+    tag: 'calendar',
+    body: StartRolloverBody,
+    success: 201,
+    response: RolloverView,
+    etag: true,
+    errors: { 409: ['calendar.rollover.in_progress', 'calendar.rollover.target_invalid', 'calendar.key_reused'], 422: ['calendar.rollover.no_source', 'calendar.rollover.target_not_next', ...SESSION_DAYS] },
+  },
+  getRollover: { operationId: 'getRollover', summary: 'A rollover run: its dry run, its operations and, awaiting activation, what activating does now', tag: 'calendar', params: { id: rolloverId }, success: 200, response: RolloverView, etag: true },
+  confirmRollover: {
+    operationId: 'confirmRollover',
+    summary: 'Confirm a dry run, or resume a partial run, with the plan’s digest; the worker runs it to the pause before activation (step-up, Idempotency-Key required)',
+    tag: 'calendar',
+    params: { id: rolloverId },
+    body: ConfirmRolloverBody,
+    success: 200,
+    response: RolloverView,
+    etag: true,
+    errors: { 409: ['calendar.rollover.wrong_state', 'calendar.rollover.in_progress', 'calendar.rollover.plan_changed', 'calendar.key_reused'] },
+  },
+  activateRollover: {
+    operationId: 'activateRollover',
+    summary: 'Confirm the activation, with the digest of what activating does now; the worker activates the session (step-up, If-Match)',
+    tag: 'calendar',
+    params: { id: rolloverId },
+    body: ConfirmRolloverBody,
+    success: 200,
+    response: RolloverView,
+    etag: true,
+    ifMatch: true,
+    errors: { 409: ['calendar.rollover.wrong_state', 'calendar.rollover.plan_changed'], 422: ['calendar.session.no_semester', 'calendar.session.wrong_state'] },
+  },
+  cancelRollover: {
+    operationId: 'cancelRollover',
+    summary: 'Cancel a run that isn’t running; what it has done stays (If-Match)',
+    tag: 'calendar',
+    params: { id: rolloverId },
+    success: 200,
+    response: RolloverView,
+    etag: true,
+    ifMatch: true,
+    errors: { 409: ['calendar.rollover.wrong_state'] },
   },
 });
