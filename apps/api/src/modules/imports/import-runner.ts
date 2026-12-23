@@ -13,7 +13,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TenantModels, type PlatformClient, type TenantTx } from '@univarse/db';
-import { lagosToday } from '@univarse/domain';
+import { lagosToday, type SourceRow } from '@univarse/domain';
 import { APP_CONFIG, type AppConfig } from '../../config/config.js';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/db.module.js';
@@ -23,6 +23,7 @@ import { FileStorage } from '../files/file-storage.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import type { Actor } from '../identity/actor.js';
 import { holdsSomewhere } from '../identity/policy.js';
+import { ProductService } from '../products/product.service.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
 import { heldCounts, heldProblem, ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
@@ -60,6 +61,14 @@ class CommitterRefused extends Error {
   }
 }
 
+/** ADR-020: the importer's product is off for the institution. */
+class ImporterUnavailable extends Error {
+  constructor() {
+    super('import.importer_unavailable');
+    this.name = 'ImporterUnavailable';
+  }
+}
+
 /** Spec 0044 Q24: a batch whose rows no longer pass their check, or a rule its use case refused: back to the preview. */
 class BatchChanged extends Error {
   constructor(
@@ -85,6 +94,7 @@ export class ImportRunner {
     private readonly audit: AuditWriter,
     private readonly registry: ImporterRegistry,
     private readonly mirror: ImportMirror,
+    private readonly products: ProductService,
   ) {}
 
   /** One pass over every served institution. One institution's failure holds no other. */
@@ -142,6 +152,8 @@ export class ImportRunner {
     const importer = this.registry.get(claimed.importer);
     try {
       if (!importer) throw new Error('unknown importer');
+      // ADR-020: an importer of a product that's off doesn't run; the import ends, saying so.
+      if (importer.product && !(await this.products.isActive(t.id, importer.product))) throw new ImporterUnavailable();
       if (state === 'READING') await this.read(t, claimed, importer, token, now);
       else if (state === 'VALIDATING') await this.check(t, claimed, importer, token, now);
       else if (state === 'COMMITTING' && importer.mode === 'batched')
@@ -162,6 +174,8 @@ export class ImportRunner {
           now,
         );
       else if (err instanceof CommitterRefused) await this.stopForGood(t, id, token, err.code, now);
+      else if (err instanceof ImporterUnavailable)
+        await this.finish(t, id, token, { state: 'FAILED', failure: 'import.importer_unavailable', endedAt: now, purgeAfter: new Date(now.getTime() + IMPORT_RETENTION_MS) }, now);
       else if (
         state === 'COMMITTING' &&
         importer?.mode === 'batched' &&
@@ -225,14 +239,14 @@ export class ImportRunner {
       if (!(await this.holds(tx, job.id, token))) return;
       const sheets = book.sheets.map((s, index) => ({ index, name: s.name, hidden: s.hidden, rows: s.rows.length, formulasWithoutValue: s.formulasWithoutValue }));
       // Q-B2: the importer's own template, filled in, needs no mapping: it's checked straight away.
-      const own = importer.template
+      const own = importer.template?.layout
         ? templateSheet(
             book.sheets,
             importer.template.headings ?? importer.fields.map((f) => f.label),
           )
         : null;
       const mapping =
-        own !== null && importer.template
+        own !== null && importer.template?.layout
           ? {
               sheet: own,
               headerRow: 1,
@@ -300,6 +314,7 @@ export class ImportRunner {
         now,
         takesEffect: lagosToday(now),
         confirmed: await this.confirmations(tx, job.id, sheet),
+        source: this.source(tx, job.id, sheet, headerRow),
       };
       return { checked: await importer.check(ctx, rows, importer.layout.parse(layout)), done: done.size };
     });
@@ -354,7 +369,7 @@ export class ImportRunner {
       const rows = await this.sourceRows(tx, job.id, sheet, headerRow);
       // Q-A3: as the person who committed: their grants now, and the MFA and step-up their request carried.
       const actor = await this.actor(tx, t.id, committedBy, job.committedAt);
-      const ctx = { tx, tenantId: t.id, actor, now };
+      const ctx = { tx, tenantId: t.id, actor, now, source: this.source(tx, job.id, sheet, headerRow) };
       const fresh = await importer.check(ctx, rows, importer.layout.parse(layout));
       const before = await tx.importRow.findMany({ where: { importId: job.id, sheet, outcome: 'ERROR' }, select: { n: true } });
       const wasError = new Set(before.map((r) => r.n));
@@ -451,6 +466,7 @@ export class ImportRunner {
           shortName,
           takesEffect,
           confirmed: await this.confirmations(tx, job.id, sheet),
+          source: this.source(tx, job.id, sheet, headerRow),
         };
         const fresh = await importer.check(ctx, rows, layout);
         // Q24: every row of the batch is still one to create; a group taken by someone else (or refused by a rule)
@@ -612,6 +628,7 @@ export class ImportRunner {
         shortName: c.shortName,
         takesEffect: c.takesEffect,
         confirmed: await this.confirmations(tx, job.id, sheet),
+        source: this.source(tx, job.id, sheet, c.headerRow),
       };
       const fresh = await importer.check(ctx, rows, c.layout);
       const before = await tx.importRow.findMany({
@@ -839,7 +856,7 @@ export class ImportRunner {
   /** What a check of every row found that holds the commit, and the values the bridge lists (spec 0044 Q23). */
   private toMap({ held, values }: Pick<Checked<unknown>, 'held' | 'values'>) {
     return {
-      held: heldCounts(held) ?? TenantModels.Prisma.DbNull,
+      held: (heldCounts(held) as TenantModels.Prisma.InputJsonValue | null) ?? TenantModels.Prisma.DbNull,
       valueSummary: values ? (values as TenantModels.Prisma.InputJsonValue) : TenantModels.Prisma.DbNull,
     };
   }
@@ -905,6 +922,22 @@ export class ImportRunner {
     const m = job.mapping as { sheet?: unknown; headerRow?: unknown; layout?: unknown } | null;
     if (!m || typeof m.sheet !== 'number' || typeof m.headerRow !== 'number') throw new MappingProblem('no mapping');
     return { sheet: m.sheet, headerRow: m.headerRow, layout: m.layout };
+  }
+
+  /** Spec 0048 Q24: any sheet's rows, every one, read when an importer asks (once each). */
+  private source(tx: TenantTx, importId: string, sheet: number, headerRow: number) {
+    const read = new Map<number, Promise<SourceRow[]>>();
+    return {
+      sheet,
+      headerRow,
+      rows: (index: number) => {
+        const known = read.get(index);
+        if (known) return known;
+        const loading = tx.importRow.findMany({ where: { importId, sheet: index }, orderBy: { n: 'asc' }, select: SOURCE }).then((rows) => rows.map(sourceOf));
+        read.set(index, loading);
+        return loading;
+      },
+    };
   }
 
   private async sourceRows(tx: TenantTx, importId: string, sheet: number, headerRow: number) {

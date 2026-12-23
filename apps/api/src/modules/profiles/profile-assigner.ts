@@ -8,8 +8,8 @@
 // configuration the institution already has is touched. The content is never audited or logged: its hash is.
 import { Inject, Injectable } from '@nestjs/common';
 import { writePlatformAudit } from '@univarse/crypto';
-import { profileContentHash, ProfileHashMismatch, projectCatalogue, projectStaff, projectUnitTypes, recordProfileSnapshot, type PlatformClient, type TenantTx } from '@univarse/db';
-import { canonicalJson, catalogueProjection, staffProjection, type InstitutionTemplate } from '@univarse/domain';
+import { profileContentHash, ProfileHashMismatch, projectApprovalChain, projectCalendar, projectCatalogue, projectStaff, projectUnitTypes, recordProfileSnapshot, type PlatformClient, type TenantTx } from '@univarse/db';
+import { approvalChainProjection, calendarProjection, canonicalJson, catalogueProjection, staffProjection, type InstitutionTemplate } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { PLATFORM_DB, ShardUnavailableError } from '../../shared/db/db.module.js';
 
@@ -85,6 +85,10 @@ export class ProfileAssigner {
     await projectStaff(tx, tenantId, staffProjection(t.profile));
     // Spec 0047 Q3, Q4: and its qualifications, entry modes, course levels and course tags, by the same rule.
     await projectCatalogue(tx, tenantId, catalogueProjection(t.profile));
+    // Spec 0048 Q16: the curriculum approval chain, after the offices and bodies its stages name.
+    await projectApprovalChain(tx, tenantId, approvalChainProjection(t.profile));
+    // Spec 0049 Q8: and its period and window types.
+    await projectCalendar(tx, tenantId, calendarProjection(t.profile));
     if (created) {
       await this.audit.write(tx, tenantId, {
         actorType: 'SYSTEM',

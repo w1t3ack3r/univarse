@@ -19,6 +19,12 @@ export const PERMISSIONS = {
   // Spec 0042 Q12: moving, retyping and archiving move authority (T41), so they're split from editing.
   'org.unit.restructure': { description: 'Move, retype, archive or reactivate an archived org unit, and change a locked code', privileged: true, stepUp: true },
   'org.unit_type.manage': { description: 'Edit the institution’s unit types and what each may contain', privileged: true, stepUp: true },
+  // Spec 0049 Q21: the academic calendar. Everyone reads it; the Registry sets it. Step-up is per action (activating,
+  // starting a semester, and changing a window or an override once it has opened: Q6, Q10, Q11).
+  'calendar.view': { description: 'See the academic calendar: sessions, periods, windows and which window applies' },
+  'calendar.manage': { description: 'Set the academic calendar: sessions, periods, windows, overrides and their types', privileged: true },
+  // Spec 0049 Q20: the session rollover; confirming it and confirming the activation need step-up.
+  'calendar.rollover.run': { description: 'Run the session rollover: prepare the next session from the active one, check it and activate it', privileged: true },
   'settings.tenant.view': { description: 'View institution settings and who changed them' },
   'settings.tenant.manage': { description: 'Change institution settings', privileged: true, stepUp: true },
   'settings.registration.manage': {
@@ -56,14 +62,19 @@ export const PERMISSIONS = {
   // chain come with PR B.
   'curriculum.version.view': { description: 'See published curricula, and the drafts and reviews in scope' },
   'curriculum.version.prepare': { description: 'Create, edit, copy, import and submit curricula for programmes in scope' },
+  // Spec 0048 PR B: deciding needs the permission and the stage's office or body (Q17); publishing and the chain are the Registry's.
+  'curriculum.version.decide': { description: 'Decide a stage of a curriculum’s review that you hold, never one you submitted', privileged: true, stepUp: true },
+  'curriculum.version.publish': { description: 'Publish an approved curriculum, locking its course codes', privileged: true, stepUp: true },
+  'curriculum.regulator.record': { description: 'Record a regulator’s decision on a curriculum', privileged: true },
+  'curriculum.chain.manage': { description: 'Change the institution’s curriculum approval chain', privileged: true, stepUp: true },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;
 
 export const isPermission = (p: string): p is Permission => Object.hasOwn(PERMISSIONS, p);
 
-/** Granted to every seeded role, on top of its own list (spec 0010 D2: everyone manages their own files). */
-export const EVERY_ROLE_PERMISSIONS: readonly Permission[] = ['files.file.upload', 'files.file.read', 'files.file.delete'];
+/** Granted to every seeded role, on top of its own list (spec 0010 D2: everyone manages their own files; spec 0049 Q21: everyone reads the calendar). */
+export const EVERY_ROLE_PERMISSIONS: readonly Permission[] = ['files.file.upload', 'files.file.read', 'files.file.delete', 'calendar.view'];
 
 /**
  * The system roles every institution starts with (docs/03 §2), as [key, name]: the seed and provisioning's seed step
@@ -116,8 +127,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'catalogue.course.manage',
     'catalogue.equivalence.propose',
     'catalogue.settings.manage',
-    // Spec 0048 Q23: reads curricula; the chain comes with PR B.
+    // Spec 0048 Q23: reads curricula, and manages the approval chain.
     'curriculum.version.view',
+    'curriculum.chain.manage',
     'settings.tenant.view',
     'settings.tenant.manage',
     'settings.product.manage',
@@ -150,17 +162,24 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'catalogue.equivalence.propose',
     'catalogue.equivalence.approve',
     'catalogue.settings.manage',
-    // Spec 0048 Q23: reads curricula; publishing, the regulator, deciding (Senate's secretary) and the chain come with PR B.
+    // Spec 0048 Q23: reads curricula, decides (as Senate's secretary), publishes, records the regulator and manages the chain.
     'curriculum.version.view',
+    'curriculum.version.decide',
+    'curriculum.version.publish',
+    'curriculum.regulator.record',
+    'curriculum.chain.manage',
+    // Spec 0049 Q21: the academic calendar; Q20: its rollover.
+    'calendar.manage',
+    'calendar.rollover.run',
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',
   ],
   // Spec 0044 Q19: a Dean's or HOD's scoped management stays deferred, by name, to S5 and S7.
   // Spec 0047 Q25: they read the catalogue, see their unit's accreditation, and propose equivalences.
-  // Spec 0048 Q23: and they prepare their units' curricula (deciding comes with PR B).
-  DEAN: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose', 'curriculum.version.view', 'curriculum.version.prepare'],
-  HOD: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose', 'curriculum.version.view', 'curriculum.version.prepare'],
+  // Spec 0048 Q23: and they prepare their units' curricula, and decide the stages their offices hold.
+  DEAN: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose', 'curriculum.version.view', 'curriculum.version.prepare', 'curriculum.version.decide'],
+  HOD: ['org.unit.view', 'staff.profile.view', 'catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'catalogue.equivalence.propose', 'curriculum.version.view', 'curriculum.version.prepare', 'curriculum.version.decide'],
   // Spec 0047 Q26: held on one programme, through the office. It reaches no unit, staff member or course (Q22).
   // Spec 0048 Q23: and prepares their programme's curriculum.
   PROGRAMME_COORDINATOR: ['catalogue.programme.view', 'catalogue.course.view', 'catalogue.accreditation.view', 'curriculum.version.view', 'curriculum.version.prepare'],

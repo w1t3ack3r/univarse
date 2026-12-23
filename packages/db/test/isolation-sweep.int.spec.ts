@@ -168,6 +168,28 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     course_equivalence_programme: (await tx.courseEquivalenceProgramme.create({ data: { ...between, programmeId: programme.id } })).id,
     course_equivalence_decision: (await tx.courseEquivalenceDecision.create({ data: { ...between, kind: 'APPROVAL', reason: 'Sweep', proposedById: userId } })).id,
   });
+  // Spec 0049: the calendar's types, a draft session with a semester, a window with an override for a unit and one for a
+  // programme, and its history.
+  const periodType = await tx.calendarPeriodType.upsert({ where: { tenantId_key: { tenantId, key: 'semester' } }, update: {}, create: { tenantId, key: 'semester', name: 'Semester', sortOrder: 0 } });
+  const windowType = await tx.calendarWindowType.create({ data: { tenantId, key: `sw_${tag}`, name: 'Sweep window', sortOrder: 0 } });
+  const session = await tx.academicSession.create({ data: { tenantId, name: '2040/2041', startDay: new Date('2040-09-01'), endDay: new Date('2041-08-31'), createdById: userId } });
+  const window = await tx.calendarWindow.create({ data: { tenantId, sessionId: session.id, typeKey: windowType.key, opensAt: new Date('2040-10-01T00:00:00+01:00'), closesAt: new Date('2040-10-20T23:59:59+01:00'), createdById: userId } });
+  const timesAndReason = { opensAt: new Date('2040-10-01T00:00:00+01:00'), closesAt: new Date('2040-10-25T23:59:59+01:00'), reason: 'Sweep', createdById: userId };
+  Object.assign(rows, {
+    calendar_period_type: periodType.id,
+    calendar_window_type: windowType.id,
+    academic_session: session.id,
+    academic_period: (await tx.academicPeriod.create({ data: { tenantId, sessionId: session.id, typeKey: periodType.key, number: 1, name: 'First Semester', startDay: new Date('2040-09-01'), endDay: new Date('2041-01-31') } })).id,
+    calendar_window: window.id,
+    calendar_window_override: (await tx.calendarWindowOverride.create({ data: { tenantId, windowId: window.id, unitId: rootId, ...timesAndReason } })).id,
+    calendar_window_change: (await tx.calendarWindowChange.create({ data: { tenantId, windowId: window.id, kind: 'CREATED', newOpensAt: window.opensAt, newClosesAt: window.closesAt, byId: userId } })).id,
+  });
+  // Spec 0049 PR B: a dry run, and its operation.
+  const run = await tx.rolloverRun.create({ data: { tenantId, targetName: '2040/2041', targetSessionId: session.id, plan: {}, planDigest: '0'.repeat(64), startedById: userId } });
+  Object.assign(rows, {
+    rollover_run: run.id,
+    rollover_operation: (await tx.rolloverOperation.create({ data: { tenantId, runId: run.id, position: 10, key: 'prepare' } })).id,
+  });
   // Spec 0048: a draft curriculum with one of everything; a rule's course and an elective's group are the version's own.
   const curriculum = await tx.curriculumVersion.create({ data: { tenantId, programmeId: programme.id, label: '2025.1', cohort: '2025/2026', createdById: userId } });
   const inVersion = { tenantId, versionId: curriculum.id };
@@ -181,6 +203,21 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     curriculum_rule: (await tx.curriculumRule.create({ data: { ...inVersion, courseId: second.id, kind: 'PREREQUISITE', condition: { kind: 'PASSED', courseId: first.id } } })).id,
     curriculum_requirement: (await tx.curriculumRequirement.create({ data: { ...inVersion, kind: 'PROJECT', level: 1, semester: 2, sortOrder: 0 } })).id,
   });
+  // Spec 0048 PR B: the chain, and the version in review with a submission, a stage decided by someone else, and a
+  // regulator's decision.
+  const chain = await tx.approvalChain.create({ data: { tenantId, key: 'curriculum' } });
+  await tx.curriculumVersion.update({ where: { id: curriculum.id }, data: { status: 'IN_REVIEW', submittedAt: new Date() } });
+  const submission = await tx.curriculumSubmission.create({ data: { ...inVersion, number: 1, submittedById: userId, stages: [{ kind: 'OFFICE', key: 'department_head' }, { kind: 'OFFICE', key: 'dean' }] } });
+  Object.assign(rows, {
+    approval_chain: chain.id,
+    approval_stage: (await tx.approvalStage.create({ data: { tenantId, chainId: chain.id, position: 0, holderKind: 'OFFICE', holderKey: 'department_head', enabled: true } })).id,
+    curriculum_submission: submission.id,
+    curriculum_decision: (await tx.curriculumDecision.create({ data: { tenantId, submissionId: submission.id, stage: 0, kind: 'APPROVED', decidedById: randomUUID() } })).id,
+    curriculum_regulator_decision: (await tx.curriculumRegulatorDecision.create({ data: { ...inVersion, regulator: 'nuc', outcome: 'APPROVED', decidedOn: new Date('2026-01-15'), recordedById: userId } })).id,
+  });
+  // Spec 0048 D2a: a document on that decision, holding a file of its own (a held file stays while its link does).
+  const held = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/held/${tag}`, originalName: 'minutes.pdf', mime: 'application/pdf', sizeBytes: 1n, ownerType: 'curriculum_document', ownerId: curriculum.id }, select: { id: true } });
+  rows.curriculum_document = (await tx.curriculumDocument.create({ data: { ...inVersion, decisionId: rows.curriculum_decision, fileId: held.id, position: 0 } })).id;
   // The import has a file of its own: an import is never deleted by the app (spec 0043 Q14), so its file stays with
   // it, and the shared file fixture above can still be deleted at the end.
   const file = await tx.fileObject.create({ data: { tenantId, bucketKey: `sweep/import/${tag}`, originalName: 'units.csv', mime: 'text/csv', sizeBytes: 1n, ownerType: 'import' }, select: { id: true } });

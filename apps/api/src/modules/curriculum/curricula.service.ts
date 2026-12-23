@@ -14,7 +14,6 @@ import {
   curriculumChecks,
   EDITABLE_STATES,
   lagosToday,
-  suggestLabel,
   versionFor,
   versionLabelProblem,
   type Condition,
@@ -26,19 +25,23 @@ import {
   type Group,
   type Requirement,
   type Rule,
+  type CheckResult,
+  REGULATOR_NAMES,
 } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
 import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import { stale } from '../../shared/http/etag.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
+import { CalendarDirectory, type SpecialPeriodType } from '../calendar/calendar-directory.js';
 import { CatalogueDirectory, type CourseFacts, type CurriculumProgramme } from '../catalogue/programme-directory.js';
 import { enforceOn } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
 import { holds } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
-import { InstitutionProfileReader, type NamedEntry } from '../profiles/profile-reader.js';
+import { ReviewReader, type ReviewContext } from './review-reader.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { insertVersion, labelFor, labelTaken, writeContents } from './curriculum-store.js';
 import { badCursor, brokenIndex, notFound, PREPARE, problem, refuse, UUID } from './curriculum-support.js';
 
 const PROGRAMME_MISSING = 'curriculum.programme_not_found';
@@ -112,9 +115,10 @@ const check = (p: CurriculumProblem | null): void => {
   if (p) throw refuse(p);
 };
 const idOf = (id: string) => id.toLowerCase();
+/** The programme owner's path, from its policy context (ADR-041: read through the catalogue's directory). */
+export const ownerPathOf = (p: CurriculumProgramme): string => (p.context.scope === 'PROGRAMME' ? p.context.ownerPath : '');
 const periodOf = (semester: number | null, periodType: string | null): CurriculumPeriod => (periodType === null ? { semester: semester ?? 1 } : { special: periodType });
 const toPeriod = (p: PeriodInput): CurriculumPeriod => ('special' in p ? { special: p.special } : { semester: p.semester });
-const columns = (p: CurriculumPeriod) => (p.special === undefined ? { semester: p.semester, periodType: null } : { semester: null, periodType: p.special });
 
 /** The stored contents, as packages/domain reads them. */
 function contentsOf(v: Pick<Loaded, 'entries' | 'groups' | 'rules' | 'requirements'>): Contents {
@@ -168,14 +172,21 @@ function lowerIds(c: Condition): Condition {
   }
 }
 
+/** The special period types a version's contents name: they stay its own even once archived (spec 0049 Q8). */
+const specialsIn = (v: Loaded): string[] => {
+  const c = contentsOf(v);
+  return [...new Set([...c.entries, ...c.groups, ...c.requirements].flatMap((x) => (x.period.special === undefined ? [] : [x.period.special])))];
+};
+
 @Injectable()
 export class CurriculaService {
   constructor(
     private readonly shards: ShardRegistry,
     private readonly audit: AuditWriter,
     private readonly catalogue: CatalogueDirectory,
-    private readonly profile: InstitutionProfileReader,
     private readonly settings: SettingsService,
+    private readonly reviews: ReviewReader,
+    private readonly calendar: CalendarDirectory,
   ) {}
 
   // ─── Reading
@@ -234,7 +245,7 @@ export class CurriculaService {
     return this.shards.tx(tenant.shardId, tenant.tenantId, async (tx) => {
       const { v, p } = await this.visible(tx, actor, id);
       const source = v.copiedFromId === null ? null : await load(tx, v.copiedFromId);
-      const from = source && this.mayRead(actor, source, p) ? source : null;
+      const from = source && (await this.mayRead(tx, actor, source, p)) ? source : null;
       const before = from ? contentsOf(from) : { entries: [], groups: [], rules: [], requirements: [] };
       const c = contentChanges(before, contentsOf(v));
       const facts = await this.facts(tx, [v, ...(from ? [from] : [])]);
@@ -270,8 +281,8 @@ export class CurriculaService {
       const replay = await this.replay(tx, tenant, actor, creationKey);
       if (replay) return replay;
       const p = await this.preparable(tx, actor, body.programmeId);
-      const label = await this.labelFor(tx, p.id, body.cohort, body.label);
-      const id = await this.insert(tx, {
+      const label = await labelFor(tx, p.id, body.cohort, body.label);
+      const id = await insertVersion(tx, {
         tenantId,
         programmeId: p.id,
         label,
@@ -294,8 +305,8 @@ export class CurriculaService {
       if (replay) return replay;
       const { v: source } = await this.visible(tx, actor, id);
       const p = await this.preparable(tx, actor, source.programmeId);
-      const label = await this.labelFor(tx, p.id, body.cohort, body.label);
-      const newId = await this.insert(tx, {
+      const label = await labelFor(tx, p.id, body.cohort, body.label);
+      const newId = await insertVersion(tx, {
         tenantId,
         programmeId: p.id,
         label,
@@ -307,7 +318,7 @@ export class CurriculaService {
         createdById: actor.userId,
         creationKey,
       });
-      await this.writeContents(tx, tenantId, newId, contentsOf(source));
+      await writeContents(tx, tenantId, newId, contentsOf(source));
       await this.record(tx, tenantId, actor, 'curriculum.version.copied', newId, null, { programmeId: p.id, label, cohort: body.cohort, copiedFrom: source.id }, meta);
       return { view: await this.toView(tx, tenant, actor, await this.find(tx, newId), p), replayed: false };
     });
@@ -337,10 +348,10 @@ export class CurriculaService {
   async putContents(tenant: TenantContext, actor: Actor, id: string, expected: number, body: ContentsInput, meta: SessionMeta) {
     return this.change(tenant, actor, id, expected, async (tx, v, p) => {
       const contents = contentsFrom(body);
-      check(contentsProblem(contents, { levels: p.levels.length, periodTypes: (await this.profile.specialPeriodTypes(tx)).map((t) => t.key), optionIds: new Set(p.options.map((o) => o.id)) }));
+      check(contentsProblem(contents, { levels: p.levels.length, periodTypes: (await this.calendar.specialPeriodTypes(tx, specialsIn(v))).map((t) => t.key), optionIds: new Set(p.options.map((o) => o.id)) }));
       const named = coursesNamed(contents);
       if ((await this.catalogue.courses(tx, named)).size !== named.length) throw notFound('curriculum.course_not_found');
-      await this.writeContents(tx, tenant.tenantId, v.id, contents);
+      await writeContents(tx, tenant.tenantId, v.id, contents);
       const before = contentsOf(v);
       await this.record(
         tx,
@@ -392,16 +403,56 @@ export class CurriculaService {
     return v;
   }
 
-  /** Q22: published, to whoever reads curricula; anything else, to those who may prepare the programme's. Otherwise 404. */
-  private mayRead(actor: Actor, v: Pick<Loaded, 'status'>, p: CurriculumProgramme): boolean {
-    return v.status === 'PUBLISHED' || holds(actor, PREPARE, p.context);
+  /**
+   * Q22: published, to whoever reads curricula; anything else, to those who may prepare the programme's, and (PR B) a version
+   * in review or decided to its reviewers and the Registry. Otherwise 404.
+   */
+  private async mayRead(tx: TenantTx, actor: Actor, v: Pick<Loaded, 'id' | 'status'>, p: CurriculumProgramme): Promise<boolean> {
+    if (v.status === 'PUBLISHED' || holds(actor, PREPARE, p.context)) return true;
+    if (v.status === 'DRAFT') return false;
+    return this.reviews.mayReview(actor, await this.reviews.context(tx, actor, v.id, ownerPathOf(p), new Date()));
   }
 
   private async visible(tx: TenantTx, actor: Actor, id: string): Promise<{ v: Loaded; p: CurriculumProgramme }> {
     const v = await this.find(tx, id);
     const p = await this.catalogue.programme(tx, v.programmeId, 'resource.not_found');
-    if (!this.mayRead(actor, v, p)) throw notFound();
+    if (!(await this.mayRead(tx, actor, v, p))) throw notFound();
     return { v, p };
+  }
+
+  // ─── For the review (PR B), inside the caller's transaction
+
+  /** The version and its programme, or 404 when the caller may not see it (Q22). */
+  async loadVisible(tx: TenantTx, actor: Actor, id: string): Promise<{ v: Loaded; p: CurriculumProgramme }> {
+    if (!UUID.test(id)) throw notFound();
+    return this.visible(tx, actor, id);
+  }
+
+  async viewIn(tx: TenantTx, tenant: TenantContext, actor: Actor, id: string) {
+    const { v, p } = await this.visible(tx, actor, id);
+    return this.toView(tx, tenant, actor, v, p);
+  }
+
+  /** Q15: the version's checks against the catalogue and the institution as they are now. */
+  async checksIn(tx: TenantTx, tenant: TenantContext, v: Loaded, p: CurriculumProgramme): Promise<CheckResult> {
+    const [facts, periodTypes] = await Promise.all([this.facts(tx, [v]), this.calendar.specialPeriodTypes(tx, specialsIn(v))]);
+    return this.checksOf(tenant, v, p, facts, periodTypes);
+  }
+
+  private async checksOf(tenant: TenantContext, v: Loaded, p: CurriculumProgramme, facts: ReadonlyMap<string, CourseFacts>, periodTypes: readonly SpecialPeriodType[]): Promise<CheckResult> {
+    return curriculumChecks(
+      contentsOf(v),
+      {
+        levels: p.levels.length,
+        periodTypes: periodTypes.map((t) => t.key),
+        optionIds: new Set(p.options.map((o) => o.id)),
+        courses: new Map([...facts].map(([id, f]) => [id, { units: f.units, active: f.status === 'ACTIVE' }])),
+        unitLimits: await this.settings.get(tenant, 'registration.unitLimits'),
+        graduationUnits: p.graduationUnits,
+        spannedLevels: Math.ceil(p.normalSemesters / 2),
+      },
+      p.levels.map((l) => l.label),
+    );
   }
 
   /** The programme, held against closing meanwhile, which the caller may prepare for, and which isn't closed. */
@@ -423,74 +474,8 @@ export class CurriculaService {
     return { view: await this.toView(tx, tenant, actor, v, p), replayed: true };
   }
 
-  private async labelFor(tx: TenantTx, programmeId: string, cohort: string, given: string | undefined): Promise<string> {
-    check(cohortProblem(cohort));
-    if (given !== undefined) {
-      check(versionLabelProblem(given));
-      return given;
-    }
-    const taken = await tx.curriculumVersion.findMany({ where: { programmeId }, select: { label: true } });
-    return suggestLabel(cohort, taken.map((t) => t.label));
-  }
 
-  private async insert(tx: TenantTx, data: TenantModels.Prisma.CurriculumVersionUncheckedCreateInput): Promise<string> {
-    try {
-      return (await tx.curriculumVersion.create({ data, select: { id: true } })).id;
-    } catch (err) {
-      if (brokenIndex(err)?.includes('label')) throw labelTaken(data.label);
-      throw err;
-    }
-  }
 
-  /** Replaces everything, children first, then parents first: the database checks each link as it goes. */
-  private async writeContents(tx: TenantTx, tenantId: string, versionId: string, c: Contents): Promise<void> {
-    await tx.curriculumRule.deleteMany({ where: { versionId } });
-    await tx.curriculumRequirement.deleteMany({ where: { versionId } });
-    await tx.curriculumEntry.deleteMany({ where: { versionId } });
-    await tx.curriculumGroup.deleteMany({ where: { versionId } });
-    if (c.groups.length > 0) {
-      await tx.curriculumGroup.createMany({
-        data: c.groups.map((g, i) => ({
-          tenantId,
-          versionId,
-          key: g.key,
-          name: g.name,
-          level: g.level,
-          ...columns(g.period),
-          minCourses: g.minCourses,
-          maxCourses: g.maxCourses,
-          minUnits: g.minUnits,
-          maxUnits: g.maxUnits,
-          optionIds: [...g.optionIds],
-          sortOrder: i,
-        })),
-      });
-    }
-    if (c.entries.length > 0) {
-      await tx.curriculumEntry.createMany({
-        data: c.entries.map((e, i) => ({ tenantId, versionId, courseId: e.courseId, level: e.level, ...columns(e.period), kind: e.kind, groupKey: e.group, optionIds: [...e.optionIds], sortOrder: i })),
-      });
-    }
-    if (c.rules.length > 0) {
-      await tx.curriculumRule.createMany({ data: c.rules.map((r) => ({ tenantId, versionId, courseId: r.courseId, kind: r.kind, condition: r.condition })) });
-    }
-    if (c.requirements.length > 0) {
-      await tx.curriculumRequirement.createMany({
-        data: c.requirements.map((r, i) => ({
-          tenantId,
-          versionId,
-          kind: r.kind,
-          level: r.level,
-          ...columns(r.period),
-          durationAmount: r.duration?.amount ?? null,
-          durationPer: r.duration?.per ?? null,
-          courseId: r.courseId,
-          conditions: r.conditions,
-          sortOrder: i,
-        })),
-      });
-    }
-  }
 
   private async record(tx: TenantTx, tenantId: string, actor: Actor, action: string, entityId: string, before: object | null, after: object, meta: SessionMeta): Promise<void> {
     await this.audit.write(tx, tenantId, {
@@ -509,7 +494,8 @@ export class CurriculaService {
   /** Q25: for each programme, the published version new students are admitted to today, by id. */
   private async currentOf(tx: TenantTx, programmeIds: readonly string[]): Promise<Set<string>> {
     const published = await tx.curriculumVersion.findMany({ where: { programmeId: { in: [...programmeIds] }, status: 'PUBLISHED' }, select: { id: true, programmeId: true, cohort: true } });
-    const cohort = admissionSessionOn(lagosToday(new Date()));
+    // Spec 0049 Q5: the active session where the institution has one; only otherwise the September guess.
+    const cohort = (await this.calendar.activeSessionName(tx)) ?? admissionSessionOn(lagosToday(new Date()));
     const current = new Set<string>();
     for (const programmeId of programmeIds) {
       const v = versionFor(
@@ -561,9 +547,11 @@ export class CurriculaService {
   private async toView(tx: TenantTx, tenant: TenantContext, actor: Actor, v: Loaded, p: CurriculumProgramme) {
     const prepare = holds(actor, PREPARE, p.context);
     const editable = EDITABLE_STATES.includes(v.status);
+    const ctx: ReviewContext = await this.reviews.context(tx, actor, v.id, ownerPathOf(p), new Date());
+    const { review, regulatorDecisions, reviewCan } = await this.reviews.block(tx, actor, v, ctx, prepare);
     const [facts, periodTypes, current, sources, creator] = await Promise.all([
       this.facts(tx, [v]),
-      this.profile.specialPeriodTypes(tx),
+      this.calendar.specialPeriodTypes(tx, specialsIn(v)),
       this.currentOf(tx, [p.id]),
       this.sources(tx, [v]),
       prepare ? tx.userAccount.findUnique({ where: { id: v.createdById }, select: { id: true, displayName: true } }) : null,
@@ -577,34 +565,22 @@ export class CurriculaService {
       ...this.summary(v, p, current, sources),
       notes: v.notes,
       levels: p.levels.map((l) => ({ position: l.position, label: l.label })),
-      periodTypes: periodTypes.map((t: NamedEntry) => ({ key: t.key, name: t.name })),
+      periodTypes: periodTypes.map((t: SpecialPeriodType) => ({ key: t.key, name: t.name })),
       options: p.options.map((o) => ({ id: o.id, name: o.name })),
+      regulators: p.regulators.map((key) => ({ key, name: (REGULATOR_NAMES as Readonly<Record<string, string>>)[key] ?? key.toUpperCase() })),
       entries: contents.entries.map((e) => ({ course: this.course(e.courseId, v, facts), level: e.level, period: e.period, kind: e.kind, group: e.group, optionIds: [...e.optionIds] })),
       groups: contents.groups.map((g) => ({ ...g, optionIds: [...g.optionIds] })),
       rules: contents.rules.map((r) => ({ courseId: r.courseId, kind: r.kind, condition: r.condition, courses: coursesIn(r.condition).map(brief) })),
       requirements: contents.requirements.map((r) => ({ ...r })),
-      checks:
-        v.status === 'PUBLISHED'
-          ? null
-          : curriculumChecks(
-              contents,
-              {
-                levels: p.levels.length,
-                periodTypes: periodTypes.map((t) => t.key),
-                optionIds: new Set(p.options.map((o) => o.id)),
-                courses: new Map([...facts].map(([id, f]) => [id, { units: f.units, active: f.status === 'ACTIVE' }])),
-                unitLimits: await this.settings.get(tenant, 'registration.unitLimits'),
-                graduationUnits: p.graduationUnits,
-              },
-              p.levels.map((l) => l.label),
-            ),
+      checks: v.status === 'PUBLISHED' ? null : await this.checksOf(tenant, v, p, facts, periodTypes),
       createdBy: creator ?? null,
-      can: { edit: prepare && editable, delete: prepare && v.status === 'DRAFT' && v.submittedAt === null, copy: prepare && p.status !== 'CLOSED' },
+      review,
+      regulatorDecisions,
+      can: { edit: prepare && editable, delete: prepare && v.status === 'DRAFT' && v.submittedAt === null, copy: prepare && p.status !== 'CLOSED', ...reviewCan },
     };
   }
 
 }
 
-const labelTaken = (label: string) => problem(409, 'curriculum.label_taken', `This programme already has a version labelled ${label}.`);
 const notEditable = (status: CurriculumState) =>
   problem(409, 'curriculum.not_editable', status === 'PUBLISHED' ? 'A published curriculum never changes. Copy it to make a new draft.' : 'This version is in review or decided, so it can’t change. Copy it to make a new draft.');

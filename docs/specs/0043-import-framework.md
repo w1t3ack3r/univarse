@@ -203,7 +203,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
     - the top-bar token.
 
     E2E on desktop and phone with axe, using a levels-layout XLSX and a list-layout CSV built by the test.
-12. **Locally, not in CI:** the pilot set's structure sheet imports into a fresh institution as its answer key says (4 faculties, 20 departments with one uncoded, General Studies as a directorate and Entrepreneurship as a centre under the institution; the note row skipped). The result is reported in the PR.
+12. **Met locally on 2026-12-17** (counts only): 4 faculties, 20 departments (one uncoded), General Studies a directorate and Entrepreneurship a centre, the note rows skipped. **Locally, not in CI:** the pilot set's structure sheet imports into a fresh institution as its answer key says (4 faculties, 20 departments with one uncoded, General Studies as a directorate and Entrepreneurship as a centre under the institution; the note row skipped). The result is reported in the PR.
 13. Released, deployed and checked on the stack by the owner: in `demo-uni`, import a small structure sheet in the levels layout; see the preview, commit, and find the units on the Structure page; import the same file again and see nothing new.
 
 ## The PRs
@@ -331,6 +331,16 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
 | Q-B5 | **The nav's "Imports" needs `org.unit.manage`,** the only importer's permission today. The page lists recent imports: the person's own, and everyone's for an importer they hold across the institution (Q13). | No new permission (Q13). The next importer adds its own. |
 | Q-B6 | **Rows in error hold the add until the person chooses to leave them out**, and the report of those rows downloads from the add card. | Q10's choice made visible where the decision is taken. |
 | Q-B7 | **The top bar's height is a token** (`--ws-top-h`: 68px on a phone, 80px from 900px, as the bar's minimum height); sticky panels sit under it by it. | Q18. A second sticky panel (the add card) would otherwise repeat the Structure page's hard-coded 96px. |
+
+## Later additions: spec 0048 PR C (curricula)
+
+The curriculum importer is the first outside Core, and the first that makes one record of a whole sheet. The engine gained, without changing what the other importers do:
+- **an importer's product** (ADR-020): while it's off for the institution, the importer isn't listed, its template, a new import and an existing import's page are 404, and the worker ends the import with `import.importer_unavailable`;
+- **the file beyond the rows checked:** an importer may read its sheet's rows above the header row and any other sheet's;
+- **a template without a mapping of its own:** a filled-in one is still mapped by the person;
+- **three more holds:** units that differ from the catalogue's, an asterisk's meaning, and elective bounds (`held.units`, `held.asterisk`, `held.electives`).
+
+**PR D2b** added which elective groups wait: `held.electiveGroups`, each level and period still without bounds with its courses and units, in the curriculum's order, present while some wait. It's kept in the import's `held` (JSON), so nothing in the schema changed, and the screen asks each one's bounds.
 
 ## The owner's steps
 

@@ -150,6 +150,12 @@ export const importerTemplateUrl = (key: string, format: 'xlsx' | 'csv' = 'xlsx'
 export const importReportUrl = (id: string): string | null =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? REPORT.replace('{id}', id) : null;
 
+// Spec 0048 D2a: a document on a curriculum decision, streamed as an attachment. Only two UUIDs make a URL.
+const CURRICULUM_DOCUMENT: keyof paths = '/api/v1/curricula/{id}/documents/{fileId}';
+const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const curriculumDocumentUrl = (versionId: string, fileId: string): string | null =>
+  IS_UUID.test(versionId) && IS_UUID.test(fileId) ? CURRICULUM_DOCUMENT.replace('{id}', versionId).replace('{fileId}', fileId) : null;
+
 const LOGO: keyof paths = '/api/v1/tenant/logo';
 
 /**

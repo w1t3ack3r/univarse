@@ -169,6 +169,16 @@ test('[P2-S1] the Registrar builds, moves, reads as at a day and archives part o
   if (!phone) await panel.getByRole('heading', { level: 2 }).waitFor(); // the panel stays beside the chart on desktop
   await page.getByRole('switch', { name: 'Show archived' }).click();
   await expect(chart.getByRole('button', { name: new RegExp(`^${facultyName}`) })).toBeVisible();
+  // An archived unit starts folded, so its archived department shows only when it's opened. The folds the person
+  // opened stay as they were, so the page is loaded again ("Show archived" is in the address) to see the default.
+  await page.reload();
+  await expect(page).toHaveURL(/[?&]archived=1/);
+  await expect(page.getByRole('switch', { name: 'Show archived' })).toHaveAttribute('aria-checked', 'true');
+  const fold = chart.getByRole('button', { name: new RegExp(`hidden, in ${facultyName}$`) });
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(chart.getByRole('button', { name: new RegExp(`^${deptName}`) })).toHaveCount(0);
+  await fold.click();
+  await expect(chart.getByRole('button', { name: new RegExp(`^${deptName}`) })).toBeVisible();
   expect(await seriousA11y(page)).toEqual([]);
 
   // The unit types: read, the editor opens and closes (the demo institution's types stay as they are).

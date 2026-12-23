@@ -1,4 +1,5 @@
 import { ArrowRight, ChevronRight } from '@univarse/ui';
+import { institutionSessions } from '../../calendar/institution-sessions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,11 +8,15 @@ import { requireSession } from '@/lib/session';
 import { duration, fullName, instant, day, STATUSES, STUDY_MODES } from '../words';
 import { Accreditation } from './Accreditation';
 import { Coordinator, type Holder } from './Coordinator';
+import { Curricula } from './Curricula';
 import { Ladder } from './Ladder';
 import { ProgrammeActions } from './ProgrammeActions';
+import { ProgrammeWindows } from './ProgrammeWindows';
 import '../../worklist.css';
 import '../../staff/staff.css';
 import '../catalogue.css';
+import '../../curricula/curricula.css';
+import '../../calendar/calendar.css';
 
 export const metadata: Metadata = { title: 'Programme' };
 
@@ -67,6 +72,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const me = await requireSession();
   const held = (p: string) => me.permissions.includes(p) || (me.unitPermissions ?? []).includes(p);
+  const heldHere = (p: string) => held(p) || (me.programmePermissions ?? []).includes(p);
   const seesStaff = held('staff.profile.view');
   const appointer = held('staff.appointment.manage');
 
@@ -74,14 +80,18 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
   if (found.status !== 200 || !found.data) notFound();
   const p = found.data;
   const manage = p.can.manage;
+  // Spec 0049 Q13: its windows this session, for anyone who reads the calendar (every role).
+  const windows = held('calendar.view') || (me.programmePermissions ?? []).includes('calendar.view') ? await serverGet((api) => api.GET('/api/v1/calendar/applies', { params: { query: { programmeId: p.id } } })) : null;
 
-  const [history, accreditation, appointments, offices, settings, units] = await Promise.all([
+  const [history, accreditation, appointments, offices, settings, units, curricula] = await Promise.all([
     serverGet((api) => api.GET('/api/v1/programmes/{id}/history', { params: { path: { id } } })),
     p.accreditation !== null ? serverGet((api) => api.GET('/api/v1/programmes/{id}/accreditation', { params: { path: { id } } })) : null,
     seesStaff ? serverGet((api) => api.GET('/api/v1/appointments', { params: { query: { programmeId: id } } })) : null,
     seesStaff ? serverGet((api) => api.GET('/api/v1/offices')) : null,
     manage ? serverGet((api) => api.GET('/api/v1/catalogue/settings')) : null,
     manage ? serverGet((api) => api.GET('/api/v1/org/units')) : null,
+    // Spec 0048 Q25: answered only while Academics is on and the person may read curricula; otherwise no section.
+    serverGet((api) => api.GET('/api/v1/curricula', { params: { query: { programmeId: id, limit: '100' } } })),
   ]);
 
   const office = (offices?.data?.data ?? []).find((o) => o.onProgramme && o.status === 'ACTIVE') ?? null;
@@ -212,6 +222,15 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
             </section>
           ) : null}
 
+          {windows?.status === 200 && windows.data ? (
+            <section className="uv-card pcard" aria-labelledby="windows-title">
+              <h2 id="windows-title" className="pcard__title">
+                This session’s windows
+              </h2>
+              <ProgrammeWindows data={windows.data} />
+            </section>
+          ) : null}
+
           {knowsCoordinator ? (
             <section className="uv-card pcard" aria-labelledby="coord-title">
               <h2 id="coord-title" className="pcard__title">
@@ -241,6 +260,10 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
           ) : null}
         </div>
       </div>
+
+      {curricula.status === 200 && curricula.data ? (
+        <Curricula programmeId={p.id} rows={curricula.data.data} more={curricula.data.page.nextCursor !== null} canStart={heldHere('curriculum.version.prepare') && p.status !== 'CLOSED'} own={await institutionSessions()} />
+      ) : null}
 
       <section className="uv-card pcard" aria-labelledby="history-title">
         <h2 id="history-title" className="pcard__title">

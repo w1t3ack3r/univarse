@@ -44,6 +44,8 @@ export interface CheckFrame extends CurriculumFrame {
   readonly unitLimits: { readonly min: number; readonly max: number };
   /** The programme's units to graduate, when it has them (spec 0047 Q5). */
   readonly graduationUnits: number | null;
+  /** The levels the programme spans (its normal duration, two semesters a level); an empty one past these isn't warned of. */
+  readonly spannedLevels?: number;
 }
 
 const at = (level: number, period: CurriculumPeriod) => `${String(level)}|${periodKey(period)}`;
@@ -205,7 +207,7 @@ export function curriculumChecks(c: Contents, frame: CheckFrame, labels: readonl
       warnings.push(curriculumProblem('curriculum.check.load_high', `${label(s.level)}, ${periodName(s.period)}: ${String(s.units)} units before electives, over the ${String(frame.unitLimits.max)} a student may register.`));
     }
   }
-  for (let level = 1; level <= frame.levels; level += 1) {
+  for (let level = 1; level <= Math.min(frame.levels, frame.spannedLevels ?? frame.levels); level += 1) {
     if (!c.entries.some((e) => e.level === level)) warnings.push(curriculumProblem('curriculum.check.level_empty', `${label(level)} has no courses.`));
   }
 

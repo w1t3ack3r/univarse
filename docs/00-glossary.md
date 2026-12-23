@@ -27,8 +27,10 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **Catchment / ELDS** | Admission quota categories: catchment area states; Educationally Less Developed States | `admissionQuota` |
 | **Matric number** | Permanent student identifier issued by the institution | `matricNumber` |
 | **Matriculation** | Formal admission ceremony/status. Student record becomes fully active | — |
-| **Session** | Academic year, e.g. `2025/2026` | `AcademicSession` |
-| **Semester** | Half of a session: First (Harmattan/Rain naming varies) and Second | `Semester` |
+| **Session** | Academic year, e.g. `2025/2026`: its days and its lifecycle (draft, scheduled, active, completed, archived). One is active at a time; its name never changes once scheduled ([spec 0049](specs/0049-calendar-and-rollover.md)) | `AcademicSession` |
+| **Semester** | A numbered part of a session (1 to 3): First and Second, the institution naming them (Harmattan and Rain). One is active at a time, in the active session | `AcademicPeriod` (`semester`) |
+| **Special period** | A part of a session that isn't a semester (SIWES, industrial attachment, Teaching Practice, summer): it may run beside a semester, and has no active state | `AcademicPeriod` |
+| **Window** | When something may happen in a session (course registration, fee payment, score entry), opening and closing at instants, judged on the server's clock in Lagos time | `CalendarWindow` |
 | **Level** | Year of study expressed as 100, 200 … 600 | `level` |
 | **Credit unit (CU)** | Course weight used in GPA calculation | `creditUnits` |
 | **GP** | Grade point, e.g. A = 5 | `gradePoint` |
@@ -111,10 +113,14 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 | **Curriculum version** | A programme's curriculum for an admission cohort and the ones after it, until a newer one: immutable once published; a change is a new version | `CurriculumVersion` |
 | **Curriculum entry** | A course in a curriculum, at a level and a period, as compulsory, required (set for every programme: General Studies) or elective | `CurriculumEntry` |
 | **Elective group** | A level and period's electives, with how many courses or units to choose | `CurriculumGroup` |
+| **Approval chain** | An institution's stages that a curriculum goes through, in order, each held by an office or a governance body and each on or off ([spec 0048](specs/0048-curricula.md) Q16) | `ApprovalChain`, `ApprovalStage` |
+| **Stage** | One step of an approval chain: decided by the office's holder nearest the programme, or recorded by a body's chair or secretary (Q17) | `ApprovalStage` |
+| **Submission** | One pass of a curriculum version through the chain, with the stages as they were when it was submitted; a returned version's next submission starts at the first stage | `CurriculumSubmission` |
 | **Course** | One body of learning with one code for ever (`CSC 101`), whoever uses it. Retired, never deleted ([spec 0047](specs/0047-programmes-and-courses.md) Q15) | `Course` |
 | **Course tag** | What kind of course it is (General Studies, Practical, SIWES). Never core or elective, which is the curriculum's to say (spec 0047 Q16) | `CourseTag` |
 | **Equivalence** | An approved decision that courses count for one another (one to one, one to several, several to one), both ways unless it says one way, from a session; never inferred from names or from two others (spec 0047 Q19) | `CourseEquivalence` |
-| **Window override** | A calendar window's dates for one faculty or school, department or programme. The most specific one wins | `CalendarWindowOverride` |
+| **Window override** | A calendar window's dates for one unit (a faculty or school, a department) or one programme, with a reason. The most specific one wins | `CalendarWindowOverride` |
+| **Which window applies** | For a programme: its own override, otherwise the nearest unit's above its owner, otherwise the window itself; always said with what decided | `whichWindowApplies` |
 | **Rollover** | The guided move from one session to the next: a dry run, then an idempotent, audited execution | `RolloverRun` |
 | **Step-up** | Re-authentication (password + MFA) needed before a sensitive action |
 | **Outbox** | Table where domain events are written in the same transaction as the change, then published asynchronously |

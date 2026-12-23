@@ -124,9 +124,14 @@ test('[Q1] the page and its link are for IT Admins only', async ({ browser, view
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(`${DEMO}/workspace`);
-  // Nowhere in the navigation, the phone's bar included (a lecturer's few pages need no "More").
+  // Nowhere in the navigation, the phone's bar and its "More" sheet included.
   await expect(page.getByRole('link', { name: 'Data export' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0);
+  const more = page.getByRole('button', { name: 'More' });
+  if ((await more.count()) > 0) {
+    await more.click();
+    await expect(page.locator('#ws-more').getByRole('link').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Data export' })).toHaveCount(0);
+  }
   const res = await page.goto(`${DEMO}/workspace/export`);
   expect(res?.status()).toBe(404);
   await context.close();

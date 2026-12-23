@@ -836,8 +836,9 @@ describe('[6] grant history (Q13)', () => {
     const s = await newStaff(i, sid, { effectiveOn: daysAgo(60) });
     await appoint(i, sid, { office: 'department_head', staffId: s.id, unitId: i.units.csc, startsOn: daysAgo(30) });
     await activate(i, s.userId);
-    // They act between the separation's day and its recording: a sign-in, audited.
-    const theirs = await signIn(i, { id: s.userId, username: s.staffNumber, secret: null }, false);
+    // They act between the separation's day and its recording: a sign-in, audited. An HOD's role is privileged (spec 0048:
+    // a curriculum's decisions), so they sign in with their factor.
+    const theirs = await signIn(i, { id: s.userId, username: s.staffNumber, secret: await enrolTestTotp(shard, i.id, s.userId) }, false);
     expect((await call(i.host, 'GET', `/api/v1/staff/${s.id}`, { cookie: theirs })).status).toBe(200);
     const before = Date.now();
     await setStatus(i, sid, s, 'resigned', daysAgo(9));
@@ -1002,7 +1003,7 @@ describe('[9] visibility (Q20, Q21, Q22)', () => {
     const ph = await newStaff(i, sid, { unit: i.units.phy });
     const joint = await newStaff(i, sid, { unit: i.units.phy });
     await call(i.host, 'POST', `/api/v1/staff/${joint.id}/units`, { cookie: sid, body: { unitId: i.units.csc, reason: 'Joint appointment' } });
-    const hodPerson = await person(i, 'HOD', { unit: i.units.csc, mfa: false });
+    const hodPerson = await person(i, 'HOD', { unit: i.units.csc });
     const hod = await signIn(i, hodPerson, false);
     const list = await call(i.host, 'GET', '/api/v1/staff', { cookie: hod });
     expect(list.status, JSON.stringify(list.body)).toBe(200);
@@ -1016,7 +1017,7 @@ describe('[9] visibility (Q20, Q21, Q22)', () => {
     expect(view.body.can).toEqual({ manage: false, appoint: false, grant: false });
     expect((await call(i.host, 'GET', `/api/v1/staff/${ph.id}`, { cookie: hod })).status).toBe(404);
     // The Physics HOD sees the joint appointee from their side too.
-    const phHod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy, mfa: false }), false);
+    const phHod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy }), false);
     expect((await call(i.host, 'GET', `/api/v1/staff/${joint.id}`, { cookie: phHod })).status).toBe(200);
     expect((await call(i.host, 'GET', `/api/v1/staff/${cs.id}`, { cookie: phHod })).status).toBe(404);
     // Without staff.profile.view, no people at all.
@@ -1176,7 +1177,7 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     expect((await desk(i, officer)).body).toEqual({ emailChanges: 0, termsEnding: 1, notInvited: 1 });
     expect((await desk(i, await signIn(i, await person(i, 'INSTITUTION_ADMIN')))).body).toEqual({ emailChanges: 1, termsEnding: 3, notInvited: 2 });
 
-    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc, mfa: false }), false);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc }), false);
     const viewed = await desk(i, hod);
     expect(viewed.status).toBe(200);
     expect(viewed.body).toEqual({ emailChanges: null, termsEnding: null, notInvited: null });
@@ -1214,7 +1215,7 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     expect(at(all, 'registrar', null)).toHaveLength(1);
 
     // The Physics HOD sees Physics only: no institution office, no Computer Science, no faculty above.
-    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy, mfa: false }), false);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.phy }), false);
     const theirs = await vacancies(hod);
     expect(theirs.map((v) => v.unit?.id ?? null)).toEqual(theirs.map(() => i.units.phy));
     expect(at(theirs, 'department_head', i.units.phy)).toHaveLength(1);
@@ -1259,7 +1260,7 @@ describe('[12] the desk, vacancies, role options and the invitable filter (PR C)
     const not = await ids(sid, 'invitable=false');
     expect(not).toEqual(expect.arrayContaining([invited.id, noEmail.id, active.id, separated.id]));
     expect(not).not.toContain(a.id);
-    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc, mfa: false }), false);
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc }), false);
     expect(await ids(hod)).toEqual(expect.arrayContaining([a.id, invited.id, active.id]));
   });
 });
@@ -1364,5 +1365,76 @@ describe('[F4, F5] a create sent again', () => {
       const r = await send(i, sid, url, b, k);
       expect([url, r.status, r.body.id]).toEqual([url, 404, undefined]);
     }
+  });
+});
+
+describe('[13] the Offices board’s filters: since, withinUnitId, openUnits (pages at an institution’s size)', () => {
+  const list = async (i: Inst, sid: string, query: string) => {
+    const r = await call(i.host, 'GET', `/api/v1/appointments?limit=200&${query}`, { cookie: sid });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return new Set((r.body.data as { id: string }[]).map((x) => x.id));
+  };
+  const at = (day: string) => new Date(`${day}T00:00:00.000Z`);
+
+  it('narrows to the window, the unit and everything under it, and units that aren’t archived; a viewer still sees only running terms in scope', async () => {
+    const i = await institution();
+    const sid = await signIn(i, i.admin);
+    const [a, b, c, d, e, f, g] = await Promise.all([...Array(7)].map(() => newStaff(i, sid, { unit: i.units.csc })));
+    const made = async (body: Parameters<typeof appoint>[2]) => {
+      const r = await appoint(i, sid, body);
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      return r.body.id as string;
+    };
+    const running = await made({ office: 'department_head', staffId: a!.id, unitId: i.units.csc, startsOn: today() });
+    const endedNow = await made({ office: 'examination_officer', staffId: b!.id, unitId: i.units.csc, startsOn: today() });
+    expect((await call(i.host, 'POST', `/api/v1/appointments/${endedNow}/end`, { cookie: sid, body: { now: true, reason: 'Left' } })).status).toBe(200);
+    // Terms long over: one with no end day, ended early 200 days ago; one whose end day passed 150 days ago; one cancelled.
+    // The window is 120 days.
+    const endedLongAgo = await made({ office: 'director', staffId: c!.id, unitId: i.units.reg, startsOn: today() });
+    await db(i).appointment.update({ where: { id: endedLongAgo }, data: { startsOn: at(daysAgo(300)), endsOn: null, endedAt: at(daysAgo(200)) } });
+    const lapsed = await made({ office: 'dean', staffId: d!.id, unitId: i.units.sci, startsOn: today() });
+    await db(i).appointment.update({ where: { id: lapsed }, data: { startsOn: at(daysAgo(300)), endsOn: at(daysAgo(150)) } });
+    const cancelled = await made({ office: 'deputy_department_head', staffId: e!.id, unitId: i.units.phy, startsOn: today() });
+    await db(i).appointment.update({ where: { id: cancelled }, data: { cancelledAt: new Date() } });
+    // An archived department's head, and an institution office.
+    const lab = await call(i.host, 'POST', '/api/v1/org/units', { cookie: sid, body: { parentId: i.units.sci, typeId: i.types.get('department'), name: 'Old Lab', code: 'OLB' }, headers: { 'idempotency-key': randomUUID() } });
+    expect(lab.status).toBe(201);
+    const inArchived = await made({ office: 'department_head', staffId: f!.id, unitId: lab.body.id as string, startsOn: today() });
+    await db(i).orgUnit.update({ where: { id: lab.body.id as string }, data: { state: 'ARCHIVED' } });
+    const bursar = await made({ office: 'bursar', staffId: g!.id, startsOn: today() });
+
+    const since = `current=false&since=${daysAgo(120)}`;
+    expect(await list(i, sid, 'current=false')).toEqual(new Set([running, endedNow, endedLongAgo, lapsed, cancelled, inArchived, bursar]));
+    expect(await list(i, sid, since)).toEqual(new Set([running, endedNow, inArchived, bursar]));
+    expect(await list(i, sid, `${since}&openUnits=true`)).toEqual(new Set([running, endedNow, bursar]));
+    // The faculty and what's under it: its departments and the faculty itself, not the Registry nor an institution office.
+    expect(await list(i, sid, `current=false&withinUnitId=${i.units.sci}`)).toEqual(new Set([running, endedNow, lapsed, cancelled, inArchived]));
+    expect(await list(i, sid, `${since}&openUnits=true&withinUnitId=${i.units.sci}`)).toEqual(new Set([running, endedNow]));
+    expect(await list(i, sid, `current=false&withinUnitId=${i.units.reg}`)).toEqual(new Set([endedLongAgo]));
+    // Today's terms only (the default), narrowed the same way.
+    expect(await list(i, sid, `openUnits=true&withinUnitId=${i.units.sci}`)).toEqual(new Set([running]));
+
+    // A viewer: current=false and since give them no ended or cancelled term, and nothing outside their department.
+    const hod = await signIn(i, await person(i, 'HOD', { unit: i.units.csc }), false);
+    expect(await list(i, hod, `${since}&openUnits=true&withinUnitId=${i.units.sci}`)).toEqual(new Set([running]));
+    expect(await list(i, hod, `${since}&withinUnitId=${i.units.reg}`)).toEqual(new Set());
+
+    // A day that isn't one is refused; with no session, nothing.
+    expect((await call(i.host, 'GET', '/api/v1/appointments?current=false&since=2026-02-30', { cookie: sid })).status).toBe(400);
+    expect((await call(i.host, 'GET', `/api/v1/appointments?withinUnitId=${i.units.sci}`)).status).toBe(401);
+  });
+
+  it('another institution’s unit narrows to nothing, both ways', async () => {
+    const i = await institution();
+    const j = await institution();
+    const si = await signIn(i, i.admin);
+    const sj = await signIn(j, j.admin);
+    const s = await newStaff(i, si, { unit: i.units.csc });
+    const t = await newStaff(j, sj, { unit: j.units.csc });
+    expect((await appoint(i, si, { office: 'department_head', staffId: s.id, unitId: i.units.csc, startsOn: today() })).status).toBe(201);
+    expect((await appoint(j, sj, { office: 'department_head', staffId: t.id, unitId: j.units.csc, startsOn: today() })).status).toBe(201);
+    expect(await list(j, sj, `current=false&withinUnitId=${i.units.sci}`)).toEqual(new Set());
+    expect(await list(i, si, `current=false&withinUnitId=${j.units.sci}`)).toEqual(new Set());
+    expect((await list(i, si, `current=false&withinUnitId=${i.units.sci}`)).size).toBe(1);
   });
 });

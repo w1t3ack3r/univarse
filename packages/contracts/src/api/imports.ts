@@ -2,6 +2,7 @@
 // every row's outcome is shown before anything is written. Bodies are strict; what a mapping or a commit may not do is
 // the use case's, answered with a stable code. Row notes are codes, with words in IMPORT_NOTE_MESSAGES.
 import { z } from 'zod';
+import { CurriculumEntryKind, CurriculumPeriod } from './curricula.js';
 import { defineOperations, type PathParam } from './operation.js';
 import { paged, PageQuery } from './pagination.js';
 
@@ -129,6 +130,57 @@ export const CourseImportLayout = z
   })
   .strict();
 
+/** Spec 0048 Q24: one block of a curriculum sheet's columns. Two blocks are two semesters side by side. */
+const CurriculumBlock = z
+  .object({ code: FieldMap, title: FieldMap.optional(), units: FieldMap.optional(), status: FieldMap.optional(), prerequisites: FieldMap.optional() })
+  .strict();
+const EntryKind = CurriculumEntryKind;
+
+/**
+ * Spec 0048 Q24: one sheet is one programme's draft, for a cohort. A course's level and semester come from a column (merged
+ * down) or from the heading rows above it ("200 LEVEL — FIRST SEMESTER"); a heading inside a block's columns is that block's.
+ */
+export const CurriculumImportLayout = z
+  .object({
+    kind: z.literal('curriculum'),
+    programmeId: Uuid,
+    cohort: z.string().max(20).meta({ description: 'The first admission cohort it applies to: 2025/2026.' }),
+    label: z.string().trim().min(1).max(20).optional().meta({ description: 'Left out: the next free for the cohort’s year.' }),
+    blocks: z.array(CurriculumBlock).min(1).max(2),
+    level: FieldMap.optional(),
+    semester: FieldMap.optional(),
+    /** Prerequisites listed on another sheet of the same file: a course's code and its prerequisites, below a header row. */
+    prerequisiteSheet: z
+      .object({ sheet: z.number().int().min(0).max(255), headerRow: z.number().int().min(1).max(1_000_000), code: Column, prerequisites: Column })
+      .strict()
+      .optional(),
+    /** `/` between two codes: both (the default), or either. */
+    slash: z.enum(['ALL', 'ONE_OF']).optional(),
+    /** What the sheet's footnote says an asterisk on a code means. While some code has one and this isn't set, the commit waits. */
+    asterisk: EntryKind.optional(),
+    /** A course with no status: compulsory unless this says otherwise. */
+    withoutStatus: EntryKind.optional(),
+    /** Q10: where the file's units differ from the catalogue's, the person accepts the catalogue's. Until then, the commit waits. */
+    catalogueUnits: z.literal(true).optional(),
+    /** Q24: each level and period's elective bounds, stated before the draft is made. Until each has one, the commit waits. */
+    electives: z
+      .array(
+        z
+          .object({
+            level: z.number().int().min(1).max(20),
+            period: CurriculumPeriod,
+            minCourses: z.number().int().min(0).max(60).nullable(),
+            maxCourses: z.number().int().min(0).max(60).nullable(),
+            minUnits: z.number().int().min(0).max(600).nullable(),
+            maxUnits: z.number().int().min(0).max(600).nullable(),
+          })
+          .strict(),
+      )
+      .max(120)
+      .optional(),
+  })
+  .strict();
+
 /** Every importer's layout; each importer parses only its own kinds. */
 export const ImportLayout = z.discriminatedUnion('kind', [
   OrgListLayout,
@@ -136,8 +188,9 @@ export const ImportLayout = z.discriminatedUnion('kind', [
   StaffImportLayout,
   ProgrammeImportLayout,
   CourseImportLayout,
+  CurriculumImportLayout,
 ]);
-export const IMPORT_LAYOUT_KINDS = ['list', 'levels', 'staff', 'programmes', 'courses'] as const;
+export const IMPORT_LAYOUT_KINDS = ['list', 'levels', 'staff', 'programmes', 'courses', 'curriculum'] as const;
 
 export const ImportMappingBody = z
   .object({
@@ -232,7 +285,22 @@ export const ImportView = z
      * What holds the commit back, as counts: values not yet mapped and name splits not yet confirmed (spec 0044 Q23), and
      * struck-through rows nobody has said the meaning of (spec 0047 Q28). Null when nothing does.
      */
-    held: z.object({ values: z.number().int(), names: z.number().int(), struck: z.number().int() }).strict().nullable(),
+    held: z
+      .object({
+        values: z.number().int(),
+        names: z.number().int(),
+        struck: z.number().int(),
+        /** Spec 0048 Q24: courses whose units differ from the catalogue's, codes marked with an asterisk, and elective groups without bounds. */
+        units: z.number().int(),
+        asterisk: z.number().int(),
+        electives: z.number().int(),
+        /** Spec 0048 Q24: the levels and periods whose electives wait for bounds, with their courses and units. Present while some do. */
+        electiveGroups: z
+          .array(z.object({ level: z.number().int(), period: CurriculumPeriod, courses: z.number().int(), units: z.number().int() }).strict())
+          .optional(),
+      })
+      .strict()
+      .nullable(),
     /** Spec 0044 Q24: a batched commit's progress. Null until one is planned. */
     batches: z.object({ total: z.number().int(), done: z.number().int() }).strict().nullable(),
   })
@@ -316,6 +384,27 @@ export const CourseRowPreview = z
   })
   .strict();
 
+/** Spec 0048 Q24: a curriculum row's courses as they would be entered (two, side by side), or the heading it is. */
+export const CurriculumRowPreview = z
+  .object({
+    entries: z.array(
+      z
+        .object({
+          code: z.string(),
+          title: z.string().nullable(),
+          units: z.number().int().nullable(),
+          level: z.number().int().nullable(),
+          period: CurriculumPeriod.nullable(),
+          kind: EntryKind.nullable(),
+          asterisk: z.boolean(),
+          prerequisites: z.array(z.string()),
+        })
+        .strict(),
+    ),
+    heading: z.object({ level: z.number().int().nullable(), period: CurriculumPeriod.nullable() }).strict().nullable(),
+  })
+  .strict();
+
 export const ImportRowView = z
   .object({
     n: z.number().int(),
@@ -330,6 +419,8 @@ export const ImportRowView = z
     /** Spec 0047: a programme's row, or a course's (null for another importer's row). */
     programme: ProgrammeRowPreview.nullable(),
     course: CourseRowPreview.nullable(),
+    /** Spec 0048: a curriculum sheet's row (null for another importer's row). */
+    curriculum: CurriculumRowPreview.nullable(),
     errors: z.array(ImportNote),
     warnings: z.array(ImportNote),
   })
@@ -485,6 +576,28 @@ export const IMPORT_NOTE_MESSAGES = {
   'import.course.struck_ignored': 'Struck through in the file; added as any other course.',
   'import.course.exists': 'Already in UniVarse; the import leaves it as it is. Changes are made on its page.',
   'import.course.exists_differs': 'Already in UniVarse with different details; the import doesn’t change it.',
+  // Spec 0048 Q24: a curriculum sheet.
+  'import.curriculum.heading': 'A heading: the level or semester of the courses below it.',
+  'import.curriculum.not_a_course': 'No course code: a column heading, a note or a total row, not a course.',
+  'import.curriculum.code_invalid': 'Not a course code. A code is letters, then digits, such as CSC 101.',
+  'import.curriculum.course_unknown': 'Not in the course catalogue. Add the course there first, or skip this row.',
+  'import.curriculum.course_retired': 'A retired course: a curriculum names only current courses.',
+  'import.curriculum.course_twice': 'Already listed above: a course is in a curriculum once.',
+  'import.curriculum.no_level': 'No level: neither a column nor a heading above says which.',
+  'import.curriculum.level_unread': 'Not one of the programme’s levels. Map the value, or check the heading above.',
+  'import.curriculum.no_semester': 'No semester: neither a column nor a heading above says which.',
+  'import.curriculum.semester_unread': 'Not a semester, nor one of the institution’s special periods. Map the value.',
+  'import.curriculum.status_unread': 'Not a status UniVarse knows (compulsory, required or elective). Map the value.',
+  'import.curriculum.units_differ': 'The file’s units differ from the catalogue’s. The curriculum takes the catalogue’s; say you accept that.',
+  'import.curriculum.title_differs': 'The file’s title differs from the catalogue’s. The catalogue’s is used.',
+  'import.curriculum.asterisk': 'Marked with an asterisk: say what the sheet’s asterisk means.',
+  'import.curriculum.prerequisite_unread': 'A prerequisite that isn’t a course code. It’s left out; add it on the version’s page.',
+  'import.curriculum.prerequisite_unknown': 'A prerequisite that isn’t in the course catalogue. It’s left out.',
+  'import.curriculum.prerequisite_cycle': 'Its prerequisites lead back to itself.',
+  'import.curriculum.electives_unbounded': 'Electives: say how many courses or units a student takes in this level and semester.',
+  'import.curriculum.electives_unreachable': 'The electives here can’t meet the bounds given for them.',
+  'import.curriculum.contents_invalid': 'The draft these rows make isn’t valid.',
+  'import.curriculum.exists': 'A version of this programme for this cohort already holds these courses; nothing new is made.',
   'catalogue.session_invalid': 'Write a session as two years in a row, such as 2025/2026.',
   'catalogue.programme.code_invalid': 'A programme code is 2 to 20 letters, digits and hyphens, such as BSC-CSC.',
   'catalogue.programme.owner_kind': 'A programme belongs to an academic or research unit, usually a department.',
@@ -636,6 +749,9 @@ export const ImportOps = defineOperations({
         'import.values_unmapped',
         'import.names_unconfirmed',
         'import.struck_unanswered',
+        'import.units_unanswered',
+        'import.asterisk_unanswered',
+        'import.electives_unbounded',
         'org.unit.effective_date_invalid',
         'org.unit.effective_date_future',
       ],

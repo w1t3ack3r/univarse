@@ -201,15 +201,24 @@ describe('[S5 PR A] contents (Q8 to Q15)', () => {
     expect(ok(await read(uni, `curricula/${id}`, hod.session)).body.entries).toEqual([]);
   });
 
-  it('takes the institution’s special periods from its profile (Q8)', async () => {
-    const id = ok(await create(uni, hod.session, { programmeId: prog, cohort: '2031/2032' }), 201).body.id as string;
-    const siwes = { kind: 'SIWES', level: 3, period: { special: 'siwes' }, duration: { amount: 4, per: 'MONTHS' }, courseId: null, conditions: null };
-    refused(await put(uni, id, hod.session, contents({ requirements: [siwes] })), 422, 'curriculum.period_invalid');
-    await db(uni).institutionProfile.create({
-      data: { tenantId: uni.id, template: 'university', templateVersion: 1, contentHash: '0'.repeat(64), source: 'SEED', profile: { periodTypes: [{ key: 'semester', name: 'Semester' }, { key: 'siwes', name: 'SIWES' }] } },
-    });
-    const view = ok(await put(uni, id, hod.session, contents({ requirements: [siwes] }))).body;
-    expect([view.periodTypes, view.requirements[0].duration]).toEqual([[{ key: 'siwes', name: 'SIWES' }], { amount: 4, per: 'MONTHS' }]);
+  it('takes the institution’s special periods from its calendar’s types, an archived one only where it’s already named (Q8; spec 0049 Q8)', async () => {
+    const draft = async (cohort: string) => ok(await create(uni, hod.session, { programmeId: prog, cohort }), 201).body.id as string;
+    const named = (special: string) => contents({ requirements: [{ kind: 'SIWES', level: 3, period: { special }, duration: { amount: 4, per: 'MONTHS' }, courseId: null, conditions: null }] });
+    const types = async (id: string) => ok(await read(uni, `curricula/${id}`, hod.session)).body.periodTypes as { key: string; name: string }[];
+    const id = await draft('2031/2032');
+    refused(await put(uni, id, hod.session, named('field_trip')), 422, 'curriculum.period_invalid');
+    // Added and then renamed by the Registry: no profile says either.
+    const type = { tenantId_key: { tenantId: uni.id, key: 'field_trip' } };
+    await db(uni).calendarPeriodType.create({ data: { tenantId: uni.id, key: 'field_trip', name: 'Field trip', sortOrder: 9 } });
+    const view = ok(await put(uni, id, hod.session, named('field_trip'))).body;
+    expect([view.periodTypes.map((t: { key: string }) => t.key), view.requirements[0].duration]).toEqual([['summer', 'siwes', 'field_trip'], { amount: 4, per: 'MONTHS' }]);
+    await db(uni).calendarPeriodType.update({ where: type, data: { name: 'Field work', status: 'ARCHIVED' } });
+    // Archived: the version naming it keeps it, by its new name, and saves again; a new one isn't offered it, and can't use it.
+    expect((await types(id)).at(-1)).toEqual({ key: 'field_trip', name: 'Field work' });
+    ok(await put(uni, id, hod.session, named('field_trip')));
+    const later = await draft('2051/2052');
+    expect((await types(later)).map((t) => t.key)).toEqual(['summer', 'siwes']);
+    refused(await put(uni, later, hod.session, named('field_trip')), 422, 'curriculum.period_invalid');
   });
 });
 
@@ -285,7 +294,7 @@ describe('[S5 PR A] deletion and the frozen states (Q5, Q6)', () => {
     // Published, it's read by everyone who reads curricula, as it was published (Q10, Q22).
     ok(await call(uni.host, 'PATCH', `/api/v1/courses/${c[0]!.id}`, { cookie: uni.admin, body: { title: 'Renamed since' }, headers: { 'if-match': `"v${String((await db(uni).course.findUniqueOrThrow({ where: { id: c[0]!.id }, select: { version: true } })).version)}"` } }));
     const seen = ok(await read(uni, `curricula/${id}`, lecturer.session)).body;
-    expect([seen.status, seen.checks, seen.createdBy, seen.can, seen.entries[0].course.title]).toEqual(['PUBLISHED', null, null, { edit: false, delete: false, copy: false }, c[0]!.title]);
+    expect([seen.status, seen.checks, seen.createdBy, seen.can, seen.entries[0].course.title]).toEqual(['PUBLISHED', null, null, { edit: false, delete: false, copy: false, submit: false, withdraw: false, decide: false, publish: false, recordRegulator: false }, c[0]!.title]);
     // Two published versions of one programme never share a cohort (Q4).
     const twin = ok(await create(uni, hod.session, { programmeId: prog, cohort: '2035/2036' }), 201).body.id as string;
     await advance(uni, twin, 'IN_REVIEW');

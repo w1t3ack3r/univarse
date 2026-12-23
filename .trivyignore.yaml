@@ -5,6 +5,12 @@
 # Each entry needs: id; purls (vulnerabilities) or paths (secrets, misconfigurations); statement (the evidence);
 # owner; expired_at (YYYY-MM-DD, at most 30 days ahead). tools/images/exceptions.mjs rejects anything else,
 # and an expired entry fails the gate.
-vulnerabilities: []
+vulnerabilities:
+  - id: CVE-2026-146838
+    purls:
+      - pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8
+    statement: "Not reachable in the pgbouncer image (verified 2026-12-22). The flaw is a buffer overflow in glibc's character conversion routines (iconv and its gconv modules), so a process must convert attacker-supplied text between character sets. Of all the ELFs in the image, only libc.so.6 itself contains iconv, iconv_open or the gconv loader; pgbouncer references only nl_langinfo, and libssl, libcrypto, libevent, libz and libzstd reference none of them. PgBouncer passes client_encoding through to PostgreSQL and converts no text itself, and the image runs in the C locale. Debian 13 has no fixed libc6 yet (the base carries 2.41-12+deb13u6). The owner approved this exception for 14 days on 2026-12-22. Remove when the base image carries the fix."
+    owner: samuel
+    expired_at: 2027-01-05
 secrets: []
 misconfigurations: []

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { defineOperations, type PathParam } from './operation.js';
 import { Cursor, paged, PageLimit } from './pagination.js';
+import { FILE_DOWNLOAD_TYPES } from './responses.js';
 
 const Uuid = z.string().meta({ format: 'uuid' });
 const Instant = z.string().meta({ format: 'date-time' });
@@ -152,11 +153,67 @@ export const CurriculumRuleView = z
   .strict();
 export const CurriculumRequirementView = CurriculumRequirementInput;
 
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).meta({ description: 'A calendar day, YYYY-MM-DD.' });
+/** Spec 0048 D2a (B1, Q18, Q20): a document on a decision, read at `GET /curricula/{id}/documents/{fileId}`. */
+const DocumentRef = z.object({ id: Uuid, name: z.string() }).strict();
+const Documents = z
+  .array(Uuid)
+  .max(5)
+  .optional()
+  .meta({ description: 'Up to five of your own files, uploaded and scanned clean; held by the decision for ever.' });
+const Holder = z.object({ kind: z.enum(['OFFICE', 'BODY']), key: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/) }).strict().meta({ description: 'An office by its key (`department_head`), or a governance body by its function (`academic_governing_body`).' });
+const DecisionKind = z.enum(['APPROVED', 'RETURNED', 'REJECTED']);
+export const CurriculumReview = z
+  .object({
+    number: z.number().int(),
+    status: z.enum(['OPEN', 'APPROVED', 'RETURNED', 'REJECTED', 'WITHDRAWN']),
+    submittedAt: Instant,
+    submittedBy: PersonRef.nullable().meta({ description: 'Shown to those who may prepare it, its reviewers and the Registry.' }),
+    stages: z.array(
+      z
+        .object({
+          kind: z.enum(['OFFICE', 'BODY']),
+          key: z.string(),
+          name: z.string().meta({ description: 'The office’s or body’s name.' }),
+          at: z.string().nullable().meta({ description: 'For an office: the unit whose holder decides it now.' }),
+          state: z.enum(['APPROVED', 'RETURNED', 'REJECTED', 'WAITING', 'PENDING']),
+          vacant: z.boolean().meta({ description: 'It waits and nobody holds it (Q17: no override; an appointment fills it).' }),
+          decision: z
+            .object({
+              kind: DecisionKind,
+              decidedAt: Instant,
+              decidedBy: PersonRef.nullable(),
+              comment: z.string().nullable(),
+              bodyDecidedOn: Day.nullable(),
+              bodyReference: z.string().nullable(),
+              documents: z.array(DocumentRef).meta({ description: 'Shown with the names and comments, to those with a part in the review.' }),
+            })
+            .strict()
+            .nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export const RegulatorDecisionView = z
+  .object({
+    id: Uuid,
+    regulator: z.string(),
+    outcome: z.enum(['APPROVED', 'APPROVED_WITH_CONDITIONS', 'NOT_APPROVED']),
+    decidedOn: Day,
+    reference: z.string().nullable(),
+    conditions: z.string().nullable(),
+    recordedAt: Instant,
+    documents: z.array(DocumentRef),
+  })
+  .strict();
+
 export const CurriculumView = CurriculumSummary.extend({
   notes: z.string().nullable(),
   levels: z.array(z.object({ position: z.number().int(), label: z.string() }).strict()).meta({ description: 'The qualification’s levels, in order.' }),
   periodTypes: z.array(z.object({ key: z.string(), name: z.string() }).strict()).meta({ description: 'The institution’s special periods.' }),
   options: z.array(z.object({ id: Uuid, name: z.string() }).strict()).meta({ description: 'The programme’s options or NCE combinations.' }),
+  regulators: z.array(z.object({ key: z.string(), name: z.string() }).strict()).meta({ description: 'The regulators of the programme’s qualification, for recording their decisions (Q20).' }),
   entries: z.array(CurriculumEntryView),
   groups: z.array(CurriculumGroupView),
   rules: z.array(CurriculumRuleView),
@@ -164,7 +221,22 @@ export const CurriculumView = CurriculumSummary.extend({
   /** Q15: shown on a version not yet published. Errors stop submission; warnings go to the reviewers. */
   checks: z.object({ errors: z.array(Problem), warnings: z.array(Problem) }).strict().nullable(),
   createdBy: PersonRef.nullable().meta({ description: 'Shown to those who may prepare it.' }),
-  can: z.object({ edit: z.boolean(), delete: z.boolean(), copy: z.boolean() }).strict(),
+  /** PR B, Q16 to Q18: the latest submission and its stages; null for a version never submitted. */
+  review: CurriculumReview.nullable(),
+  /** Q20: regulators' decisions on it, newest first. */
+  regulatorDecisions: z.array(RegulatorDecisionView),
+  can: z
+    .object({
+      edit: z.boolean(),
+      delete: z.boolean(),
+      copy: z.boolean(),
+      submit: z.boolean(),
+      withdraw: z.boolean(),
+      decide: z.boolean().meta({ description: 'The caller holds the stage that waits, didn’t submit it, and decided no other stage of it.' }),
+      publish: z.boolean(),
+      recordRegulator: z.boolean(),
+    })
+    .strict(),
 }).strict();
 
 const Placement = z.object({ level: z.number().int(), period: CurriculumPeriod, kind: CurriculumEntryKind, group: z.string().nullable() }).strict();
@@ -183,6 +255,53 @@ export const CurriculumChanges = z
   })
   .strict();
 export const CurriculumFor = z.object({ curriculum: CurriculumSummary.nullable() }).strict();
+
+// ─── The review (PR B)
+
+const Comment = z.string().trim().min(1).max(2000);
+export const ApproveCurriculumBody = z
+  .object({
+    comment: Comment.optional(),
+    bodyDecidedOn: Day.optional().meta({ description: 'A governance body’s stage: the day it decided. Required there.' }),
+    bodyReference: z.string().trim().min(1).max(120).nullable().optional(),
+    documents: Documents,
+  })
+  .strict();
+export const ReturnCurriculumBody = ApproveCurriculumBody.extend({ comment: Comment.meta({ description: 'What to correct, or why it’s turned down.' }) }).strict();
+export const RecordRegulatorDecisionBody = z
+  .object({
+    regulator: z.string().regex(/^[a-z][a-z0-9_]{0,19}$/).meta({ description: 'One of the programme’s qualification’s regulators: `nuc`, `nbte`, `ncce`.' }),
+    outcome: z.enum(['APPROVED', 'APPROVED_WITH_CONDITIONS', 'NOT_APPROVED']),
+    decidedOn: Day,
+    reference: z.string().trim().min(1).max(120).nullable().optional(),
+    conditions: z.string().trim().min(1).max(2000).nullable().optional(),
+    documents: Documents,
+  })
+  .strict();
+export const CurriculumChain = z
+  .object({
+    version: z.number().int(),
+    stages: z.array(z.object({ holder: Holder, enabled: z.boolean(), name: z.string() }).strict()),
+    offices: z.array(z.object({ key: z.string(), name: z.string() }).strict()).meta({ description: 'The institution’s unit offices a stage can name.' }),
+    bodies: z.array(z.object({ function: z.string(), name: z.string() }).strict()).meta({ description: 'Its governance bodies with a function a stage can name.' }),
+    canManage: z.boolean(),
+  })
+  .strict();
+export const PutCurriculumChainBody = z
+  .object({ stages: z.array(z.object({ holder: Holder, enabled: z.boolean() }).strict()).min(1).max(8) })
+  .strict()
+  .meta({ description: 'The stages in order; at least one on. A submission keeps the chain it was submitted with.' });
+const DeskItem = z
+  .object({ id: Uuid, label: z.string(), cohort: z.string(), programme: ProgrammeRef, waitingAt: z.string().nullable().meta({ description: 'The stage it waits at.' }) })
+  .strict();
+const DeskList = z.object({ count: z.number().int(), items: z.array(DeskItem).meta({ description: 'The first five, oldest first.' }) }).strict();
+export const CurriculumDesk = z
+  .object({
+    toDecide: DeskList.nullable().meta({ description: 'Stages you hold and may decide; null if you decide none.' }),
+    toPublish: DeskList.nullable().meta({ description: 'Approved versions to publish; null without the permission.' }),
+    vacant: DeskList.nullable().meta({ description: 'Stages that wait with nobody holding them; for those who make appointments.' }),
+  })
+  .strict();
 
 // ─── Operations (`@Product('academics')`)
 
@@ -224,6 +343,7 @@ const CONTENTS = [
   'curriculum.too_large',
 ] as const;
 const FROZEN = 'curriculum.not_editable';
+const STAGE = ['curriculum.stage_not_yours', 'curriculum.own_submission', 'curriculum.decided_before', 'curriculum.comment_required', 'curriculum.body_day_required', 'curriculum.body_day_future', 'file.not_holdable'] as const;
 const WRITE = { success: 200, response: CurriculumView, etag: true, ifMatch: true, tag: 'curriculum', params: { id } } as const;
 
 export const CurriculumOps = defineOperations({
@@ -268,6 +388,61 @@ export const CurriculumOps = defineOperations({
     body: PutCurriculumContentsBody,
     errors: { 404: ['curriculum.course_not_found'], 409: [FROZEN], 422: [...CONTENTS] },
   },
+  submitCurriculum: {
+    ...WRITE,
+    operationId: 'submitCurriculum',
+    summary: 'Submit a draft or returned version to the institution’s approval chain (Q15, Q16)',
+    errors: { 409: ['curriculum.not_submittable', 'curriculum.no_chain'], 422: ['curriculum.not_ready'] },
+  },
+  withdrawCurriculum: { ...WRITE, operationId: 'withdrawCurriculum', summary: 'Withdraw your submission while it waits; the version is a draft again', errors: { 409: ['curriculum.not_in_review'], 422: ['curriculum.not_submitter'] } },
+  approveCurriculum: { ...WRITE, operationId: 'approveCurriculum', summary: 'Approve the stage you hold (step-up); the last approval approves the version', body: ApproveCurriculumBody, errors: { 409: ['curriculum.not_in_review'], 422: [...STAGE] } },
+  returnCurriculum: { ...WRITE, operationId: 'returnCurriculum', summary: 'Return it for correction, saying what (step-up)', body: ReturnCurriculumBody, errors: { 409: ['curriculum.not_in_review'], 422: [...STAGE] } },
+  rejectCurriculum: { ...WRITE, operationId: 'rejectCurriculum', summary: 'Turn it down, saying why (step-up); a new draft can be copied from it', body: ReturnCurriculumBody, errors: { 409: ['curriculum.not_in_review'], 422: [...STAGE] } },
+  publishCurriculum: {
+    ...WRITE,
+    operationId: 'publishCurriculum',
+    summary: 'Publish an approved version (step-up): it keeps its courses as they are and locks their codes (Q19)',
+    errors: { 404: ['curriculum.course_not_found'], 409: ['curriculum.not_approved', 'curriculum.cohort_published'] },
+  },
+  recordCurriculumRegulatorDecision: {
+    operationId: 'recordCurriculumRegulatorDecision',
+    summary: 'Record a regulator’s decision on a submitted version; never a stage (Q20)',
+    tag: 'curriculum',
+    params: { id },
+    body: RecordRegulatorDecisionBody,
+    success: 201,
+    response: CurriculumView,
+    errors: { 409: ['curriculum.not_submitted'], 422: ['curriculum.regulator_unknown', 'curriculum.regulator_day_invalid', 'curriculum.regulator_day_future', 'curriculum.regulator_conditions', 'file.not_holdable'] },
+  },
+  getCurriculumDocument: {
+    operationId: 'getCurriculumDocument',
+    summary: 'A document on one of its decisions (binary), to those with a part in its review',
+    tag: 'curriculum',
+    params: {
+      id,
+      fileId: {
+        schema: Uuid,
+        description: 'The document’s file id. One that isn’t on this version’s decisions, or that you may not read, is 404.',
+        invalid: { status: 404, code: 'resource.not_found' },
+      },
+    },
+    success: 200,
+    binary: FILE_DOWNLOAD_TYPES,
+    errors: { 409: ['file.not_ready'] },
+  },
+  getCurriculumChain: { operationId: 'getCurriculumChain', summary: 'The institution’s curriculum approval chain', tag: 'curriculum', success: 200, response: CurriculumChain, etag: true },
+  putCurriculumChain: {
+    operationId: 'putCurriculumChain',
+    summary: 'Change the approval chain (step-up); a submission keeps the chain it was submitted with',
+    tag: 'curriculum',
+    body: PutCurriculumChainBody,
+    success: 200,
+    response: CurriculumChain,
+    etag: true,
+    ifMatch: true,
+    errors: { 422: ['curriculum.chain.length', 'curriculum.chain.none_on', 'curriculum.chain.holder_repeated', 'curriculum.chain.office_unknown', 'curriculum.chain.body_unknown'] },
+  },
+  getCurriculumDesk: { operationId: 'getCurriculumDesk', summary: 'What waits on you: stages to decide, versions to publish, stages nobody holds (Q26)', tag: 'curriculum', success: 200, response: CurriculumDesk },
   deleteCurriculum: {
     operationId: 'deleteCurriculum',
     summary: 'Delete a draft that was never submitted (If-Match)',

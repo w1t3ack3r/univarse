@@ -49,17 +49,18 @@ model OrgUnit {
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   version      Int           @default(0)
 
-  parent       OrgUnit?               @relation("OrgTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  children     OrgUnit[]              @relation("OrgTree")
-  staffPrimary StaffProfile[]         @relation("StaffPrimaryUnit")
-  staffUnits   StaffUnit[]            @relation("StaffUnits")
-  appointments Appointment[]          @relation("AppointmentUnit")
-  memberships  GovernanceMembership[] @relation("MembershipUnit")
-  programmes   Programme[]            @relation("ProgrammeOwner")
-  participates ProgrammeParticipant[] @relation("ProgrammeParticipant")
-  subjects     TeachingSubject[]      @relation("SubjectUnit")
-  courses      Course[]               @relation("CourseOwner")
-  unitType     UnitType?              @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent            OrgUnit?                 @relation("OrgTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  children          OrgUnit[]                @relation("OrgTree")
+  staffPrimary      StaffProfile[]           @relation("StaffPrimaryUnit")
+  staffUnits        StaffUnit[]              @relation("StaffUnits")
+  appointments      Appointment[]            @relation("AppointmentUnit")
+  memberships       GovernanceMembership[]   @relation("MembershipUnit")
+  programmes        Programme[]              @relation("ProgrammeOwner")
+  participates      ProgrammeParticipant[]   @relation("ProgrammeParticipant")
+  subjects          TeachingSubject[]        @relation("SubjectUnit")
+  courses           Course[]                 @relation("CourseOwner")
+  calendarOverrides CalendarWindowOverride[] @relation("CalendarOverrideUnit")
+  unitType          UnitType?                @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1146,19 +1147,20 @@ model Programme {
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   version         Int             @default(0)
 
-  qualification Qualification                @relation(fields: [tenantId, qualificationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  owner         OrgUnit                      @relation("ProgrammeOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  codes         ProgrammeCode[]
-  participants  ProgrammeParticipant[]
-  routes        ProgrammeEntryRoute[]
-  options       ProgrammeOption[]
-  leadsTo       ProgrammeProgression[]       @relation("ProgressionFrom")
-  ledFrom       ProgrammeProgression[]       @relation("ProgressionTo")
-  changes       ProgrammeChange[]
-  accreditation AccreditationRecord[]
-  appointments  Appointment[]
-  equivalences  CourseEquivalenceProgramme[]
-  curricula     CurriculumVersion[]
+  qualification     Qualification                @relation(fields: [tenantId, qualificationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner             OrgUnit                      @relation("ProgrammeOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  codes             ProgrammeCode[]
+  participants      ProgrammeParticipant[]
+  routes            ProgrammeEntryRoute[]
+  options           ProgrammeOption[]
+  leadsTo           ProgrammeProgression[]       @relation("ProgressionFrom")
+  ledFrom           ProgrammeProgression[]       @relation("ProgressionTo")
+  changes           ProgrammeChange[]
+  accreditation     AccreditationRecord[]
+  appointments      Appointment[]
+  equivalences      CourseEquivalenceProgramme[]
+  curricula         CurriculumVersion[]
+  calendarOverrides CalendarWindowOverride[]     @relation("CalendarOverrideProgramme")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1646,11 +1648,14 @@ model CurriculumVersion {
   updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   version      Int              @default(0)
 
-  programme    Programme               @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  groups       CurriculumGroup[]
-  entries      CurriculumEntry[]
-  rules        CurriculumRule[]
-  requirements CurriculumRequirement[]
+  programme          Programme                     @relation(fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  groups             CurriculumGroup[]
+  entries            CurriculumEntry[]
+  rules              CurriculumRule[]
+  requirements       CurriculumRequirement[]
+  submissions        CurriculumSubmission[]
+  regulatorDecisions CurriculumRegulatorDecision[]
+  documents          CurriculumDocument[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, programmeId, label])
@@ -1751,6 +1756,151 @@ model CurriculumRequirement {
 
   @@unique([tenantId, id])
   @@map("curriculum_requirement")
+}
+
+/// Spec 0048 Q16: who holds a stage of an approval chain.
+enum ApprovalHolderKind {
+  OFFICE
+  BODY
+}
+
+/// Q16: the institution's approval chain, by the thing approved (`curriculum`; later chains, such as results', get their own).
+model ApprovalChain {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int      @default(0)
+
+  stages ApprovalStage[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("approval_chain")
+}
+
+/// Q16: a stage, held by an office (its key) or a governance body (its function), on or off.
+model ApprovalStage {
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String             @map("tenant_id") @db.Uuid
+  chainId    String             @map("chain_id") @db.Uuid
+  position   Int
+  holderKind ApprovalHolderKind @map("holder_kind")
+  holderKey  String             @map("holder_key")
+  enabled    Boolean
+
+  chain ApprovalChain @relation(fields: [tenantId, chainId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, chainId, position])
+  @@map("approval_stage")
+}
+
+enum CurriculumSubmissionStatus {
+  OPEN
+  APPROVED
+  RETURNED
+  REJECTED
+  WITHDRAWN
+}
+
+enum CurriculumDecisionKind {
+  APPROVED
+  RETURNED
+  REJECTED
+}
+
+/// Q16 to Q18: one submission of a version, with the chain's stages as they were when it was submitted.
+model CurriculumSubmission {
+  id            String                     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                     @map("tenant_id") @db.Uuid
+  versionId     String                     @map("version_id") @db.Uuid
+  number        Int
+  submittedById String                     @map("submitted_by_id") @db.Uuid
+  submittedAt   DateTime                   @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  /// The stages that were on, in order: `[{ kind, key }]`.
+  stages        Json
+  /// The stage waiting, from 0, while it's open.
+  stage         Int                        @default(0)
+  status        CurriculumSubmissionStatus @default(OPEN)
+  closedAt      DateTime?                  @map("closed_at") @db.Timestamptz(3)
+
+  curriculumVersion CurriculumVersion    @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  decisions         CurriculumDecision[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, versionId, number])
+  @@map("curriculum_submission")
+}
+
+/// Q17, Q18: a stage's decision, append-only. Never by the submitter; one stage per person per submission.
+model CurriculumDecision {
+  id            String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                 @map("tenant_id") @db.Uuid
+  submissionId  String                 @map("submission_id") @db.Uuid
+  stage         Int
+  kind          CurriculumDecisionKind
+  decidedById   String                 @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime               @default(now()) @map("decided_at") @db.Timestamptz(3)
+  comment       String?
+  /// A governance body's stage: the meeting's day and its reference.
+  bodyDecidedOn DateTime?              @map("body_decided_on") @db.Date
+  bodyReference String?                @map("body_reference")
+
+  submission CurriculumSubmission @relation(fields: [tenantId, submissionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, submissionId, stage])
+  @@unique([tenantId, submissionId, decidedById])
+  @@map("curriculum_decision")
+}
+
+enum CurriculumRegulatorOutcome {
+  APPROVED
+  APPROVED_WITH_CONDITIONS
+  NOT_APPROVED
+}
+
+/// Q20: a regulator's decision on a version, recorded on its own; never a stage. Append-only.
+model CurriculumRegulatorDecision {
+  id           String                     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String                     @map("tenant_id") @db.Uuid
+  versionId    String                     @map("version_id") @db.Uuid
+  regulator    String
+  outcome      CurriculumRegulatorOutcome
+  decidedOn    DateTime                   @map("decided_on") @db.Date
+  reference    String?
+  conditions   String?
+  recordedById String                     @map("recorded_by_id") @db.Uuid
+  recordedAt   DateTime                   @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, versionId])
+  @@map("curriculum_regulator_decision")
+}
+
+/// Spec 0048 PR D2a (B1): a scanned file on a stage's decision or a regulator's, one parent each, append-only. The
+/// parents' foreign keys are the migration's own (Prisma can't relate a nullable parent within the tenant's key).
+model CurriculumDocument {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  versionId           String   @map("version_id") @db.Uuid
+  decisionId          String?  @map("decision_id") @db.Uuid
+  regulatorDecisionId String?  @map("regulator_decision_id") @db.Uuid
+  fileId              String   @map("file_id") @db.Uuid
+  position            Int
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  curriculumVersion CurriculumVersion @relation(fields: [tenantId, versionId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, fileId])
+  @@index([tenantId, versionId])
+  @@index([tenantId, decisionId])
+  @@index([tenantId, regulatorDecisionId])
+  @@map("curriculum_document")
 }
 
 // ───────────────────────── Platform plumbing (per tenant) ─────────────────────────
@@ -2107,4 +2257,287 @@ model ImportMapping {
   @@unique([tenantId, id])
   @@unique([tenantId, importer, signature])
   @@map("import_mapping")
+}
+
+// ─── Spec 0049 (P2-S6): the academic calendar, Core's. Sessions and periods are days; windows open and close at instants,
+// judged on the server's clock in Africa/Lagos (T44). The database holds the one-active rules and the days.
+
+enum AcademicSessionStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum AcademicPeriodStatus {
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+}
+
+enum CalendarChangeKind {
+  CREATED
+  CHANGED
+  CLOSED
+  DELETED
+  OVERRIDE_SET
+  OVERRIDE_REMOVED
+}
+
+/// Q8: the institution's period types, projected from its profile. `semester` is every institution's; the rest are its
+/// special periods (SIWES, industrial attachment, Teaching Practice, summer).
+model CalendarPeriodType {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  sortOrder Int          @map("sort_order")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int          @default(1)
+
+  periods     AcademicPeriod[]
+  windowTypes CalendarWindowType[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("calendar_period_type")
+}
+
+/// Q8: the institution's window types; one may need a special period (SIWES application needs a SIWES period).
+model CalendarWindowType {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  key         String
+  name        String
+  needsPeriod String?      @map("needs_period")
+  sortOrder   Int          @map("sort_order")
+  status      RecordStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int          @default(1)
+
+  needs   CalendarPeriodType? @relation(fields: [tenantId, needsPeriod], references: [tenantId, key], onDelete: Restrict, onUpdate: Restrict)
+  windows CalendarWindow[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("calendar_window_type")
+}
+
+/// Q3: a session (`2025/2026`), its days, and its lifecycle. One ACTIVE per institution; sessions don't overlap; the
+/// name is fixed once it's scheduled (the database holds all three).
+model AcademicSession {
+  id            String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String                @map("tenant_id") @db.Uuid
+  name          String
+  startDay      DateTime              @map("start_day") @db.Date
+  endDay        DateTime              @map("end_day") @db.Date
+  status        AcademicSessionStatus @default(DRAFT)
+  scheduledAt   DateTime?             @map("scheduled_at") @db.Timestamptz(3)
+  activatedAt   DateTime?             @map("activated_at") @db.Timestamptz(3)
+  activatedById String?               @map("activated_by_id") @db.Uuid
+  completedAt   DateTime?             @map("completed_at") @db.Timestamptz(3)
+  archivedAt    DateTime?             @map("archived_at") @db.Timestamptz(3)
+  createdById   String                @map("created_by_id") @db.Uuid
+  creationKey   String?               @map("creation_key") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version       Int                   @default(0)
+
+  periods         AcademicPeriod[]
+  windows         CalendarWindow[]
+  rolloverSources RolloverRun[]    @relation("RolloverSource")
+  rolloverTargets RolloverRun[]    @relation("RolloverTarget")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@unique([tenantId, creationKey])
+  @@map("academic_session")
+}
+
+/// Q4: a semester (numbered) or a special period, inside its session. One ACTIVE semester per institution, in the active
+/// session; a special period has no active state (its days say when it runs).
+model AcademicPeriod {
+  id        String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String               @map("tenant_id") @db.Uuid
+  sessionId String               @map("session_id") @db.Uuid
+  typeKey   String               @map("type_key")
+  number    Int?
+  name      String
+  startDay  DateTime             @map("start_day") @db.Date
+  endDay    DateTime             @map("end_day") @db.Date
+  status    AcademicPeriodStatus @default(SCHEDULED)
+  startedAt DateTime?            @map("started_at") @db.Timestamptz(3)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version   Int                  @default(0)
+
+  session AcademicSession    @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  type    CalendarPeriodType @relation(fields: [tenantId, typeKey], references: [tenantId, key], onDelete: Restrict, onUpdate: Restrict)
+  windows CalendarWindow[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, sessionId])
+  @@map("academic_period")
+}
+
+/// Q9: a window of one type, in a session (and a period where its type needs one or the institution wants it). Its state
+/// (upcoming, open, closed) is read from the server's clock, never stored.
+model CalendarWindow {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  sessionId   String   @map("session_id") @db.Uuid
+  periodId    String?  @map("period_id") @db.Uuid
+  typeKey     String   @map("type_key")
+  opensAt     DateTime @map("opens_at") @db.Timestamptz(3)
+  closesAt    DateTime @map("closes_at") @db.Timestamptz(3)
+  createdById String   @map("created_by_id") @db.Uuid
+  creationKey String?  @map("creation_key") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int      @default(0)
+
+  session   AcademicSession          @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  period    AcademicPeriod?          @relation(fields: [tenantId, periodId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  type      CalendarWindowType       @relation(fields: [tenantId, typeKey], references: [tenantId, key], onDelete: Restrict, onUpdate: Restrict)
+  overrides CalendarWindowOverride[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@index([tenantId, sessionId])
+  @@map("calendar_window")
+}
+
+/// Q11: other times for one unit or one programme, with a reason. One per window and scope.
+model CalendarWindowOverride {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  windowId    String   @map("window_id") @db.Uuid
+  unitId      String?  @map("unit_id") @db.Uuid
+  programmeId String?  @map("programme_id") @db.Uuid
+  opensAt     DateTime @map("opens_at") @db.Timestamptz(3)
+  closesAt    DateTime @map("closes_at") @db.Timestamptz(3)
+  reason      String
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     Int      @default(0)
+
+  window    CalendarWindow @relation(fields: [tenantId, windowId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  unit      OrgUnit?       @relation("CalendarOverrideUnit", fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  programme Programme?     @relation("CalendarOverrideProgramme", fields: [tenantId, programmeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, windowId])
+  @@map("calendar_window_override")
+}
+
+/// Q10, Q11: every change to a window or an override, old and new, append-only. Not foreign keys: an upcoming window
+/// deleted keeps its history.
+model CalendarWindowChange {
+  id          String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String             @map("tenant_id") @db.Uuid
+  windowId    String             @map("window_id") @db.Uuid
+  overrideId  String?            @map("override_id") @db.Uuid
+  kind        CalendarChangeKind
+  unitId      String?            @map("unit_id") @db.Uuid
+  programmeId String?            @map("programme_id") @db.Uuid
+  oldOpensAt  DateTime?          @map("old_opens_at") @db.Timestamptz(3)
+  oldClosesAt DateTime?          @map("old_closes_at") @db.Timestamptz(3)
+  newOpensAt  DateTime?          @map("new_opens_at") @db.Timestamptz(3)
+  newClosesAt DateTime?          @map("new_closes_at") @db.Timestamptz(3)
+  reason      String?
+  byId        String             @map("by_id") @db.Uuid
+  at          DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, windowId, at])
+  @@map("calendar_window_change")
+}
+
+/// Spec 0049 Q15: a rollover run's state. A dry run holds nothing; CONFIRMED to PARTIAL hold the institution's one open run.
+enum RolloverStatus {
+  DRY_RUN
+  CONFIRMED
+  RUNNING
+  AWAITING_ACTIVATION
+  DONE
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum RolloverOperationStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+/// Spec 0049 Q15–Q19: a move from the active session (the source) to the next (the target, by name until it exists). The
+/// dry run's plan is kept, with its digest: confirming checks the plan hasn't changed since. One open run per institution;
+/// the worker runs it under a lease, as the confirmer (then the person who confirmed the activation).
+model RolloverRun {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  sourceSessionId  String?        @map("source_session_id") @db.Uuid
+  targetName       String         @map("target_name")
+  targetSessionId  String?        @map("target_session_id") @db.Uuid
+  status           RolloverStatus @default(DRY_RUN)
+  /// Q17: the dry run's report (counts, dates and names only: nothing personal).
+  plan             Json
+  planDigest       String         @map("plan_digest")
+  creationKey      String?        @map("creation_key") @db.Uuid
+  startedById      String         @map("started_by_id") @db.Uuid
+  confirmKey       String?        @map("confirm_key") @db.Uuid
+  confirmedById    String?        @map("confirmed_by_id") @db.Uuid
+  confirmedAt      DateTime?      @map("confirmed_at") @db.Timestamptz(3)
+  /// Whose permission the worker checks as it runs: the confirmer, then the person who confirmed the activation.
+  runnerId         String?        @map("runner_id") @db.Uuid
+  activationById   String?        @map("activation_by_id") @db.Uuid
+  activationAt     DateTime?      @map("activation_at") @db.Timestamptz(3)
+  activationDigest String?        @map("activation_digest")
+  endedAt          DateTime?      @map("ended_at") @db.Timestamptz(3)
+  failure          String?
+  failedOperation  String?        @map("failed_operation")
+  leaseToken       String?        @map("lease_token") @db.Uuid
+  leaseUntil       DateTime?      @map("lease_until") @db.Timestamptz(3)
+  attempts         Int            @default(0)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int            @default(0)
+
+  source     AcademicSession?    @relation("RolloverSource", fields: [tenantId, sourceSessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  target     AcademicSession?    @relation("RolloverTarget", fields: [tenantId, targetSessionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  operations RolloverOperation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, creationKey])
+  @@unique([tenantId, confirmKey])
+  @@index([tenantId, status])
+  @@map("rollover_run")
+}
+
+/// Spec 0049 Q19: one operation of a run, in its place. Done is final: a resumed run starts at the first not done.
+model RolloverOperation {
+  id        String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String                  @map("tenant_id") @db.Uuid
+  runId     String                  @map("run_id") @db.Uuid
+  position  Int
+  key       String
+  status    RolloverOperationStatus @default(PENDING)
+  result    Json?
+  failure   String?
+  doneAt    DateTime?               @map("done_at") @db.Timestamptz(3)
+  createdAt DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  run RolloverRun @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, runId, key])
+  @@unique([tenantId, runId, position])
+  @@map("rollover_operation")
 }

@@ -29,7 +29,7 @@ const NEW_ROLE = 'PROGRAMME_COORDINATOR';
  * What the code seeds a role with, less what a later migration gives: this test runs the catalogue's migration alone, and
  * spec 0048's curriculum permissions come with its own migrations (tested in curriculum-migration.int.spec.ts).
  */
-const permissionsOf = (key: string) => [...new Set([...(SYSTEM_ROLE_PERMISSIONS[key] ?? []), ...EVERY_ROLE_PERMISSIONS])].filter((p) => !p.startsWith('curriculum.')).sort();
+const permissionsOf = (key: string) => [...new Set([...(SYSTEM_ROLE_PERMISSIONS[key] ?? []), ...EVERY_ROLE_PERMISSIONS])].filter((p) => !p.startsWith('curriculum.') && !p.startsWith('calendar.')).sort();
 
 /** An institution as the release before left it. */
 async function institution(t: string, template: TemplateId | null, office: { key: string; name: string } | null) {

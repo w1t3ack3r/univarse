@@ -53,8 +53,11 @@ const recoveryHash = (userId: string, code: string) =>
 /** An ACTIVE user with a known password (or PENDING_ACTIVATION with none), optionally with TOTP. */
 export async function makeUser(
   slug: Slug,
-  /** `unitId`: where a unit-only role is granted (spec 0047 PR D2: the run's own department); CSC if left out. */
-  opts: { role: string; mfa?: boolean; recoveryCode?: boolean; pending?: boolean; unitId?: string },
+  /**
+   * `unitId`: where a unit-only role is granted (spec 0047 PR D2: the run's own department); CSC if left out.
+   * `programmeId`: a programme-scoped role's programme (spec 0048 PR D2b: a Programme Coordinator).
+   */
+  opts: { role: string; mfa?: boolean; recoveryCode?: boolean; pending?: boolean; unitId?: string; programmeId?: string },
 ): Promise<TestUser & { email: string }> {
   const tid = await tenantId(slug);
   const db = forTenant(shard, tid);
@@ -73,7 +76,9 @@ export async function makeUser(
   });
   const role = await db.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tid, key: opts.role } } });
   // Spec 0044 Q14: a unit-only role (Dean, HOD, Lecturer) is granted on a department, never the institution.
-  if (role.grantableAt.includes('INSTITUTION')) {
+  if (opts.programmeId) {
+    await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'PROGRAMME', scopeId: opts.programmeId } });
+  } else if (role.grantableAt.includes('INSTITUTION')) {
     await db.roleAssignment.create({ data: { tenantId: tid, userId: user.id, roleId: role.id, scopeType: 'INSTITUTION' } });
   } else {
     const dept = opts.unitId ?? (await db.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { id: true } })).id;
@@ -93,6 +98,15 @@ export async function makeUser(
     await db.recoveryCode.create({ data: { tenantId: tid, userId: user.id, codeHash: recoveryHash(user.id, recoveryCode) } });
   }
   return { id: user.id, username, displayName, email: user.email!, ...(secret ? { secret } : {}), ...(recoveryCode ? { recoveryCode } : {}) };
+}
+
+/** Spec 0048 PR D2b: a role across the institution for an account made elsewhere (a staff member's), as `makeUser` grants one. */
+export async function grantInstitutionRole(slug: Slug, userId: string, roleKey: string): Promise<void> {
+  const tid = await tenantId(slug);
+  const db = forTenant(shard, tid);
+  const role = await db.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tid, key: roleKey } } });
+  const grant = await db.roleAssignment.create({ data: { tenantId: tid, userId, roleId: role.id, scopeType: 'INSTITUTION' }, select: { id: true } });
+  granted.push({ tenantId: tid, id: grant.id });
 }
 
 /**
@@ -210,11 +224,11 @@ export async function archiveUnitsNamed(slug: Slug, fragment: string): Promise<n
  * Spec 0044: a department of the run's own, beside CSC under its faculty, written as the API writes a unit (the API's
  * testing/org-units.ts): its path, its code's reservation and its CREATED change. Archived at the end by its name.
  */
-export async function makeDepartment(slug: Slug, name: string, code: string): Promise<string> {
+export async function makeDepartment(slug: Slug, name: string, code: string, parentId?: string): Promise<string> {
   const tid = await tenantId(slug);
   return withTenantTx(shard, tid, async (tx) => {
     const csc = await tx.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { parentId: true, typeId: true } });
-    const parent = await tx.orgUnit.findUniqueOrThrow({ where: { id: csc.parentId! }, select: { id: true, path: true } });
+    const parent = await tx.orgUnit.findUniqueOrThrow({ where: { id: parentId ?? csc.parentId! }, select: { id: true, path: true } });
     const row = await tx.orgUnit.create({ data: { tenantId: tid, code, name, typeId: csc.typeId, parentId: parent.id, path: parent.path, state: 'ACTIVE' }, select: { id: true } });
     await tx.orgUnit.update({ where: { id: row.id }, data: { path: `${parent.path}${row.id}/` } });
     await tx.orgUnitCode.create({ data: { tenantId: tid, code, unitId: row.id } });
@@ -223,7 +237,27 @@ export async function makeDepartment(slug: Slug, name: string, code: string): Pr
   });
 }
 
+/**
+ * Spec 0048 D2a: a faculty of the run's own, beside CSC's under the institution, written as `makeDepartment` writes a unit;
+ * its offices (a Dean) are the run's alone. Archived at the end by its name.
+ */
+export async function makeFaculty(slug: Slug, name: string, code: string): Promise<string> {
+  const tid = await tenantId(slug);
+  return withTenantTx(shard, tid, async (tx) => {
+    const csc = await tx.orgUnit.findUniqueOrThrow({ where: { tenantId_code: { tenantId: tid, code: 'CSC' } }, select: { parentId: true } });
+    const faculty = await tx.orgUnit.findUniqueOrThrow({ where: { id: csc.parentId! }, select: { parentId: true, typeId: true } });
+    const root = await tx.orgUnit.findUniqueOrThrow({ where: { id: faculty.parentId! }, select: { id: true, path: true } });
+    const row = await tx.orgUnit.create({ data: { tenantId: tid, code, name, typeId: faculty.typeId, parentId: root.id, path: root.path, state: 'ACTIVE' }, select: { id: true } });
+    await tx.orgUnit.update({ where: { id: row.id }, data: { path: `${root.path}${row.id}/` } });
+    await tx.orgUnitCode.create({ data: { tenantId: tid, code, unitId: row.id } });
+    await tx.orgUnitChange.create({ data: { tenantId: tid, unitId: row.id, kind: 'CREATED', code, name, typeId: faculty.typeId, parentId: root.id, state: 'ACTIVE', effectiveFrom: lagosDay() } });
+    return row.id;
+  });
+}
+
 const activated: { tenantId: string; userId: string }[] = [];
+/** Spec 0048 PR D2b: roles granted to accounts made elsewhere, revoked at cleanup. */
+const granted: { tenantId: string; id: string }[] = [];
 
 /**
  * Spec 0044: signs in as a staff member the run imported (their username is their staff number), standing in for the
@@ -243,11 +277,35 @@ export async function activateStaff(slug: Slug, staffNumber: string): Promise<Te
   return { id: user.id, username: staffNumber, displayName: user.displayName, secret: await enrolTestTotp(shard, tid, user.id) };
 }
 
+/**
+ * Disables what a run made, accounts first: each step runs even when one before it fails (a run must never leave an
+ * account active with the fixture password), and the first failure is reported afterwards.
+ */
 export async function cleanup(): Promise<void> {
-  for (const c of created.splice(0)) await forTenant(shard, c.tenantId).userAccount.deleteMany({ where: { id: c.userId } });
-  for (const a of activated.splice(0)) await forTenant(shard, a.tenantId).userAccount.updateMany({ where: { id: a.userId }, data: { status: 'DISABLED', passwordHash: null } });
+  const failures: unknown[] = [];
+  const step = async (f: () => Promise<void>) => {
+    try {
+      await f();
+    } catch (err) {
+      failures.push(err);
+    }
+  };
+  await step(async () => {
+    for (const c of created.splice(0)) await forTenant(shard, c.tenantId).userAccount.deleteMany({ where: { id: c.userId } });
+  });
+  await step(async () => {
+    for (const a of activated.splice(0)) await forTenant(shard, a.tenantId).userAccount.updateMany({ where: { id: a.userId }, data: { status: 'DISABLED', passwordHash: null } });
+  });
+  // A grant is never deleted: it's revoked, its four revocation fields written once and together (spec 0044 Q13).
+  await step(async () => {
+    for (const g of granted.splice(0)) {
+      const now = new Date();
+      await forTenant(shard, g.tenantId).roleAssignment.updateMany({ where: { id: g.id, revokedAt: null }, data: { revokedAt: now, revokedEffectiveAt: now, revokeReason: 'End of the E2E run' } });
+    }
+  });
   await shard.$disconnect();
   await platform.$disconnect();
+  if (failures.length > 0) throw failures[0];
 }
 
 /**

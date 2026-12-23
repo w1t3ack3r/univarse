@@ -256,7 +256,9 @@
   line-height: 1.45;
   cursor: pointer;
 }
-.check input {
+/* The label's own checkbox only: `.check input` also sized every input on the import check step (its wrapper is the
+   `check` block of imports.css), squeezing its date and number fields to 22px. */
+.check > input[type='checkbox'] {
   width: 22px;
   height: 22px;
   margin: 0;
@@ -466,8 +468,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--uv-space-6);
+    box-sizing: border-box;
     height: 100dvh;
     padding: var(--uv-space-6) var(--uv-space-4);
+    /* A long list on a short window scrolls inside the rail, never spilling past it onto the page. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
   .ws__rail ul {
     display: grid;
@@ -518,11 +525,16 @@
   }
 }
 
-/* Page content inside the workspace */
+/* Page content inside the workspace. An ordinary page (home, settings, a form) keeps a readable width; a tool page
+   (`page--wide`: the structure, the catalogue, staff, imports, curricula) fills the space beside the rail, so a wide
+   screen shows more of the chart, the lists and the panel beside them. */
 .page {
   display: grid;
   gap: var(--uv-space-6);
   max-width: 980px;
+}
+.page--wide {
+  max-width: none;
 }
 .page__title {
   margin: 0;
@@ -1107,7 +1119,7 @@
   line-height: 1.45;
   cursor: pointer;
 }
-.check input {
+.check > input[type='checkbox'] {
   flex: none;
   width: 22px;
   height: 22px;
