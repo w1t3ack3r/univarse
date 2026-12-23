@@ -232,6 +232,15 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 
 C1 to C4 were approved by the owner on 2026-12-23.
 
+**PR C2, the rollover wizard and J2** (C5 to C8 approved by the owner on 2026-12-23):
+
+| # | Decision | Why |
+| --- | --- | --- |
+| C5 | **The wizard is two pages:** Rollover (the runs, and a dry run to the next session; while one is open, a way to it) and a run's page, whose step strip (Dry run · Prepare · Review · Activate · Done) follows the run's status. A dry run shows the new session **drawn on the ribbon** (still: nothing to choose yet), what's copied and what's left out with the reason in words, the structure report, then what activation will do and "Confirm the rollover". | The dry run is what the Registrar approves (Q17): the plan reads first, the action follows it. The ribbon is the session's picture everywhere. |
+| C6 | **While the worker runs, the run's page reads the run again every two seconds,** and stops once it pauses or ends; a stopped run says which step stopped and why, with "Resume". | The worker takes a confirmed run up within one pass (B9); the Registrar watches it end, never reloads. |
+| C7 | **J2 is the S4–S5 journey grown into S3 and S6** (spec 0048's acceptance 14 and spec 0040's exit 1 in one file): its faculty, department and staff now come through the structure and staff importers, and it ends with the rollover through the wizard. The wizard's steps are shared with its own journey (`calendar-helpers.ts`). | Q24's "reuses S3 to S5's journey helpers": one continuous story on one run's data, without a second copy of 250 lines. |
+| C8 | **The calendar journeys set up their own source session through the API** (a far-future year, C3), with two semesters and two windows, and cancel any rollover a run left open. | The rollover moves from the active session: a journey can't depend on what another left active, and one run open at a time would block it. |
+
 ## Out of scope
 
 - A public academic calendar page (Phase 3's public pages).

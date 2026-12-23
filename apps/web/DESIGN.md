@@ -423,6 +423,15 @@ A session drawn as its year (Operate; the owner chose the year ribbon over a set
 - **The overview:** the active session's ribbon in a card, "Open now" and "Opening next" side by side, then the sessions (status chips: active lime-wash, draft outlined, completed and archived sage).
 - **Finders:** a search field whose results are 44px buttons that say whether they're chosen (`aria-pressed`, a 2px deep inset).
 
+### The Rollover Wizard (spec 0049 PR C2)
+The Registrar's move into the next session, in the Calendar's language.
+- **Rollover:** a white card that either leads to the run under way (the lime "Open the rollover to …") or starts a dry run ("Roll over to", prefilled with the next session, and the lime "Make a dry run"); the runs below as plain rows with status chips (a dry run outlined, waiting and running on lime-wash with a deep edge, done lime-wash, stopped or failed on the danger wash, cancelled sage).
+- **A run:** the title says "From to To" at display size; the workspace's step strip (Dry run · Prepare · Review · Activate · Done) follows its status.
+- **The dry run, read first:** the new session drawn on the ribbon (still: its bars are text), three facts in words (the session, its periods, its windows), what isn't copied on an off-white well with each reason in words, the structure report, and last the activation's facts with the lime "Confirm the rollover" and a plain "Cancel".
+- **Checks and steps:** a 22px ring before each line, ticked on lime-wash with a deep edge when it holds or is done, open when it warns or waits, the danger wash when it stopped.
+- **Following the worker:** a spinner and one line ("Working through the steps"), announced once; the page reads the run again every two seconds.
+- **The pause:** "Review To, then activate it" with a quiet "Review To" (the session's own page), what activating does now, and the lime "Activate To".
+
 ### Step-up Dialog
 Native dialog, max 440px, 22px corners, raised shadow, 24px padding; backdrop deep at 55%. Rises 16px and fades in over 280ms.
 
