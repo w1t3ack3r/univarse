@@ -35,7 +35,9 @@ function WindowRows({ windows, href, empty }: { windows: readonly WindowBrief[];
  * and opening next; then every session (drafts for the Registry only). States come from the server's clock (Q9, T44).
  */
 export default async function CalendarPage() {
-  await requireSession();
+  const me = await requireSession();
+  // Spec 0049 Q20: the rollover, for those who may run it (the Registrar).
+  const rolls = me.permissions.includes('calendar.rollover.run');
   const [overview, list] = await Promise.all([serverGet((api) => api.GET('/api/v1/calendar')), serverGet((api) => api.GET('/api/v1/calendar/sessions'))]);
   const o = overview.status === 200 ? overview.data : null;
   const sessions = list.status === 200 && list.data ? list.data : { data: [], canManage: false };
@@ -64,6 +66,11 @@ export default async function CalendarPage() {
             ) : null}
             <NewSession suggested={suggested} lead={!s} />
           </div>
+        ) : null}
+        {rolls ? (
+          <Link className="uv-btn uv-btn--quiet" href="/workspace/calendar/rollover">
+            Roll over{s ? ` to ${nextName(s.name)}` : ''} <ArrowRight aria-hidden="true" />
+          </Link>
         ) : null}
       </div>
 

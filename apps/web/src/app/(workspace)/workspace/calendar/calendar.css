@@ -751,3 +751,127 @@
   color: var(--uv-deep);
   text-underline-offset: 4px;
 }
+
+/* ---------- The rollover wizard (spec 0049 PR C2) ---------- */
+.cal-run {
+  max-width: 1180px;
+}
+.cal-run__card {
+  display: grid;
+  gap: var(--uv-space-4);
+  min-width: 0;
+}
+.cal-run__card > .uv-btn,
+.cal-run__card > .cal__actions {
+  justify-self: start;
+}
+.cal-run__plain {
+  display: grid;
+  gap: var(--uv-space-4);
+  margin-top: var(--uv-space-4);
+}
+.cal-run__sub {
+  margin: var(--uv-space-2) 0 0;
+  font-size: var(--uv-text-md);
+  font-weight: 600;
+}
+.cal-run__facts {
+  display: grid;
+  gap: var(--uv-space-2);
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--uv-text-sm);
+}
+.cal-run__problem {
+  color: var(--uv-danger);
+  font-weight: 600;
+}
+.cal-run__skipped {
+  display: grid;
+  gap: var(--uv-space-2);
+  padding: var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+  font-size: var(--uv-text-sm);
+}
+.cal-run__skipped h3 {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+}
+.cal-run__skipped ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.cal-run__watching {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-3);
+  margin: 0;
+  color: var(--uv-deep);
+  font-weight: 500;
+}
+.cal-run__watching .uv-btn__spinner {
+  width: 18px;
+  height: 18px;
+}
+.cal-run__link {
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.cal-start {
+  display: grid;
+  gap: var(--uv-space-4);
+  max-width: 420px;
+}
+.cal-chip--danger {
+  background: var(--uv-danger-bg);
+  color: var(--uv-danger);
+}
+/* A check of the structure: a mark, then the words (a tick on lime-wash when it holds, an open ring when it warns). */
+.cal-checks,
+.cal-ops {
+  display: grid;
+  gap: var(--uv-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--uv-text-sm);
+}
+.cal-checks > li,
+.cal-ops > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--uv-space-3);
+  align-items: start;
+}
+.cal-checks__mark,
+.cal-ops__mark {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: var(--uv-radius-pill);
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+  background: var(--uv-surface);
+}
+.cal-checks > li[data-ok] .cal-checks__mark,
+.cal-ops > li[data-status='done'] .cal-ops__mark {
+  background: var(--uv-lime-wash) no-repeat center / 14px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23485550' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 0 1.5px var(--uv-deep);
+}
+.cal-ops > li[data-status='failed'] .cal-ops__mark {
+  background: var(--uv-danger-bg);
+  box-shadow: inset 0 0 0 1.5px var(--uv-danger);
+}
+.cal-checks__list {
+  grid-column: 2;
+  margin: var(--uv-space-2) 0 0;
+  padding-left: 1.2em;
+}
+.cal-checks__list a {
+  color: var(--uv-deep);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}

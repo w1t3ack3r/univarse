@@ -33,6 +33,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 4. The year ribbon, chosen from the three drawn as screens.
 5. C1 to C3 approved (override bars for the selected window only; the choice in the address; the journey's far-future sessions on demo-uni). C4 (the panel beside only from 1440px) approved too.
 
+## PR C2 (2026-12-23)
+
+The rollover wizard in the same world: the dry run drawn as the new session's ribbon (still), the plan read before the confirmation, the workspace's step strip following the run, checks as ringed lines, and the pause leading to the new session's own page. C5 to C8 in spec 0049, for the owner's approval.
+
 ## Unresolved
 
 - How many windows a session holds in practice (the profile lists eleven types): the ribbon must stay readable at twelve-plus lanes.

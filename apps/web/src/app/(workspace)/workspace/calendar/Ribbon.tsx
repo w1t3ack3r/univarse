@@ -25,6 +25,7 @@ export function Ribbon({
   selected,
   overrides,
   hrefFor,
+  still = false,
 }: {
   session: { name: string; startDay: string; endDay: string };
   periods: readonly PeriodView[];
@@ -33,6 +34,8 @@ export function Ribbon({
   selected?: string | null;
   overrides?: readonly RibbonOverride[];
   hrefFor: (windowId: string) => string;
+  /** A plan drawn, not a session: bars are text, not links (the rollover's dry run). */
+  still?: boolean;
 }) {
   const s = scale(session);
   const now = todayAt(session, today);
@@ -110,6 +113,22 @@ export function Ribbon({
                   </span>
                   <span className="ribbon__track" style={{ '--rows': String(1 + (own.length ? 1 : 0)) } as CSSProperties}>
                     {now === null ? null : <span className="ribbon__now" aria-hidden="true" />}
+                    {still ? (
+                      <span
+                        className={`wbar wbar--${w.state.toLowerCase()}`}
+                        style={{ '--l': `${String(sp.left)}%`, '--w': `${String(sp.width)}%` } as CSSProperties}
+                      >
+                        <span className="cal-sr">{`${w.typeName}: ${STATE_WORDS[w.state]}, ${windowTimes(w.opensAt, w.closesAt)}${w.overrides > 0 ? `, ${count(w.overrides, 'override')}` : ''}`}</span>
+                        <span className="wbar__state" aria-hidden="true">
+                          {STATE_WORDS[w.state]}
+                        </span>
+                        {w.overrides > 0 ? (
+                          <span className="wbar__overrides" aria-hidden="true">
+                            {count(w.overrides, 'override')}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : (
                     <Link
                       className={`wbar wbar--${w.state.toLowerCase()}`}
                       href={hrefFor(w.id)}
@@ -125,6 +144,7 @@ export function Ribbon({
                       </span>
                       {w.overrides > 0 ? <span className="wbar__overrides">{count(w.overrides, 'override')}</span> : null}
                     </Link>
+                    )}
                     {own.map((o, i) => {
                       const os = windowSpan(s, o);
                       return (
