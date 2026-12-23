@@ -596,10 +596,17 @@ describe('[IO17] privileges on the event table', () => {
     await insert('PUBLISHED', '25 hours'); // purged
     const recent = await insert('PUBLISHED', '23 hours');
     const pending = await insert('PENDING', null);
-    const purged = await relay.query<{ n: number }>(
-      `SELECT public.purge_settled_invalidation_events(10000) AS n`,
-    );
-    expect(purged.rows[0]!.n).toBeGreaterThanOrEqual(1);
+    // The oldest go first, so a backlog other runs left would fill one batch: purge until a batch isn't full.
+    const batch = 10_000;
+    let total = 0;
+    for (let n = batch; n === batch; total += n) {
+      const purged = await relay.query<{ n: number }>(
+        `SELECT public.purge_settled_invalidation_events($1) AS n`,
+        [batch],
+      );
+      n = purged.rows[0]!.n;
+    }
+    expect(total).toBeGreaterThanOrEqual(1);
     const left = await mig.query<{ id: string }>(
       `SELECT id FROM public.cache_invalidation_event WHERE tenant_id = $1`,
       [t],
