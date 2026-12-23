@@ -1,15 +1,20 @@
 /**
- * Spec 0048 acceptance 14 (P2-S5 PR D2b): one journey across S4 and S5, through edge → web → API → scanner → worker → DB.
- * The Registrar imports a programme and its courses (S4's importers); the programme's coordinator imports its curriculum
+ * Spec 0048 acceptance 14 (P2-S5 PR D2b), and J2 (spec 0040's exit 1; spec 0049 acceptance 15): one journey across S3 to
+ * S6, through edge → web → API → scanner → worker → DB. The Registrar imports a faculty and its department (S3's
+ * structure importer) and their staff (the staff importer), then a programme and its courses (S4's importers); the programme's coordinator imports its curriculum
  * from the programme's page, bounds its electives and makes the draft, then prepares and submits it; the department's
  * HOD approves; the faculty's Dean returns it; the coordinator corrects and resubmits it; the HOD and the Dean approve;
- * Senate's secretary records Senate's approval; the Registrar publishes it; a lecturer reads it and can change nothing.
+ * Senate's secretary records Senate's approval; the Registrar publishes it; a lecturer reads it and can change nothing;
+ * then the Registrar rolls the institution into its next session through the wizard (S6), which is active with its first
+ * semester and its windows.
  * Each person finds it on their desk. axe on every screen; desktop and mobile. Senate's stage is on for the journey and
  * the chain is put back as found. Needs ClamAV (every import's file is scanned).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { academics, api, DEMO, lagosToday, Leftovers, letters, putChain, seriousA11y, signIn, stepUp, thenStepUpIfAsked, type Chain, type Signed } from './curriculum-helpers';
-import { activateStaff, archiveUnitsNamed, cleanup, grantInstitutionRole, makeDepartment, makeFaculty, makeUser, type TestUser } from './fixtures';
+import { randomInt } from 'node:crypto';
+import { cancelOpenRollovers, rollOver, sourceSession } from './calendar-helpers';
+import { activateStaff, archiveUnitsNamed, cleanup, grantInstitutionRole, makeUser, type TestUser } from './fixtures';
 
 const tags: string[] = [];
 const left = new Leftovers();
@@ -22,6 +27,8 @@ const PROGRAMME_HEADINGS = ['Programme', 'Qualification', 'Code', 'Department', 
 const COURSE_HEADINGS = ['Course code', 'Course title', 'Credit units', 'Department', 'Level', 'Semester', 'Tags', 'Status', 'Description'];
 /** A department's own curriculum sheet: the curriculum template's headings, so its columns are guessed. */
 const CURRICULUM_HEADINGS = ['Level', 'Semester', 'Course code', 'Course title', 'Units', 'Status', 'Prerequisites'];
+/** The staff template's headings, in their order (as staff.e2e.ts writes them). */
+const STAFF_HEADINGS = ['Staff number', 'Title', 'Surname', 'First name', 'Other names', 'Email', 'Phone', 'Unit', 'Category', 'Cadre', 'Rank', 'Grade', 'Employment type', 'Status', 'Office', 'Appointed from'];
 
 /** Uploads a file on an importer's start page and waits for the import's own page. */
 async function upload(page: Page, name: string, body: Buffer) {
@@ -53,14 +60,15 @@ test.afterAll(async ({ browser }) => {
   }
 });
 
-test('[CUR14] a curriculum imported, prepared, returned, approved through Senate, published and read: one journey across S4 and S5', async ({ browser, viewport }, info) => {
+test('[CUR14][J2] the structure and staff imported, a curriculum imported, prepared, returned, approved through Senate, published and read, and the next session rolled into: one journey across S3 to S6', async ({ browser, viewport }, info) => {
   test.slow();
-  test.setTimeout(600_000); // three imports through the scanner and worker, nine people, many step-ups
+  test.setTimeout(900_000); // five imports through the scanner and worker, nine people, many step-ups, the rollover's worker
   const tag = letters(4);
   tags.push(tag);
-  const faculty = await makeFaculty('demo-uni', `E2E Journey Faculty ${tag}`, `FJ${tag}${letters(4)}`); // its own prefix and 8 letters: no other run's code
+  const facultyCode = `FJ${tag}${letters(4)}`; // its own prefix and 8 letters: no other run's code
   const deptCode = `J${tag}`;
-  const dept = await makeDepartment('demo-uni', `E2E Journey Department ${tag}`, deptCode, faculty);
+  let faculty: string;
+  let dept: string;
   const programmeName = `E2E Journey Studies ${tag}`;
   const code = (n: number) => `${tag} ${String(n)}`;
   const title = (n: number) => `Journey Course ${String(n)} ${tag}`;
@@ -76,13 +84,34 @@ test('[CUR14] a curriculum imported, prepared, returned, approved through Senate
     left.chain = found;
     await putChain(reg, found.map((x) => (x.holder.kind === 'BODY' ? { ...x, enabled: true } : x)));
 
+    // ─── S3 (J2): the Registrar imports the faculty and its department, then their staff.
+    await reg.page.goto(`${DEMO}/workspace/imports/new?importer=org.units`);
+    await upload(reg.page, `units-${tag}.csv`, csv([['Name', 'Code', 'Sits under', 'Type', 'Description'], [`E2E Journey Faculty ${tag}`, facultyCode, '', 'Faculty', ''], [`E2E Journey Department ${tag}`, deptCode, facultyCode, 'Department', '']]));
+    await expect(reg.page.getByRole('heading', { name: '2 units to add' })).toBeVisible({ timeout: 60_000 });
+    expect(await seriousA11y(reg.page)).toEqual([]);
+    await reg.page.getByRole('button', { name: 'Add 2 units' }).click();
+    await thenStepUpIfAsked(reg, reg.page.getByRole('heading', { name: '2 units added' }));
+    const unitId = async (c: string) => (await api<{ data: { id: string; code: string | null }[] }>(reg.page, 'GET', `/api/v1/org/units?q=${encodeURIComponent(c)}`)).data.find((u) => u.code === c)?.id ?? '';
+    faculty = await unitId(facultyCode);
+    dept = await unitId(deptCode);
+    expect([faculty, dept].every((x) => x !== '')).toBe(true);
+    const row = (n: number, unitCode: string) => [`E2J${tag}${String(n)}`, 'Dr', `Journey${tag}`, `Staff${String(n)}`, '', `e2j-${tag.toLowerCase()}-${String(n)}@e2e.test`, `+23480${String(randomInt(10_000_000, 99_999_999))}`, unitCode, '', '', '', '', '', 'Active', '', ''];
+    await reg.page.goto(`${DEMO}/workspace/imports/new?importer=staff.profiles`);
+    await upload(reg.page, `staff-${tag}.csv`, csv([STAFF_HEADINGS, row(1, deptCode), row(2, facultyCode), row(3, deptCode)]));
+    await expect(reg.page.getByRole('heading', { name: '3 staff to add' })).toBeVisible({ timeout: 60_000 });
+    expect(await seriousA11y(reg.page)).toEqual([]);
+    await reg.page.getByRole('button', { name: 'Add 3 staff' }).click();
+    await thenStepUpIfAsked(reg, reg.page.getByRole('heading', { name: '3 staff added' }));
+
     await stepUp(admin);
     const offices = await api<{ data: { id: string; key: string }[] }>(admin.page, 'GET', '/api/v1/offices');
     const office = (k: string) => offices.data.find((o) => o.key === k)?.id ?? '';
-    const staff = async (unitId: string, n: number) => {
+    // The imported staff, by their numbers.
+    const staff = async (_unitId: string, n: number) => {
       const staffNumber = `E2J${tag}${String(n)}`;
-      const s = await api<{ id: string }>(admin.page, 'POST', '/api/v1/staff', { staffNumber, surname: `Journey${tag}`, firstName: `Staff${String(n)}`, primaryUnitId: unitId, email: `e2j-${tag.toLowerCase()}-${String(n)}@e2e.test` });
-      return { id: s.id, staffNumber };
+      const found = (await api<{ data: { id: string; staffNumber: string }[] }>(admin.page, 'GET', `/api/v1/staff?q=${encodeURIComponent(staffNumber)}`)).data.find((x) => x.staffNumber === staffNumber);
+      if (!found) throw new Error(`the imported ${staffNumber} is not listed`);
+      return { id: found.id, staffNumber };
     };
     const appointed = async (unitId: string, officeKey: string, n: number): Promise<TestUser> => {
       const s = await staff(unitId, n);
@@ -258,6 +287,15 @@ test('[CUR14] a curriculum imported, prepared, returned, approved through Senate
     await expect(lect.page.getByRole('button', { name: /^Edit / })).toHaveCount(0);
     await expect(lect.page.getByRole('button', { name: 'Make a new version from it' })).toHaveCount(0);
     expect(await seriousA11y(lect.page)).toEqual([]);
+
+    // ─── S6 (J2): the next session, made by the rollover: prepared a year on, checked, reviewed, activated.
+    await cancelOpenRollovers(reg);
+    const { source, target } = await sourceSession(reg);
+    await rollOver(reg, source, target);
+    const now = await api<{ session: { id: string; name: string } | null; semester: { name: string } | null }>(reg.page, 'GET', '/api/v1/calendar');
+    expect([now.session?.name, now.semester?.name]).toEqual([target, 'First Semester']);
+    const made = await api<{ windows: unknown[] }>(reg.page, 'GET', `/api/v1/calendar/sessions/${now.session?.id ?? ''}`);
+    expect(made.windows).toHaveLength(2);
 
     await putChain(reg, found);
     left.chain = undefined;
