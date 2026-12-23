@@ -1,0 +1,753 @@
+/* Spec 0049 PR C: the academic calendar, drawn as the year ribbon (the owner's choice). The session is one ribbon over
+ * its months: semesters as sage bands, special periods as lime-wash bands, every window a bar in its period's group,
+ * today a 2px deep line. A window's bar says its state in words and colour: upcoming is lime-wash with a deep edge, open
+ * is deep green with a dot, closed is sage and muted. Lime stays on the page's one pressable action. */
+
+.cal-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- The page ---------- */
+.cal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--uv-space-4) var(--uv-space-6);
+}
+.cal__head-text {
+  display: grid;
+  gap: var(--uv-space-3);
+  min-width: 0;
+}
+.cal__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uv-space-2);
+}
+.cal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-3);
+}
+.cal__layout {
+  display: grid;
+  gap: var(--uv-space-6);
+  align-items: start;
+}
+/* The panel sits beside the ribbon only where the ribbon keeps a real width beside it; under that, below it. */
+@media (min-width: 1440px) {
+  .cal__layout {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .cal__side {
+    position: sticky;
+    top: calc(var(--ws-top-h, 80px) + var(--uv-space-4));
+  }
+}
+.cal__card {
+  min-width: 0;
+}
+#cal-window {
+  scroll-margin-top: calc(var(--ws-top-h, 80px) + var(--uv-space-4));
+}
+.cal__note {
+  margin: 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+
+/* A status chip: the word first, an icon, the colour third. */
+.cal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep-soft);
+  color: var(--uv-deep);
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cal-chip svg {
+  width: 14px;
+  height: 14px;
+}
+.cal-chip--on {
+  background: var(--uv-lime-wash);
+}
+.cal-chip--draft {
+  background: var(--uv-surface);
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+}
+.cal-chip--open {
+  background: var(--uv-deep);
+  color: var(--uv-offwhite);
+}
+.cal-chip--upcoming {
+  background: var(--uv-lime-wash);
+  box-shadow: inset 0 0 0 1.5px var(--uv-deep);
+}
+.cal-chip--closed,
+.cal-chip--done {
+  background: var(--uv-deep-soft);
+  color: var(--uv-text-muted);
+}
+
+/* ---------- The ribbon ---------- */
+.ribbon {
+  --label: 168px;
+  --lane: 44px;
+  display: grid;
+}
+.ribbon__row {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+  gap: var(--uv-space-4);
+  align-items: center;
+}
+.ribbon__axis {
+  padding-bottom: var(--uv-space-2);
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.ribbon__track {
+  position: relative;
+  min-height: calc(var(--rows, 1) * var(--lane));
+  border-radius: var(--uv-radius-sm);
+  background: var(--uv-offwhite);
+  /* Month gridlines: faint, so the bars carry the eye. */
+  background-image: linear-gradient(to right, transparent calc(100% - 1px), rgb(72 85 80 / 0.07) 0);
+  background-size: calc(100% / 12) 100%;
+}
+.ribbon__track--axis {
+  min-height: 34px;
+  background: none;
+  container-type: inline-size;
+}
+.ribbon__tick-short {
+  display: none;
+}
+.ribbon__tick-long,
+.ribbon__tick-year {
+  display: block;
+  line-height: 1.3;
+}
+.ribbon__tick-short {
+  line-height: 1.3;
+}
+.ribbon__tick-year {
+  color: var(--uv-deep);
+  font-weight: 600;
+}
+@container (max-width: 560px) {
+  .ribbon__tick-long {
+    display: none;
+  }
+  .ribbon__tick-short {
+    display: block;
+  }
+}
+.ribbon__tick {
+  position: absolute;
+  top: 2px;
+  padding-left: 4px;
+  border-left: 1px solid var(--uv-border);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ribbon__today {
+  position: absolute;
+  top: 0;
+  left: var(--now);
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+  color: var(--uv-offwhite);
+  font-weight: 600;
+  z-index: 3;
+}
+.ribbon__now {
+  position: absolute;
+  inset: -6px auto -6px var(--now);
+  width: 2px;
+  background: var(--uv-deep);
+  z-index: 2;
+  pointer-events: none;
+}
+.ribbon__label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ribbon__name {
+  font-weight: 600;
+  font-size: var(--uv-text-sm);
+  overflow-wrap: anywhere;
+}
+.ribbon__sub {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ribbon__bands {
+  padding: var(--uv-space-3) 0;
+}
+.ribbon__band-list,
+.ribbon__lanes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.band {
+  container-type: inline-size;
+  position: absolute;
+  top: calc(6px + var(--row, 0) * var(--lane));
+  left: var(--l);
+  width: var(--w);
+  height: calc(var(--lane) - 12px);
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-2);
+  padding: 0 10px;
+  border-radius: var(--uv-radius-sm);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--uv-text-xs);
+  z-index: 1;
+}
+.band--semester {
+  background: var(--uv-deep-soft);
+  color: var(--uv-deep);
+}
+.band--special {
+  background: var(--uv-lime-wash);
+  color: var(--uv-deep);
+}
+.band[data-running] {
+  box-shadow: inset 0 0 0 2px var(--uv-deep);
+}
+.band__name {
+  flex: none;
+  font-weight: 600;
+}
+.band__when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--uv-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ribbon__group {
+  display: grid;
+  border-top: 1px solid var(--uv-border);
+  padding-top: var(--uv-space-3);
+  margin-top: var(--uv-space-2);
+}
+.ribbon__group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--uv-space-2) var(--uv-space-3);
+  margin: 0 0 var(--uv-space-2);
+  font-size: var(--uv-text-md);
+  font-weight: 600;
+}
+.ribbon__group-sub {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ribbon__none,
+.ribbon__empty {
+  margin: 0 0 var(--uv-space-2);
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+.ribbon__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--uv-space-3);
+}
+.ribbon__lane {
+  padding: 4px 0;
+}
+.ribbon__lane[data-selected] .ribbon__name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* A window's bar: the link that selects it. Its state in words, then colour. */
+.wbar {
+  container-type: inline-size;
+  position: absolute;
+  top: 6px;
+  left: var(--l);
+  width: var(--w);
+  min-width: 24px;
+  height: calc(var(--lane) - 12px);
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-2);
+  padding: 0 10px;
+  border-radius: var(--uv-radius-sm);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--uv-text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  z-index: 1;
+  transition:
+    box-shadow 180ms var(--uv-ease-out),
+    transform 180ms var(--uv-ease-out);
+}
+.wbar--upcoming {
+  background: var(--uv-lime-wash);
+  color: var(--uv-deep);
+  box-shadow: inset 0 0 0 1.5px var(--uv-deep);
+}
+.wbar--open {
+  background: var(--uv-deep);
+  color: var(--uv-offwhite);
+}
+.wbar--closed {
+  background: var(--uv-deep-soft);
+  color: var(--uv-text-muted);
+}
+.wbar[data-clip-start] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.wbar[data-clip-end] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.wbar[aria-current='true'] {
+  box-shadow:
+    inset 0 0 0 2px var(--uv-deep),
+    0 2px 4px rgb(72 85 80 / 0.08),
+    0 12px 24px -12px rgb(72 85 80 / 0.4);
+  transform: translateY(-1px);
+}
+.wbar--open[aria-current='true'] {
+  box-shadow:
+    inset 0 0 0 2px var(--uv-offwhite),
+    0 0 0 2px var(--uv-deep),
+    0 12px 24px -12px rgb(72 85 80 / 0.4);
+}
+.wbar:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .wbar:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 0 0 1.5px var(--uv-deep),
+      0 8px 16px -10px rgb(72 85 80 / 0.45);
+  }
+  .wbar--open:hover {
+    box-shadow: 0 8px 16px -10px rgb(72 85 80 / 0.55);
+  }
+}
+/* A bar or band too narrow for its words shows its colour alone: its name says the rest. */
+@container (max-width: 96px) {
+  .wbar .wbar__state,
+  .wbar .wbar__overrides,
+  .band .band__when {
+    display: none;
+  }
+}
+@container (max-width: 56px) {
+  .band .band__name {
+    display: none;
+  }
+}
+.wbar__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wbar__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--uv-lime);
+  flex: none;
+}
+.wbar__overrides {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--uv-radius-pill);
+  background: rgb(255 255 255 / 0.9);
+  color: var(--uv-deep);
+  font-weight: 600;
+}
+.wbar--open .wbar__overrides {
+  background: rgb(244 246 240 / 0.18);
+  color: var(--uv-offwhite);
+}
+/* An override of the selected window: a thin bar under it, one row down. */
+.obar {
+  position: absolute;
+  top: calc(var(--lane) + 2px + var(--i, 0) * 9px);
+  left: var(--l);
+  width: var(--w);
+  height: 6px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+  opacity: 0.55;
+}
+
+/* ---------- The panel beside the ribbon ---------- */
+.cal-panel {
+  display: grid;
+  gap: var(--uv-space-5);
+}
+.cal-panel__title {
+  margin: 0;
+  font-size: var(--uv-text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.cal-panel__section {
+  display: grid;
+  gap: var(--uv-space-2);
+  padding-top: var(--uv-space-4);
+  border-top: 1px solid var(--uv-border);
+}
+.cal-panel__section h3 {
+  margin: 0;
+  font-size: var(--uv-text-md);
+  font-weight: 600;
+}
+.cal-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--uv-space-2) var(--uv-space-4);
+  margin: 0;
+  font-size: var(--uv-text-sm);
+}
+.cal-facts dt {
+  color: var(--uv-text-muted);
+}
+.cal-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cal-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--uv-space-1) var(--uv-space-3);
+  align-items: center;
+  padding: var(--uv-space-3) 0;
+  border-top: 1px solid var(--uv-border);
+  font-size: var(--uv-text-sm);
+}
+.cal-rows > li:first-child {
+  border-top: 0;
+}
+.cal-row__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cal-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cal-row__sub {
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.cal-row__wide {
+  grid-column: 1 / -1;
+}
+.cal-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--uv-space-1) var(--uv-space-3);
+}
+.cal-row__actions .uv-btn--plain {
+  min-height: 36px;
+  padding: 0;
+  font-size: var(--uv-text-xs);
+}
+.cal-applies {
+  display: grid;
+  gap: var(--uv-space-3);
+  padding: var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+}
+.cal-applies__answer {
+  display: grid;
+  gap: var(--uv-space-1);
+  margin: 0;
+  font-size: var(--uv-text-sm);
+}
+.cal-applies__times {
+  font-weight: 600;
+  font-size: var(--uv-text-md);
+  font-variant-numeric: tabular-nums;
+}
+.cal-applies__why {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.cal-results {
+  display: grid;
+  gap: var(--uv-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-results button {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--uv-space-2) var(--uv-space-3);
+  border: 0;
+  border-radius: var(--uv-radius-sm);
+  background: var(--uv-surface);
+  color: var(--uv-deep);
+  font: inherit;
+  font-size: var(--uv-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.cal-results button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--uv-deep);
+}
+.cal-results button:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .cal-results button:hover {
+    background: var(--uv-deep-soft);
+  }
+}
+.cal-hint {
+  display: grid;
+  justify-items: start;
+  gap: var(--uv-space-3);
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-sm);
+}
+
+/* ---------- The overview ---------- */
+.cal-now {
+  display: grid;
+  gap: var(--uv-space-4);
+}
+@media (min-width: 760px) {
+  .cal-now {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.cal-sessions .cal-rows > li {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.cal-sessions a {
+  color: var(--uv-deep);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* ---------- On a phone the ribbon reads as a list of windows, every date in words ---------- */
+@media (max-width: 759px) {
+  .ribbon__axis,
+  .ribbon__now {
+    display: none;
+  }
+  .ribbon__row {
+    grid-template-columns: 1fr;
+    gap: var(--uv-space-2);
+  }
+  .ribbon__bands .ribbon__label {
+    display: none;
+  }
+  .ribbon__track {
+    min-height: 0;
+    background: none;
+  }
+  .ribbon__band-list {
+    display: grid;
+    gap: var(--uv-space-2);
+  }
+  .band,
+  .wbar {
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    padding: var(--uv-space-2) var(--uv-space-3);
+    white-space: normal;
+  }
+  .band {
+    flex-wrap: wrap;
+  }
+  .ribbon__empty {
+    position: static;
+    padding: 0;
+  }
+  .ribbon__lane {
+    padding: var(--uv-space-2) 0;
+  }
+  .obar {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wbar {
+    transition: none;
+  }
+  .wbar[aria-current='true'],
+  .wbar:hover {
+    transform: none;
+  }
+}
+
+/* ---------- Small parts ---------- */
+.cal__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--uv-space-2) var(--uv-space-4);
+  margin-bottom: var(--uv-space-4);
+}
+.cal__card-head a,
+.cal-row__name[href] {
+  color: var(--uv-deep);
+  text-underline-offset: 4px;
+}
+.cal-row__go {
+  width: 18px;
+  height: 18px;
+  color: var(--uv-text-muted);
+}
+.cal-desk {
+  display: grid;
+  gap: var(--uv-space-4);
+}
+.cal-desk__task {
+  max-width: 720px;
+}
+.cal-new {
+  flex-basis: 100%;
+  max-width: 720px;
+}
+.cal-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2) var(--uv-space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--uv-text-sm);
+}
+.cal-choice legend {
+  margin-bottom: var(--uv-space-2);
+  font-weight: 500;
+}
+.cal-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--uv-space-2);
+  min-height: 44px;
+}
+.cal-choice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--uv-deep);
+}
+.cal-finder {
+  display: grid;
+  gap: var(--uv-space-2);
+}
+.cal-history summary {
+  min-height: 44px;
+  display: list-item;
+  line-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cal-history summary:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 2px;
+  border-radius: var(--uv-radius-sm);
+}
+.ribbon-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2) var(--uv-space-4);
+  margin: var(--uv-space-4) 0 0;
+  color: var(--uv-text-muted);
+  font-size: var(--uv-text-xs);
+}
+.rkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rkey::before {
+  content: '';
+  width: 22px;
+  height: 12px;
+  border-radius: 4px;
+}
+.rkey--upcoming::before {
+  background: var(--uv-lime-wash);
+  box-shadow: inset 0 0 0 1.5px var(--uv-deep);
+}
+.rkey--open::before {
+  background: var(--uv-deep);
+}
+.rkey--closed::before {
+  background: var(--uv-deep-soft);
+}
+.rkey--override::before {
+  height: 6px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+  opacity: 0.55;
+}
+@media (max-width: 759px) {
+  .rkey--override {
+    display: none;
+  }
+}
+/* The way back to the Calendar (Staff's pattern, which this page doesn't load). */
+.cal .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: fit-content;
+  font-weight: 500;
+  color: var(--uv-deep);
+  text-underline-offset: 4px;
+}

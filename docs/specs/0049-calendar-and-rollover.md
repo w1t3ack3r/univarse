@@ -221,6 +221,17 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 | B10 | **Operations register with a place:** prepare 10, check 20, activate 90 (the one that needs its own confirmation). Phase 4's student operations take places between 20 and 90. | Q15: added without changing the orchestrator. |
 | B11 | **Audit:** `calendar.rollover.planned`, `.confirmed`, `.resumed`, `.operation_done` (each operation, in its transaction), `.awaiting_activation`, `.activation_confirmed`, `.partial`, `.failed`, `.done`, `.cancelled`; the operations also write the calendar's own `calendar.session.created`, `.scheduled`, `.activated` and `.completed`, as the person the run runs as. | Q19 and CLAUDE.md's 12th rule: every step of a consequential change audited in its transaction. |
 
+**PR C1, the calendar's screens** (the owner, 2026-12-23: PR C in two, C1 the screens and acceptance 13, C2 the rollover wizard and J2; Registry first on a desktop; a programme's windows on its page; the year ribbon chosen from three layouts drawn as screens):
+
+| # | Decision | Why |
+| --- | --- | --- |
+| C1 | **The ribbon draws override bars only under the selected window;** every other bar shows its override count. | A session's view carries each window's override count, not its overrides: drawing them all would take a request per window or a change to the API. |
+| C2 | **Choosing a window puts it in the address** (`?window=`): the panel opens on the server, survives a reload and can be shared. | The page stays a server page; nothing about the choice lives only in the browser. |
+| C3 | **The journey's sessions are far-future years on `demo-uni`** (3000 onwards, after any a run left): a scheduled session is never deleted and sessions never overlap; the run's session ends as the active one, which no other journey reads. | The journey must schedule, activate and start a semester, which can't be undone. |
+| C4 | **The panel sits beside the ribbon only from 1440px;** narrower, it goes under the ribbon and the page scrolls to it. | At 1280px the panel beside left the ribbon about 330px: months ran together and bars lost their words. |
+
+C1 to C4 were approved by the owner on 2026-12-23.
+
 ## Out of scope
 
 - A public academic calendar page (Phase 3's public pages).
