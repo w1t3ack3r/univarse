@@ -75,7 +75,7 @@
   "pnpm": {
     "overrides": {
       "fastify": "5.12.7",
-      "mysql2": ">=3.23.1 <4",
+      "mysql2": ">=3.25.0 <4",
       "deepmerge-ts": ">=8.0.0 <9",
       "source-map-js": ">=1.2.2 <2",
       "vite": ">=7.3.8 <8",
