@@ -230,7 +230,7 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 | C3 | **The journey's sessions are far-future years on `demo-uni`** (3000 onwards, after any a run left): a scheduled session is never deleted and sessions never overlap; the run's session ends as the active one, which no other journey reads. | The journey must schedule, activate and start a semester, which can't be undone. |
 | C4 | **The panel sits beside the ribbon only from 1440px;** narrower, it goes under the ribbon and the page scrolls to it. | At 1280px the panel beside left the ribbon about 330px: months ran together and bars lost their words. |
 
-C1 to C3 were approved by the owner on 2026-12-23; C4 is for the owner's approval.
+C1 to C4 were approved by the owner on 2026-12-23.
 
 ## Out of scope
 

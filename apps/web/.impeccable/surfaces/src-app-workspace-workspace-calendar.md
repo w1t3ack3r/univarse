@@ -31,7 +31,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 2. Two PRs: C1 the screens (acceptance 13), C2 the rollover wizard and J2 (14, 15).
 3. A "This session's windows" card on a programme's page.
 4. The year ribbon, chosen from the three drawn as screens.
-5. C1 to C3 approved (override bars for the selected window only; the choice in the address; the journey's far-future sessions on demo-uni). C4 (the panel beside only from 1440px) is for the owner's approval.
+5. C1 to C3 approved (override bars for the selected window only; the choice in the address; the journey's far-future sessions on demo-uni). C4 (the panel beside only from 1440px) approved too.
 
 ## Unresolved
 
