@@ -75,7 +75,9 @@ export const PURGE_TABLE_ORDER = [
   'employment_status',
   // Spec 0047: the catalogue, after the appointments on programmes. A programme's code reservations go with it (the
   // cascade, as a unit's do below), so their own step finds none; then the lists programmes used.
-  // Spec 0049: the calendar, before the units and programmes its overrides name; the history first.
+  // Spec 0049: the calendar, before the units and programmes its overrides name; the rollover's runs and the history first.
+  'rollover_operation',
+  'rollover_run',
   'calendar_window_change',
   'calendar_window_override',
   'calendar_window',
@@ -175,6 +177,8 @@ const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org
   employment_type: (tx, tenantId) => tx.employmentType.deleteMany({ where: { tenantId } }),
   employment_status: (tx, tenantId) => tx.employmentStatus.deleteMany({ where: { tenantId } }),
   curriculum_decision: (tx, tenantId) => tx.curriculumDecision.deleteMany({ where: { tenantId } }),
+  rollover_operation: (tx, tenantId) => tx.rolloverOperation.deleteMany({ where: { tenantId } }),
+  rollover_run: (tx, tenantId) => tx.rolloverRun.deleteMany({ where: { tenantId } }),
   calendar_window_change: (tx, tenantId) => tx.calendarWindowChange.deleteMany({ where: { tenantId } }),
   calendar_window_override: (tx, tenantId) => tx.calendarWindowOverride.deleteMany({ where: { tenantId } }),
   calendar_window: (tx, tenantId) => tx.calendarWindow.deleteMany({ where: { tenantId } }),

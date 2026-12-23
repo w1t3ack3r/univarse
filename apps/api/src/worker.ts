@@ -19,6 +19,7 @@ import { OffboardingPass } from './modules/offboarding/offboarding-pass.js';
 import { ProvisioningQueue } from './modules/provisioning/provisioning-queue.js';
 import { ExportPass } from './modules/exports/export-pass.js';
 import { ImportRunner } from './modules/imports/import-runner.js';
+import { RolloverRunner } from './modules/calendar/rollover-runner.js';
 import { ShardHealthPass } from './shared/db/shard-health.js';
 import { ProfilePass } from './modules/profiles/profile-pass.js';
 
@@ -73,6 +74,9 @@ exports.start();
 // Spec 0043: imports read, checked and committed one at a time, expired after 7 days, their rows kept 30 days.
 const imports = ctx.get(ImportRunner);
 imports.start();
+// Spec 0049 Q19: the rollover's confirmed operations, each in its own transaction, under a lease.
+const rollover = ctx.get(RolloverRunner);
+rollover.start();
 // Spec 0039 Q11: every shard checked once a minute, for the console (which has no tenant credential).
 const health = ctx.get(ShardHealthPass);
 health.start(config.SHARD_HEALTH_INTERVAL_MS);
@@ -85,7 +89,7 @@ if (!provisioning) new Logger('Worker').log({ event: 'provisioning.off' }, 'Prov
 new Logger('Worker').log({ event: 'worker.started', pollMs: config.WORKER_POLL_MS }, `UniVarse worker polling the outbox every ${String(config.WORKER_POLL_MS)} ms (${config.NODE_ENV})`);
 
 const shutdown = async () => {
-  await Promise.all([worker.stop(), keys.stop(), scans.stop(), relay.stop(), contact.stop(), onboarding.stop(), suspension.stop(), notices.stop(), offboarding.stop(), exports.stop(), imports.stop(), health.stop(), profiles.stop(), provisioning?.stop()]);
+  await Promise.all([worker.stop(), keys.stop(), scans.stop(), relay.stop(), contact.stop(), onboarding.stop(), suspension.stop(), notices.stop(), offboarding.stop(), exports.stop(), imports.stop(), rollover.stop(), health.stop(), profiles.stop(), provisioning?.stop()]);
   await ctx.close();
   await exitSettled(0);
 };

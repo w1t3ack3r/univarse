@@ -534,7 +534,7 @@ const ownCreate = (url: string, as: () => Promise<string> | string, body: () => 
 // each session in a year of its own (sessions never overlap) far in the future, so every window there is upcoming. One
 // session spans today, for closing an open window.
 let calA: Person;
-const cal = { session: '', window: '', now: '', year: 2300 + randomInt(0, 300), n: 0 };
+const cal = { session: '', window: '', now: '', rollover: '', year: 2300 + randomInt(0, 300), n: 0 };
 const calSessionBody = () => {
   const y = ++cal.year;
   return { name: `${String(y)}/${String(y + 1)}`, startDay: `${String(y)}-09-01`, endDay: `${String(y + 1)}-08-31` };
@@ -595,6 +595,25 @@ const calWrite = (
     };
   },
 });
+// Spec 0049 PR B: the rollover. An institution has one open run, so each write first ends any left open, as the tables'
+// owner may (a run that's running fails: no worker runs here). Each dry run moves to a session of the sweep's own, a draft
+// later than any active one.
+const OPEN_RUNS = ['CONFIRMED', 'RUNNING', 'AWAITING_ACTIVATION', 'PARTIAL'] as const;
+const rollClear = async () => {
+  for (const r of await db('A').rolloverRun.findMany({ where: { status: { in: [...OPEN_RUNS] } }, select: { id: true, status: true } }))
+    await db('A').rolloverRun.update({ where: { id: r.id }, data: r.status === 'RUNNING' ? { status: 'FAILED', failure: 'calendar.rollover.operation_failed', endedAt: new Date() } : { status: 'CANCELLED', failure: null, endedAt: new Date() } });
+};
+const rollTarget = async () => {
+  await rollClear();
+  const s = await calSession();
+  return { ...s, name: `${String(s.year)}/${String(s.year + 1)}` };
+};
+const rollDryRun = async (targetName?: string) => {
+  const name = targetName ?? (await rollTarget()).name;
+  const r = await send({ method: 'POST', host: A, url: '/api/v1/calendar/rollover', cookie: calA.session, body: { targetName: name }, headers: { 'idempotency-key': randomUUID() } });
+  expectStatus(r, 201);
+  return json(r) as { id: string; planDigest: string; version: number };
+};
 // Spec 0048: curricula, Academics'. An HOD of the sweep's own department prepares them; the marker version is published
 // (by the tables' owner, as PR B's publishing will) so the Registrar, who only reads published ones, sees it. B's marker is
 // written directly: B has no Academics.
@@ -2749,6 +2768,30 @@ const DECLS: Record<RouteKey, Decl> = {
   }, 200, { overrides: 0 }, {}),
   'GET /api/v1/calendar/windows/:id/applies': ownRead(() => `/api/v1/calendar/windows/${cal.window}/applies?programmeId=${cat.programme}`, '/api/v1/calendar/windows/:id/applies', () => ({ decidedBy: { kind: 'WINDOW' } }), true),
   'GET /api/v1/calendar/applies': ownRead(() => `/api/v1/calendar/applies?programmeId=${cat.programme}`, '/api/v1/calendar/applies', () => ({}), true),
+  // Spec 0049 PR B: the rollover.
+  'GET /api/v1/calendar/rollover': ownRead(() => '/api/v1/calendar/rollover', '/api/v1/calendar/rollover', () => ({})),
+  'POST /api/v1/calendar/rollover': ownCreate('/api/v1/calendar/rollover', () => calA.session, async () => ({ targetName: (await rollTarget()).name }), { targetName: '2900/2901' }, { status: 'DRY_RUN', operations: [{ key: 'prepare' }, { key: 'check' }, { key: 'activate' }] }),
+  'GET /api/v1/calendar/rollover/:id': ownRead(() => `/api/v1/calendar/rollover/${cal.rollover}`, '/api/v1/calendar/rollover/:id', () => ({ id: cal.rollover, status: 'DRY_RUN' })),
+  'POST /api/v1/calendar/rollover/:id/confirm': calWrite('POST', (id) => `/api/v1/calendar/rollover/${id}/confirm`, async () => {
+    const r = await rollDryRun();
+    return { url: `/api/v1/calendar/rollover/${r.id}/confirm`, headers: { 'idempotency-key': randomUUID() }, body: { planDigest: r.planDigest }, stepUp: true };
+  }, 200, { status: 'CONFIRMED' }, { planDigest: '0'.repeat(64) }),
+  'POST /api/v1/calendar/rollover/:id/activate': calWrite('POST', (id) => `/api/v1/calendar/rollover/${id}/activate`, async () => {
+    // A target with a semester, scheduled; the run confirmed, then moved to its pause as the worker would (no worker here).
+    const t = await rollTarget();
+    await calSemester(t);
+    await calSchedule(t.id);
+    const r = await rollDryRun(t.name);
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/rollover/${r.id}/confirm`, cookie: await calStepUp(), body: { planDigest: r.planDigest }, headers: { 'idempotency-key': randomUUID() } }), 200);
+    await db('A').rolloverRun.update({ where: { id: r.id }, data: { status: 'RUNNING' } });
+    await db('A').rolloverRun.update({ where: { id: r.id }, data: { status: 'AWAITING_ACTIVATION', targetSessionId: t.id } });
+    const v = json(await send({ method: 'GET', host: A, url: `/api/v1/calendar/rollover/${r.id}`, cookie: calA.session })) as { version: number; activation: { digest: string } };
+    return { url: `/api/v1/calendar/rollover/${r.id}/activate`, headers: { 'if-match': `"v${String(v.version)}"` }, body: { planDigest: v.activation.digest }, stepUp: true };
+  }, 200, { status: 'RUNNING' }, { planDigest: '0'.repeat(64) }),
+  'POST /api/v1/calendar/rollover/:id/cancel': calWrite('POST', (id) => `/api/v1/calendar/rollover/${id}/cancel`, async () => {
+    const r = await rollDryRun();
+    return { url: `/api/v1/calendar/rollover/${r.id}/cancel`, headers: { 'if-match': `"v${String(r.version)}"` } };
+  }, 200, { status: 'CANCELLED' }),
 
   // Synthetic negative controls (RS8). Registered only in this test app.
   'GET /api/v1/__test/leaky-user/:id': { auth: 'session', classes: ['resource'], control: true },
@@ -2853,6 +2896,7 @@ beforeAll(async () => {
     const first = m >= 9 ? y : y - 1;
     cal.now = await made('/api/v1/calendar/sessions', calA.session, { name: `${String(first)}/${String(first + 1)}`, startDay: `${String(first)}-09-01`, endDay: `${String(first + 1)}-08-31` });
   }
+  cal.rollover = (await rollDryRun()).id;
   cat.record = await sweepRecord(cat.programme);
   // B's seeded school: its departments' owner, and an academic unit itself.
   const nd = (await db('B').qualification.findUniqueOrThrow(keyed('B', 'nd'))).id;
@@ -3141,6 +3185,11 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'POST /api/v1/calendar/windows/:id/overrides': { role: 'REGISTRAR', body: { unitId: randomUUID(), opensOn: '2900-10-01', closesOn: '2900-10-22', reason: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/calendar/overrides/:id/remove': { role: 'REGISTRAR', body: {}, headers: { 'if-match': '"v0"' } },
     'GET /api/v1/calendar/windows/:id/applies': { role: 'REGISTRAR' },
+    // Spec 0049 PR B: the rollover.
+    'GET /api/v1/calendar/rollover/:id': { role: 'REGISTRAR' },
+    'POST /api/v1/calendar/rollover/:id/confirm': { role: 'REGISTRAR', stepUp: true, body: { planDigest: '0'.repeat(64) }, headers: { 'idempotency-key': randomUUID() } },
+    'POST /api/v1/calendar/rollover/:id/activate': { role: 'REGISTRAR', stepUp: true, body: { planDigest: '0'.repeat(64) }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/rollover/:id/cancel': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 

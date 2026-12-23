@@ -39,7 +39,9 @@ const TENANT_TABLES = [
   'staff_grade',
   'employment_type',
   'employment_status',
-  // Spec 0049: the calendar, before the units and programmes its overrides name; the history first.
+  // Spec 0049: the calendar, before the units and programmes its overrides name; the rollover's runs and the history first.
+  'rollover_operation',
+  'rollover_run',
   'calendar_window_change',
   'calendar_window_override',
   'calendar_window',

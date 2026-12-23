@@ -535,6 +535,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calendar/rollover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The institution’s rollover runs, newest first (at most 20) */
+        get: operations["listRollovers"];
+        put?: never;
+        /** A dry run of the rollover to a session: it changes nothing and says what each operation would do (Idempotency-Key required) */
+        post: operations["startRollover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/rollover/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A rollover run: its dry run, its operations and, awaiting activation, what activating does now */
+        get: operations["getRollover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/rollover/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the activation, with the digest of what activating does now; the worker activates the session (step-up, If-Match) */
+        post: operations["activateRollover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/rollover/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a run that isn’t running; what it has done stays (If-Match) */
+        post: operations["cancelRollover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/rollover/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a dry run, or resume a partial run, with the plan’s digest; the worker runs it to the pause before activation (step-up, Idempotency-Key required) */
+        post: operations["confirmRollover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calendar/sessions": {
         parameters: {
             query?: never;
@@ -6108,9 +6194,9 @@ export interface operations {
                         displayName: string;
                         mfa: boolean;
                         restricted: boolean;
-                        permissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "calendar.view" | "calendar.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
-                        unitPermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "calendar.view" | "calendar.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
-                        programmePermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "calendar.view" | "calendar.manage" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
+                        permissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "calendar.view" | "calendar.manage" | "calendar.rollover.run" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
+                        unitPermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "calendar.view" | "calendar.manage" | "calendar.rollover.run" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
+                        programmePermissions: ("identity.user.view" | "identity.user.manage" | "identity.user.contact.manage" | "identity.role.assign" | "org.unit.view" | "org.unit.manage" | "org.unit.restructure" | "org.unit_type.manage" | "calendar.view" | "calendar.manage" | "calendar.rollover.run" | "settings.tenant.view" | "settings.tenant.manage" | "settings.registration.manage" | "settings.product.manage" | "audit.event.view" | "data.export.request" | "files.file.upload" | "files.file.read" | "files.file.delete" | "staff.profile.view" | "staff.profile.manage" | "staff.appointment.manage" | "staff.catalogue.manage" | "governance.body.manage" | "catalogue.programme.view" | "catalogue.programme.manage" | "catalogue.accreditation.view" | "catalogue.accreditation.manage" | "catalogue.course.view" | "catalogue.course.manage" | "catalogue.equivalence.propose" | "catalogue.equivalence.approve" | "catalogue.settings.manage" | "curriculum.version.view" | "curriculum.version.prepare" | "curriculum.version.decide" | "curriculum.version.publish" | "curriculum.regulator.record" | "curriculum.chain.manage")[];
                     };
                 };
             };
@@ -8960,6 +9046,2024 @@ export interface operations {
                         status?: 428;
                         /** @enum {unknown} */
                         code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRollovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "DRY_RUN" | "CONFIRMED" | "RUNNING" | "AWAITING_ACTIVATION" | "DONE" | "PARTIAL" | "FAILED" | "CANCELLED";
+                            sourceName: string | null;
+                            targetName: string;
+                            startedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                            /** Format: date-time */
+                            startedAt: string;
+                            endedAt: string | null;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startRollover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The session to move to: the one after the active session, or one set up by hand that hasn’t started. */
+                    targetName: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "DRY_RUN" | "CONFIRMED" | "RUNNING" | "AWAITING_ACTIVATION" | "DONE" | "PARTIAL" | "FAILED" | "CANCELLED";
+                        sourceName: string | null;
+                        targetName: string;
+                        startedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        /** Format: date-time */
+                        startedAt: string;
+                        endedAt: string | null;
+                        version: number;
+                        source: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
+                        target: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+                        } | null;
+                        /** @description The dry run, as it was confirmed (Q17). */
+                        plan: {
+                            prepare: {
+                                session: {
+                                    name: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    startDay: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    endDay: string;
+                                    /** @enum {string} */
+                                    action: "CREATE" | "SCHEDULE" | "KEEP";
+                                };
+                                periods: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        kind: string;
+                                        number: number | null;
+                                        name: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        startDay: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        endDay: string;
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                                windows: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        typeKey: string;
+                                        period: {
+                                            kind: string;
+                                            number: number | null;
+                                            name: string;
+                                        } | null;
+                                        /** Format: date-time */
+                                        opensAt: string;
+                                        /** Format: date-time */
+                                        closesAt: string;
+                                        overrides: {
+                                            unitId: string | null;
+                                            programmeId: string | null;
+                                            scopeName: string;
+                                            /** Format: date-time */
+                                            opensAt: string;
+                                            /** Format: date-time */
+                                            closesAt: string;
+                                        }[];
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            activation: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                        };
+                        /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                        planDigest: string;
+                        operations: {
+                            key: string;
+                            position: number;
+                            /** @enum {string} */
+                            status: "PENDING" | "DONE" | "FAILED";
+                            /** @description What it did: prepare’s counts, check’s report, activate’s sessions. */
+                            result: ({
+                                /** @enum {string} */
+                                session: "CREATED" | "SCHEDULED" | "KEPT";
+                                sessionName: string;
+                                periods: number;
+                                windows: number;
+                                overrides: number;
+                                skipped: {
+                                    what: string;
+                                    /** @description Why it wasn’t copied: an error code the screens explain. */
+                                    code: string;
+                                }[];
+                            } | {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            } | {
+                                completed: string | null;
+                                activated: string;
+                                semester: string | null;
+                            }) | null;
+                            failure: string | null;
+                            doneAt: string | null;
+                        }[];
+                        /** @description While it awaits activation: what activating does now, read fresh (Q18). */
+                        activation: {
+                            plan: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                            digest: string;
+                        } | null;
+                        confirmedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        confirmedAt: string | null;
+                        activationBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        activationAt: string | null;
+                        failure: string | null;
+                        failedOperation: string | null;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description calendar.key_reused, calendar.rollover.in_progress, calendar.rollover.target_invalid */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "calendar.key_reused" | "calendar.rollover.in_progress" | "calendar.rollover.target_invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description calendar.rollover.no_source, calendar.rollover.target_not_next, calendar.session.dates_invalid, calendar.session.dates_outside_name, calendar.session.name_invalid, calendar.session.overlaps */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "calendar.rollover.no_source" | "calendar.rollover.target_not_next" | "calendar.session.dates_invalid" | "calendar.session.dates_outside_name" | "calendar.session.name_invalid" | "calendar.session.overlaps";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getRollover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The rollover run’s id. A malformed or unknown id is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "DRY_RUN" | "CONFIRMED" | "RUNNING" | "AWAITING_ACTIVATION" | "DONE" | "PARTIAL" | "FAILED" | "CANCELLED";
+                        sourceName: string | null;
+                        targetName: string;
+                        startedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        /** Format: date-time */
+                        startedAt: string;
+                        endedAt: string | null;
+                        version: number;
+                        source: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
+                        target: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+                        } | null;
+                        /** @description The dry run, as it was confirmed (Q17). */
+                        plan: {
+                            prepare: {
+                                session: {
+                                    name: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    startDay: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    endDay: string;
+                                    /** @enum {string} */
+                                    action: "CREATE" | "SCHEDULE" | "KEEP";
+                                };
+                                periods: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        kind: string;
+                                        number: number | null;
+                                        name: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        startDay: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        endDay: string;
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                                windows: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        typeKey: string;
+                                        period: {
+                                            kind: string;
+                                            number: number | null;
+                                            name: string;
+                                        } | null;
+                                        /** Format: date-time */
+                                        opensAt: string;
+                                        /** Format: date-time */
+                                        closesAt: string;
+                                        overrides: {
+                                            unitId: string | null;
+                                            programmeId: string | null;
+                                            scopeName: string;
+                                            /** Format: date-time */
+                                            opensAt: string;
+                                            /** Format: date-time */
+                                            closesAt: string;
+                                        }[];
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            activation: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                        };
+                        /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                        planDigest: string;
+                        operations: {
+                            key: string;
+                            position: number;
+                            /** @enum {string} */
+                            status: "PENDING" | "DONE" | "FAILED";
+                            /** @description What it did: prepare’s counts, check’s report, activate’s sessions. */
+                            result: ({
+                                /** @enum {string} */
+                                session: "CREATED" | "SCHEDULED" | "KEPT";
+                                sessionName: string;
+                                periods: number;
+                                windows: number;
+                                overrides: number;
+                                skipped: {
+                                    what: string;
+                                    /** @description Why it wasn’t copied: an error code the screens explain. */
+                                    code: string;
+                                }[];
+                            } | {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            } | {
+                                completed: string | null;
+                                activated: string;
+                                semester: string | null;
+                            }) | null;
+                            failure: string | null;
+                            doneAt: string | null;
+                        }[];
+                        /** @description While it awaits activation: what activating does now, read fresh (Q18). */
+                        activation: {
+                            plan: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                            digest: string;
+                        } | null;
+                        confirmedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        confirmedAt: string | null;
+                        activationBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        activationAt: string | null;
+                        failure: string | null;
+                        failedOperation: string | null;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    activateRollover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The rollover run’s id. A malformed or unknown id is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                    planDigest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "DRY_RUN" | "CONFIRMED" | "RUNNING" | "AWAITING_ACTIVATION" | "DONE" | "PARTIAL" | "FAILED" | "CANCELLED";
+                        sourceName: string | null;
+                        targetName: string;
+                        startedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        /** Format: date-time */
+                        startedAt: string;
+                        endedAt: string | null;
+                        version: number;
+                        source: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
+                        target: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+                        } | null;
+                        /** @description The dry run, as it was confirmed (Q17). */
+                        plan: {
+                            prepare: {
+                                session: {
+                                    name: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    startDay: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    endDay: string;
+                                    /** @enum {string} */
+                                    action: "CREATE" | "SCHEDULE" | "KEEP";
+                                };
+                                periods: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        kind: string;
+                                        number: number | null;
+                                        name: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        startDay: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        endDay: string;
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                                windows: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        typeKey: string;
+                                        period: {
+                                            kind: string;
+                                            number: number | null;
+                                            name: string;
+                                        } | null;
+                                        /** Format: date-time */
+                                        opensAt: string;
+                                        /** Format: date-time */
+                                        closesAt: string;
+                                        overrides: {
+                                            unitId: string | null;
+                                            programmeId: string | null;
+                                            scopeName: string;
+                                            /** Format: date-time */
+                                            opensAt: string;
+                                            /** Format: date-time */
+                                            closesAt: string;
+                                        }[];
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            activation: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                        };
+                        /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                        planDigest: string;
+                        operations: {
+                            key: string;
+                            position: number;
+                            /** @enum {string} */
+                            status: "PENDING" | "DONE" | "FAILED";
+                            /** @description What it did: prepare’s counts, check’s report, activate’s sessions. */
+                            result: ({
+                                /** @enum {string} */
+                                session: "CREATED" | "SCHEDULED" | "KEPT";
+                                sessionName: string;
+                                periods: number;
+                                windows: number;
+                                overrides: number;
+                                skipped: {
+                                    what: string;
+                                    /** @description Why it wasn’t copied: an error code the screens explain. */
+                                    code: string;
+                                }[];
+                            } | {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            } | {
+                                completed: string | null;
+                                activated: string;
+                                semester: string | null;
+                            }) | null;
+                            failure: string | null;
+                            doneAt: string | null;
+                        }[];
+                        /** @description While it awaits activation: what activating does now, read fresh (Q18). */
+                        activation: {
+                            plan: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                            digest: string;
+                        } | null;
+                        confirmedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        confirmedAt: string | null;
+                        activationBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        activationAt: string | null;
+                        failure: string | null;
+                        failedOperation: string | null;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description calendar.rollover.plan_changed, calendar.rollover.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "calendar.rollover.plan_changed" | "calendar.rollover.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description calendar.session.no_semester, calendar.session.wrong_state */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 422;
+                        /** @enum {unknown} */
+                        code?: "calendar.session.no_semester" | "calendar.session.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required, precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required" | "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelRollover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag you read. Missing: 428 precondition.required; stale: 412 precondition.failed. */
+                "If-Match": string;
+            };
+            path: {
+                /** @description The rollover run’s id. A malformed or unknown id is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "DRY_RUN" | "CONFIRMED" | "RUNNING" | "AWAITING_ACTIVATION" | "DONE" | "PARTIAL" | "FAILED" | "CANCELLED";
+                        sourceName: string | null;
+                        targetName: string;
+                        startedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        /** Format: date-time */
+                        startedAt: string;
+                        endedAt: string | null;
+                        version: number;
+                        source: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
+                        target: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+                        } | null;
+                        /** @description The dry run, as it was confirmed (Q17). */
+                        plan: {
+                            prepare: {
+                                session: {
+                                    name: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    startDay: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    endDay: string;
+                                    /** @enum {string} */
+                                    action: "CREATE" | "SCHEDULE" | "KEEP";
+                                };
+                                periods: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        kind: string;
+                                        number: number | null;
+                                        name: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        startDay: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        endDay: string;
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                                windows: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        typeKey: string;
+                                        period: {
+                                            kind: string;
+                                            number: number | null;
+                                            name: string;
+                                        } | null;
+                                        /** Format: date-time */
+                                        opensAt: string;
+                                        /** Format: date-time */
+                                        closesAt: string;
+                                        overrides: {
+                                            unitId: string | null;
+                                            programmeId: string | null;
+                                            scopeName: string;
+                                            /** Format: date-time */
+                                            opensAt: string;
+                                            /** Format: date-time */
+                                            closesAt: string;
+                                        }[];
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            activation: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                        };
+                        /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                        planDigest: string;
+                        operations: {
+                            key: string;
+                            position: number;
+                            /** @enum {string} */
+                            status: "PENDING" | "DONE" | "FAILED";
+                            /** @description What it did: prepare’s counts, check’s report, activate’s sessions. */
+                            result: ({
+                                /** @enum {string} */
+                                session: "CREATED" | "SCHEDULED" | "KEPT";
+                                sessionName: string;
+                                periods: number;
+                                windows: number;
+                                overrides: number;
+                                skipped: {
+                                    what: string;
+                                    /** @description Why it wasn’t copied: an error code the screens explain. */
+                                    code: string;
+                                }[];
+                            } | {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            } | {
+                                completed: string | null;
+                                activated: string;
+                                semester: string | null;
+                            }) | null;
+                            failure: string | null;
+                            doneAt: string | null;
+                        }[];
+                        /** @description While it awaits activation: what activating does now, read fresh (Q18). */
+                        activation: {
+                            plan: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                            digest: string;
+                        } | null;
+                        confirmedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        confirmedAt: string | null;
+                        activationBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        activationAt: string | null;
+                        failure: string | null;
+                        failedOperation: string | null;
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description calendar.rollover.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "calendar.rollover.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 412;
+                        /** @enum {unknown} */
+                        code?: "precondition.failed";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition.required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "precondition.required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmRollover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The rollover run’s id. A malformed or unknown id is 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                    planDigest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Send it back as If-Match to change this resource. */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "DRY_RUN" | "CONFIRMED" | "RUNNING" | "AWAITING_ACTIVATION" | "DONE" | "PARTIAL" | "FAILED" | "CANCELLED";
+                        sourceName: string | null;
+                        targetName: string;
+                        startedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        };
+                        /** Format: date-time */
+                        startedAt: string;
+                        endedAt: string | null;
+                        version: number;
+                        source: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
+                        target: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "DRAFT" | "SCHEDULED" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+                        } | null;
+                        /** @description The dry run, as it was confirmed (Q17). */
+                        plan: {
+                            prepare: {
+                                session: {
+                                    name: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    startDay: string;
+                                    /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                    endDay: string;
+                                    /** @enum {string} */
+                                    action: "CREATE" | "SCHEDULE" | "KEEP";
+                                };
+                                periods: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        kind: string;
+                                        number: number | null;
+                                        name: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        startDay: string;
+                                        /** @description A calendar day, YYYY-MM-DD (Africa/Lagos). */
+                                        endDay: string;
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                                windows: {
+                                    /** @enum {string} */
+                                    action: "COPY" | "KEEP" | "NONE";
+                                    items: {
+                                        typeKey: string;
+                                        period: {
+                                            kind: string;
+                                            number: number | null;
+                                            name: string;
+                                        } | null;
+                                        /** Format: date-time */
+                                        opensAt: string;
+                                        /** Format: date-time */
+                                        closesAt: string;
+                                        overrides: {
+                                            unitId: string | null;
+                                            programmeId: string | null;
+                                            scopeName: string;
+                                            /** Format: date-time */
+                                            opensAt: string;
+                                            /** Format: date-time */
+                                            closesAt: string;
+                                        }[];
+                                    }[];
+                                    skipped: {
+                                        what: string;
+                                        /** @description Why it wasn’t copied: an error code the screens explain. */
+                                        code: string;
+                                    }[];
+                                };
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            activation: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                        };
+                        /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                        planDigest: string;
+                        operations: {
+                            key: string;
+                            position: number;
+                            /** @enum {string} */
+                            status: "PENDING" | "DONE" | "FAILED";
+                            /** @description What it did: prepare’s counts, check’s report, activate’s sessions. */
+                            result: ({
+                                /** @enum {string} */
+                                session: "CREATED" | "SCHEDULED" | "KEPT";
+                                sessionName: string;
+                                periods: number;
+                                windows: number;
+                                overrides: number;
+                                skipped: {
+                                    what: string;
+                                    /** @description Why it wasn’t copied: an error code the screens explain. */
+                                    code: string;
+                                }[];
+                            } | {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            } | {
+                                completed: string | null;
+                                activated: string;
+                                semester: string | null;
+                            }) | null;
+                            failure: string | null;
+                            doneAt: string | null;
+                        }[];
+                        /** @description While it awaits activation: what activating does now, read fresh (Q18). */
+                        activation: {
+                            plan: {
+                                completes: string | null;
+                                activates: string;
+                                firstSemester: string | null;
+                                /** @description Why it can’t be activated now, as an error code. */
+                                problem: string | null;
+                            };
+                            structure: {
+                                semesters: number;
+                                /** @description Null when Academics is off for the institution: curricula weren’t checked. */
+                                curricula: {
+                                    programmes: number;
+                                    without: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        code: string | null;
+                                    }[];
+                                    inReview: number;
+                                } | null;
+                                windowTypesWithoutPeriod: {
+                                    typeKey: string;
+                                    name: string;
+                                    needs: string;
+                                }[];
+                            };
+                            /** @description The plan’s digest, as the run showed it: confirming refuses a plan that has changed since. */
+                            digest: string;
+                        } | null;
+                        confirmedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        confirmedAt: string | null;
+                        activationBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        activationAt: string | null;
+                        failure: string | null;
+                        failedOperation: string | null;
+                    };
+                };
+            };
+            /** @description request.invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 400;
+                        /** @enum {unknown} */
+                        code?: "request.invalid";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required, auth.mfa_required, request.csrf_rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required" | "auth.mfa_required" | "request.csrf_rejected";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description resource.not_found, tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "resource.not_found" | "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description calendar.key_reused, calendar.rollover.in_progress, calendar.rollover.plan_changed, calendar.rollover.wrong_state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 409;
+                        /** @enum {unknown} */
+                        code?: "calendar.key_reused" | "calendar.rollover.in_progress" | "calendar.rollover.plan_changed" | "calendar.rollover.wrong_state";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.step_up_required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 428;
+                        /** @enum {unknown} */
+                        code?: "auth.step_up_required";
                     } & components["schemas"]["Problem"];
                 };
             };

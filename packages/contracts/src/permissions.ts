@@ -23,6 +23,8 @@ export const PERMISSIONS = {
   // starting a semester, and changing a window or an override once it has opened: Q6, Q10, Q11).
   'calendar.view': { description: 'See the academic calendar: sessions, periods, windows and which window applies' },
   'calendar.manage': { description: 'Set the academic calendar: sessions, periods, windows, overrides and their types', privileged: true },
+  // Spec 0049 Q20: the session rollover; confirming it and confirming the activation need step-up.
+  'calendar.rollover.run': { description: 'Run the session rollover: prepare the next session from the active one, check it and activate it', privileged: true },
   'settings.tenant.view': { description: 'View institution settings and who changed them' },
   'settings.tenant.manage': { description: 'Change institution settings', privileged: true, stepUp: true },
   'settings.registration.manage': {
@@ -166,8 +168,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'curriculum.version.publish',
     'curriculum.regulator.record',
     'curriculum.chain.manage',
-    // Spec 0049 Q21: the academic calendar.
+    // Spec 0049 Q21: the academic calendar; Q20: its rollover.
     'calendar.manage',
+    'calendar.rollover.run',
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',

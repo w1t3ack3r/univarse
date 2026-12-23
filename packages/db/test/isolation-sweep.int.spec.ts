@@ -184,6 +184,12 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     calendar_window_override: (await tx.calendarWindowOverride.create({ data: { tenantId, windowId: window.id, unitId: rootId, ...timesAndReason } })).id,
     calendar_window_change: (await tx.calendarWindowChange.create({ data: { tenantId, windowId: window.id, kind: 'CREATED', newOpensAt: window.opensAt, newClosesAt: window.closesAt, byId: userId } })).id,
   });
+  // Spec 0049 PR B: a dry run, and its operation.
+  const run = await tx.rolloverRun.create({ data: { tenantId, targetName: '2040/2041', targetSessionId: session.id, plan: {}, planDigest: '0'.repeat(64), startedById: userId } });
+  Object.assign(rows, {
+    rollover_run: run.id,
+    rollover_operation: (await tx.rolloverOperation.create({ data: { tenantId, runId: run.id, position: 10, key: 'prepare' } })).id,
+  });
   // Spec 0048: a draft curriculum with one of everything; a rule's course and an elective's group are the version's own.
   const curriculum = await tx.curriculumVersion.create({ data: { tenantId, programmeId: programme.id, label: '2025.1', cohort: '2025/2026', createdById: userId } });
   const inVersion = { tenantId, versionId: curriculum.id };
