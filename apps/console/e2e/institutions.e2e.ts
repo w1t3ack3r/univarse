@@ -74,11 +74,25 @@ test('an OWNER finds an institution, edits it, brands it, and revokes and grants
     await expect(page.getByRole('button', { name: 'Save the colour' })).toBeDisabled();
     await page.locator('#b-hex').fill('#1A3A6B');
     await expect(page.getByText(/Text on it will be white/)).toBeVisible();
+    // The institution read again after the save is held back, so the logo is picked before it arrives; it carries
+    // another short name, so the preview shows when it has.
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    const reread = (url: URL) => /\/api\/platform\/v1\/tenants\/[0-9a-f-]{36}$/.test(url.pathname);
+    await page.route(reread, async (route) => {
+      await held;
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...((await response.json()) as object), shortName: 'Arrived' } });
+    });
     await page.getByRole('button', { name: 'Save the colour' }).click();
     await expect(page.getByText('The colour is saved.')).toBeVisible();
 
     await page.getByLabel('Logo').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') });
     await expect(page.getByText(/SVG isn’t accepted/)).toBeVisible();
+    arrive();
+    await expect(page.getByRole('img', { name: 'Preview: Arrived on #1A3A6B' })).toBeVisible();
+    await expect(page.getByText(/SVG isn’t accepted/)).toBeVisible(); // the colour's arrival leaves the logo's field alone
+    await page.unroute(reread);
     await page.getByLabel('Logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByText('64 × 64 PNG, ready to save.', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'Save the logo' }).click();

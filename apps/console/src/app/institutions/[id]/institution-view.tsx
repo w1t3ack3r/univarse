@@ -182,7 +182,7 @@ export function InstitutionView() {
       ) : null}
       {t.status !== 'SUSPENDED' ? <SuspensionSection tenant={t} canSuspend={canSuspend} changing={changing} /> : null}
       {!leaving && t.status !== 'SUSPENDED' ? <OffboardingSection tenant={t} canOffboard={canOffboard} changing={changing} /> : null}
-      <BrandingSection key={`b${t.branding.primaryColor ?? ''}${t.branding.logoSha256 ?? ''}`} tenant={t} canEdit={canEdit} changing={changing} />
+      <BrandingSection key={`b${t.branding.logoSha256 ?? ''}`} tenant={t} canEdit={canEdit} changing={changing} />
 
       <section className="pc-section" aria-labelledby="t-keys">
         <h2 id="t-keys" className="pc-section__title">
