@@ -165,7 +165,7 @@ jobs:
 
   build-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75 # a green run takes 49 to 51 minutes (2026-12-15); at 55, a slow runner cancelled a green run
+    timeout-minutes: 100 # a green run takes 57 to 70 minutes (2026-12-23), and each slice adds journeys; the limit must never cancel a green run
     services:
       postgres:
         image: postgres:18
