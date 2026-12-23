@@ -413,6 +413,16 @@ The same catalogue language as Programmes (`catalogue.css`, `courses.css`): the 
 - **The unit page:** under Leadership and Staff, "Programmes" and "Courses" in the same plain rows, up to eight each, with a link to the list filtered to the unit.
 - **The course import:** the programme import's bridge and values to match, grouped as a course list reads (the course, who owns it, where it sits); a struck-through question card with two answers ("Yes, retired courses" in lime, "No, add them as any other" quiet); at the end, "Import another sheet from this file" naming the next sheet.
 
+### The Calendar (spec 0049 PR C)
+A session drawn as its year (Operate; the owner chose the year ribbon over a setup track and a printed-calendar list, after seeing all three drawn as screens). Registry first, on a desktop; everyone reads it.
+- **The ribbon (signature):** one white card over a month axis (the first of each month ticked; January carries its year on a second line, in deep 600; on a ribbon under 560px wide, single letters). Faint month gridlines on the off-white track. Today is a 2px deep line with a deep "Today" pill on the axis.
+- **Periods:** bands on their own row, semesters in sage, special periods in lime-wash on the rows below when they overlap a semester; a running semester carries a 2px deep inset. Each band says its name and days in words, the days ending in an ellipsis when they don't fit.
+- **Windows:** grouped by period (a heading with its days), then "Across the session". Each window is a lane: its name (600) and its dates and state in words in the label column, and a bar on the track. Upcoming is lime-wash with a 1.5px deep inset; open is deep green with off-white text and a lime dot; closed is sage with muted text. A bar too narrow for its words shows its colour alone (the label carries the words); its accessible name always says the window, its state, its dates and its overrides. The selected bar lifts with the raised shadow and a 2px deep ring, never lime; its overrides draw as 6px pill bars under it.
+- **The panel:** beside the ribbon from 1440px (sticky under the top bar), under it below that, the address carrying `?window=` and the page scrolling to it. The window's name, its state and period chips, its opening and closing in Lagos time, quiet actions (change its times, close it now, delete while upcoming), overrides as plain rows (scope, times, a state chip, the reason for the Registry), "Which times apply" in an off-white well with a programme finder and the answer in words (the times, what decided, and why the others didn't count), and History as a disclosure. With no window chosen, the panel lists the periods.
+- **On a phone** the axis and today line go: the bands stack full width and each window's bar becomes a 44px row under its label.
+- **The overview:** the active session's ribbon in a card, "Open now" and "Opening next" side by side, then the sessions (status chips: active lime-wash, draft outlined, completed and archived sage).
+- **Finders:** a search field whose results are 44px buttons that say whether they're chosen (`aria-pressed`, a 2px deep inset).
+
 ### Step-up Dialog
 Native dialog, max 440px, 22px corners, raised shadow, 24px padding; backdrop deep at 55%. Rises 16px and fades in over 280ms.
 

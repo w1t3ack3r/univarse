@@ -11,10 +11,12 @@ import { Coordinator, type Holder } from './Coordinator';
 import { Curricula } from './Curricula';
 import { Ladder } from './Ladder';
 import { ProgrammeActions } from './ProgrammeActions';
+import { ProgrammeWindows } from './ProgrammeWindows';
 import '../../worklist.css';
 import '../../staff/staff.css';
 import '../catalogue.css';
 import '../../curricula/curricula.css';
+import '../../calendar/calendar.css';
 
 export const metadata: Metadata = { title: 'Programme' };
 
@@ -78,6 +80,8 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
   if (found.status !== 200 || !found.data) notFound();
   const p = found.data;
   const manage = p.can.manage;
+  // Spec 0049 Q13: its windows this session, for anyone who reads the calendar (every role).
+  const windows = held('calendar.view') || (me.programmePermissions ?? []).includes('calendar.view') ? await serverGet((api) => api.GET('/api/v1/calendar/applies', { params: { query: { programmeId: p.id } } })) : null;
 
   const [history, accreditation, appointments, offices, settings, units, curricula] = await Promise.all([
     serverGet((api) => api.GET('/api/v1/programmes/{id}/history', { params: { path: { id } } })),
@@ -215,6 +219,15 @@ export default async function ProgrammePage({ params }: { params: Promise<{ id: 
                 canManage={accreditation.data.canManage}
                 regulators={accreditation.data.standings.map((s) => ({ key: s.regulator, name: s.name }))}
               />
+            </section>
+          ) : null}
+
+          {windows?.status === 200 && windows.data ? (
+            <section className="uv-card pcard" aria-labelledby="windows-title">
+              <h2 id="windows-title" className="pcard__title">
+                This session’s windows
+              </h2>
+              <ProgrammeWindows data={windows.data} />
             </section>
           ) : null}
 
