@@ -35,7 +35,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## PR C2 (2026-12-23)
 
-The rollover wizard in the same world: the dry run drawn as the new session's ribbon (still), the plan read before the confirmation, the workspace's step strip following the run, checks as ringed lines, and the pause leading to the new session's own page. C5 to C8 in spec 0049, for the owner's approval.
+The rollover wizard in the same world: the dry run drawn as the new session's ribbon (still), the plan read before the confirmation, the workspace's step strip following the run, checks as ringed lines, and the pause leading to the new session's own page. C5 to C8 in spec 0049, approved by the owner.
 
 ## Unresolved
 

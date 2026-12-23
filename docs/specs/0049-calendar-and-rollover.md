@@ -232,7 +232,7 @@ Errors are `calendar.*` codes (for example `calendar.session.name_invalid`, `cal
 
 C1 to C4 were approved by the owner on 2026-12-23.
 
-**PR C2, the rollover wizard and J2, for the owner's approval:**
+**PR C2, the rollover wizard and J2** (C5 to C8 approved by the owner on 2026-12-23):
 
 | # | Decision | Why |
 | --- | --- | --- |
