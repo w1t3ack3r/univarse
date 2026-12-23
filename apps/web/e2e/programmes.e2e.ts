@@ -241,6 +241,10 @@ test('[P2-S4] the Registrar sets up, imports and accredits programmes and appoin
   await expect(cPage.getByRole('heading', { name: 'Programmes', level: 1 })).toBeVisible();
   await expect(cPage.getByRole('heading', { name: 'Accreditation ending' })).toHaveCount(0);
   await expect(cPage.getByRole('link', { name: 'Add a programme' })).toHaveCount(0);
+  // The list is paged by name: other runs' programmes can push this one off the first page, so find it.
+  await cPage.getByLabel('Name or code').fill(tag);
+  await cPage.getByRole('button', { name: 'Find' }).click();
+  await expect(cPage).toHaveURL(`${DEMO}/workspace/programmes?q=${tag}`);
   await cPage.getByRole('link', { name, exact: true }).click();
   await expect(cPage.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(cPage.getByRole('heading', { name: 'Accreditation' })).toBeVisible();

@@ -3,7 +3,7 @@
 import { Button, Notice } from '@univarse/ui';
 import { TextAreaField, TextField } from '@univarse/ui/client';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { client, unwrap } from '@/lib/client-api';
 import { Frame, text, useAction, words } from '../../task';
 import { nextSession, sessionProblem, type Version } from '../words';
@@ -18,7 +18,16 @@ export function VersionActions({ v }: { v: Version }) {
   const router = useRouter();
   const [task, setTask] = useState<Task>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const { pending, error, run, setError } = useAction();
+  const { pending: sending, error, run, setError } = useAction();
+  // The form closes when the refreshed page is drawn, not before: until then the page would show the old version, and an
+  // action sent from it would carry that version's If-Match.
+  const [refreshing, startTransition] = useTransition();
+  const pending = sending || refreshing;
+  // A 412: someone changed the version first. The page is refreshed, so the message's "here are the latest values" is
+  // true and a retry carries the version as it is now.
+  useEffect(() => {
+    if (error?.code === 'precondition.failed') startTransition(() => router.refresh());
+  }, [error, router]);
   const key = useRef(crypto.randomUUID());
   const ifMatch = { 'If-Match': `"v${String(v.version)}"` };
   const open = (t: Task) => {
@@ -54,6 +63,7 @@ export function VersionActions({ v }: { v: Version }) {
 
       {task === 'details' ? (
         <Frame
+          key={v.version}
           title="Edit its details"
           lede="The label and the cohort say which students it’s for. The courses are edited below, one semester at a time."
           error={error}
@@ -76,8 +86,10 @@ export function VersionActions({ v }: { v: Version }) {
             if (Object.keys(body).length === 0) { setTask(null); return; }
             void run(() => unwrap(client.PATCH('/api/v1/curricula/{id}', { params: { path: { id: v.id }, header: ifMatch }, body }))).then((r) => {
               if (!r) return;
-              setTask(null);
-              router.refresh();
+              startTransition(() => {
+                setTask(null);
+                router.refresh();
+              });
             });
           }}
         >

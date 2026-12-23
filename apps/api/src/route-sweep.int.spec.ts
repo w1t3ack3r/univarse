@@ -1,6 +1,7 @@
 /**
  * Spec 0009 — the API route sweep (isolation layer 3). Every AC ID appears in a test name.
- * Tenant A = demo-uni, tenant B = test-poly, both seeded; markers are random per run.
+ * Tenant A = the sweep's own institution, made as the seed makes demo-uni and removed after the run (so its records never
+ * land in demo-uni); tenant B = test-poly, seeded. Markers are random per run.
  * Prereqs: `pnpm db:migrate && pnpm db:seed`, Valkey and Vault running, `pnpm --filter @univarse/api build`
  * (RS8 boots the compiled production build).
  */
@@ -19,6 +20,7 @@ import { loadConfig, type AppConfig } from './config/config.js';
 import { hashPassword } from './modules/identity/password.js';
 import { base32Decode } from './modules/identity/totp.js';
 import { codeIn, createHarness, HOSTS, PASSWORD, randomIp, type Harness, type InjectResult } from './testing/int-harness.js';
+import { makeSweepInstitution, removeSweepInstitutions, type SweepInstitution } from './testing/sweep-institution.js';
 import { enrolTestTotp, resetReplayGuard, totpCode } from './testing/mfa-helpers.js';
 import { FileScanWorker } from './modules/files/file-scan.worker.js';
 import { FileStorage } from './modules/files/file-storage.js';
@@ -38,7 +40,8 @@ import {
   type RouteKey,
 } from './testing/route-sweep.js';
 
-const A = HOSTS.demo;
+/** The sweep's own institution's host, set before anything runs. */
+let A: string = HOSTS.demo;
 const B = HOSTS.poly;
 const PAUSED = 'paused-uni.univarse.localhost';
 const run = randomBytes(3).toString('hex').toUpperCase();
@@ -52,6 +55,7 @@ let config: AppConfig;
 const fastifyRoutes = new Set<RouteKey>();
 let nestCount = 0;
 const tenant = { A: '', B: '' };
+let sweepA: SweepInstitution;
 let shardId = '';
 
 // ---------------------------------------------------------------------------------------------------
@@ -526,6 +530,90 @@ const ownCreate = (url: string, as: () => Promise<string> | string, body: () => 
     },
   }),
 });
+// Spec 0049: the calendar (Core). The sweep's own Registrar sets it. Each write makes the sessions and windows it consumes,
+// each session in a year of its own (sessions never overlap) far in the future, so every window there is upcoming. One
+// session spans today, for closing an open window.
+let calA: Person;
+const cal = { session: '', window: '', now: '', rollover: '', year: 2300 + randomInt(0, 300), n: 0 };
+const calSessionBody = () => {
+  const y = ++cal.year;
+  return { name: `${String(y)}/${String(y + 1)}`, startDay: `${String(y)}-09-01`, endDay: `${String(y + 1)}-08-31` };
+};
+const calSession = async () => {
+  const b = calSessionBody();
+  return { id: await made('/api/v1/calendar/sessions', calA.session, b), year: Number(b.name.slice(0, 4)) };
+};
+const calSemester = (s: { id: string; year: number }, number: 1 | 2 = 1) =>
+  made(`/api/v1/calendar/sessions/${s.id}/periods`, calA.session, {
+    typeKey: 'semester',
+    number,
+    name: number === 1 ? 'First Semester' : 'Second Semester',
+    ...(number === 1 ? { startDay: `${String(s.year)}-09-01`, endDay: `${String(s.year + 1)}-01-31` } : { startDay: `${String(s.year + 1)}-02-01`, endDay: `${String(s.year + 1)}-07-31` }),
+  });
+const calWindow = (s: { id: string; year: number }) => made(`/api/v1/calendar/sessions/${s.id}/windows`, calA.session, { typeKey: 'clearance', opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-20` });
+const calSchedule = async (id: string, version = 0) =>
+  expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/sessions/${id}/schedule`, cookie: calA.session, headers: { 'if-match': `"v${String(version)}"` } }), 200);
+/** A scheduled session with its first semester, activated (the session active before is completed). */
+const calActive = async () => {
+  const s = await calSession();
+  await calSemester(s);
+  await calSchedule(s.id);
+  expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/sessions/${s.id}/activate`, cookie: await calStepUp(), headers: { 'if-match': '"v1"' } }), 200);
+  return s;
+};
+/** One step-up reused while it's fresh: the step-up route is rate-limited, and the calendar's fixtures activate often. */
+let calSteppedAt = 0;
+const calStepUp = async (): Promise<string> => {
+  if (Date.now() - calSteppedAt > 120_000) {
+    await stepUp(calA);
+    calSteppedAt = Date.now();
+  }
+  return calA.session;
+};
+const lagosDayNow = (n: number) => lagosToday(new Date(Date.now() + n * 86_400_000));
+/** A custom calendar write: `make` sets up what it consumes, `req` builds the request, `after` is what it answers with. */
+const calWrite = (
+  method: Method,
+  skeleton: (id: string) => string,
+  make: () => Promise<{ url: string; headers?: Record<string, string>; body?: object; stepUp?: true }>,
+  status: number,
+  after: object,
+  skeletonBody?: object,
+): Decl => ({
+  auth: 'session',
+  classes: [],
+  ...(skeletonBody ? { strictBody: true } : {}),
+  skeleton: (cookie) => ({ method, host: A, url: skeleton(randomUUID()), ...(cookie ? { cookie } : {}), ...(skeletonBody ? { body: skeletonBody } : {}), headers: { 'if-match': '"v0"', 'idempotency-key': randomUUID() } }),
+  prepare: async () => {
+    const m = await make();
+    return {
+      req: { method, host: A, url: m.url, cookie: m.stepUp ? await calStepUp() : calA.session, ...(m.body ? { body: m.body } : {}), headers: { ...(m.headers ?? {}) } },
+      verify: (r) => {
+        expectStatus(r, status);
+        if (status !== 204) expect(json(r)).toMatchObject(after);
+      },
+    };
+  },
+});
+// Spec 0049 PR B: the rollover. An institution has one open run, so each write first ends any left open, as the tables'
+// owner may (a run that's running fails: no worker runs here). Each dry run moves to a session of the sweep's own, a draft
+// later than any active one.
+const OPEN_RUNS = ['CONFIRMED', 'RUNNING', 'AWAITING_ACTIVATION', 'PARTIAL'] as const;
+const rollClear = async () => {
+  for (const r of await db('A').rolloverRun.findMany({ where: { status: { in: [...OPEN_RUNS] } }, select: { id: true, status: true } }))
+    await db('A').rolloverRun.update({ where: { id: r.id }, data: r.status === 'RUNNING' ? { status: 'FAILED', failure: 'calendar.rollover.operation_failed', endedAt: new Date() } : { status: 'CANCELLED', failure: null, endedAt: new Date() } });
+};
+const rollTarget = async () => {
+  await rollClear();
+  const s = await calSession();
+  return { ...s, name: `${String(s.year)}/${String(s.year + 1)}` };
+};
+const rollDryRun = async (targetName?: string) => {
+  const name = targetName ?? (await rollTarget()).name;
+  const r = await send({ method: 'POST', host: A, url: '/api/v1/calendar/rollover', cookie: calA.session, body: { targetName: name }, headers: { 'idempotency-key': randomUUID() } });
+  expectStatus(r, 201);
+  return json(r) as { id: string; planDigest: string; version: number };
+};
 // Spec 0048: curricula, Academics'. An HOD of the sweep's own department prepares them; the marker version is published
 // (by the tables' owner, as PR B's publishing will) so the Registrar, who only reads published ones, sees it. B's marker is
 // written directly: B has no Academics.
@@ -674,7 +762,7 @@ const DECLS: Record<RouteKey, Decl> = {
       req: { method: 'GET', host: A, url: '/api/v1/tenant/public-profile' },
       verify: (r) => {
         expectStatus(r, 200);
-        expect(json(r)).toMatchObject({ slug: 'demo-uni' });
+        expect(json(r)).toMatchObject({ slug: sweepA.slug });
       },
     }),
   },
@@ -2501,6 +2589,28 @@ const DECLS: Record<RouteKey, Decl> = {
   'POST /api/v1/curricula/:id/submit': { ...ownWrite('POST', 'curricula/:id/submit', readyCurriculum, () => curA.session, null, { status: 'IN_REVIEW' }, '"v1"'), academics: true },
   'POST /api/v1/curricula/:id/withdraw': { ...ownWrite('POST', 'curricula/:id/withdraw', submittedCurriculum, () => curA.session, null, { status: 'DRAFT' }, '"v2"'), academics: true },
   'POST /api/v1/curricula/:id/approve': { ...ownWrite('POST', 'curricula/:id/approve', submittedCurriculum, holderSession, {}, { status: 'IN_REVIEW' }, '"v2"'), academics: true },
+  // Spec 0048 D2a: a document on a stage's decision, read by the HOD who decided it with that document.
+  'GET /api/v1/curricula/:id/documents/:fileId': {
+    academics: true,
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: `/api/v1/curricula/${randomUUID()}/documents/${randomUUID()}`, ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const id = await submittedCurriculum();
+      const holder = review.holder;
+      if (!holder) throw new Error('the review holder is set up in beforeAll');
+      const file = await uploadFile(holder, `minutes-${randomBytes(3).toString('hex')}.pdf`);
+      expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/curricula/${id}/approve`, cookie: await holderSession(), body: { documents: [file] }, headers: { 'if-match': '"v2"' } }), 200);
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/curricula/${id}/documents/${file}`, cookie: holder.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(r.headers['content-type']).toBe('application/pdf');
+          expect(r.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+        },
+      };
+    },
+  },
   'POST /api/v1/curricula/:id/return': { ...ownWrite('POST', 'curricula/:id/return', submittedCurriculum, holderSession, { comment: 'Correct it' }, { status: 'RETURNED' }, '"v2"'), academics: true },
   'POST /api/v1/curricula/:id/reject': { ...ownWrite('POST', 'curricula/:id/reject', submittedCurriculum, holderSession, { comment: 'Not this one' }, { status: 'REJECTED' }, '"v2"'), academics: true },
   'POST /api/v1/curricula/:id/publish': { ...ownWrite('POST', 'curricula/:id/publish', approvedCurriculum, catSession, null, { status: 'PUBLISHED' }, '"v1"'), academics: true },
@@ -2588,6 +2698,101 @@ const DECLS: Record<RouteKey, Decl> = {
     },
   },
 
+  // Spec 0049: the calendar (Core).
+  'GET /api/v1/calendar': ownRead(() => '/api/v1/calendar', '/api/v1/calendar', () => ({})),
+  'GET /api/v1/calendar/types': { ...ownRead(() => '/api/v1/calendar/types', '/api/v1/calendar/types', () => ({ canManage: true })) },
+  'PUT /api/v1/calendar/period-types/:key': calWrite('PUT', () => '/api/v1/calendar/period-types/sweep_none', () => Promise.resolve({ url: `/api/v1/calendar/period-types/sweep_${run.toLowerCase()}_${String(++cal.n)}`, headers: { 'if-match': '"v0"' }, body: { name: 'Sweep leave', status: 'ACTIVE' } }), 200, { special: true }, { name: 'x', status: 'ACTIVE' }),
+  'PUT /api/v1/calendar/window-types/:key': calWrite('PUT', () => '/api/v1/calendar/window-types/sweep_none', () => Promise.resolve({ url: `/api/v1/calendar/window-types/sweep_${run.toLowerCase()}_${String(++cal.n)}`, headers: { 'if-match': '"v0"' }, body: { name: 'Sweep window', status: 'ACTIVE' } }), 200, { needsPeriod: null }, { name: 'x', status: 'ACTIVE' }),
+  'GET /api/v1/calendar/sessions': ownRead(() => '/api/v1/calendar/sessions', '/api/v1/calendar/sessions', () => ({ canManage: true })),
+  'POST /api/v1/calendar/sessions': ownCreate('/api/v1/calendar/sessions', () => calA.session, calSessionBody, { name: '2900/2901', startDay: '2900-09-01', endDay: '2901-08-31' }, { status: 'DRAFT' }),
+  'GET /api/v1/calendar/sessions/:id': ownRead(() => `/api/v1/calendar/sessions/${cal.session}`, '/api/v1/calendar/sessions/:id', () => ({ id: cal.session })),
+  'PATCH /api/v1/calendar/sessions/:id': calWrite('PATCH', (id) => `/api/v1/calendar/sessions/${id}`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/sessions/${s.id}`, headers: { 'if-match': '"v0"' }, body: { endDay: `${String(s.year + 1)}-08-30` } };
+  }, 200, { status: 'DRAFT' }, { endDay: '2901-08-30' }),
+  'DELETE /api/v1/calendar/sessions/:id': calWrite('DELETE', (id) => `/api/v1/calendar/sessions/${id}`, async () => ({ url: `/api/v1/calendar/sessions/${(await calSession()).id}`, headers: { 'if-match': '"v0"' } }), 204, {}),
+  'POST /api/v1/calendar/sessions/:id/schedule': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/schedule`, async () => ({ url: `/api/v1/calendar/sessions/${(await calSession()).id}/schedule`, headers: { 'if-match': '"v0"' } }), 200, { status: 'SCHEDULED' }),
+  'POST /api/v1/calendar/sessions/:id/activate': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/activate`, async () => {
+    const s = await calSession();
+    await calSemester(s);
+    await calSchedule(s.id);
+    return { url: `/api/v1/calendar/sessions/${s.id}/activate`, headers: { 'if-match': '"v1"' }, stepUp: true };
+  }, 200, { status: 'ACTIVE' }),
+  'POST /api/v1/calendar/sessions/:id/archive': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/archive`, async () => {
+    const done = await calActive();
+    await calActive(); // completes `done`
+    const v = (await db('A').academicSession.findUniqueOrThrow({ where: { id: done.id }, select: { version: true } })).version;
+    return { url: `/api/v1/calendar/sessions/${done.id}/archive`, headers: { 'if-match': `"v${String(v)}"` } };
+  }, 200, { status: 'ARCHIVED' }),
+  'POST /api/v1/calendar/sessions/:id/periods': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/periods`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/sessions/${s.id}/periods`, body: { typeKey: 'semester', number: 1, name: 'First Semester', startDay: `${String(s.year)}-09-01`, endDay: `${String(s.year + 1)}-01-31` } };
+  }, 201, { number: 1, status: 'SCHEDULED' }, { typeKey: 'semester', number: 1, name: 'x', startDay: '2900-09-01', endDay: '2901-01-31' }),
+  'PATCH /api/v1/calendar/periods/:id': calWrite('PATCH', (id) => `/api/v1/calendar/periods/${id}`, async () => ({ url: `/api/v1/calendar/periods/${await calSemester(await calSession())}`, headers: { 'if-match': '"v0"' }, body: { name: 'Harmattan Semester' } }), 200, { name: 'Harmattan Semester' }, { name: 'x' }),
+  'DELETE /api/v1/calendar/periods/:id': calWrite('DELETE', (id) => `/api/v1/calendar/periods/${id}`, async () => ({ url: `/api/v1/calendar/periods/${await calSemester(await calSession())}`, headers: { 'if-match': '"v0"' } }), 204, {}),
+  'POST /api/v1/calendar/periods/:id/start': calWrite('POST', (id) => `/api/v1/calendar/periods/${id}/start`, async () => {
+    const s = await calSession();
+    await calSemester(s, 1);
+    const second = await calSemester(s, 2);
+    await calSchedule(s.id);
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/sessions/${s.id}/activate`, cookie: await calStepUp(), headers: { 'if-match': '"v1"' } }), 200);
+    return { url: `/api/v1/calendar/periods/${second}/start`, headers: { 'if-match': '"v0"' }, stepUp: true };
+  }, 200, { number: 2, status: 'ACTIVE' }),
+  'POST /api/v1/calendar/sessions/:id/windows': calWrite('POST', (id) => `/api/v1/calendar/sessions/${id}/windows`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/sessions/${s.id}/windows`, headers: { 'idempotency-key': randomUUID() }, body: { typeKey: 'clearance', opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-20` } };
+  }, 201, { typeKey: 'clearance', state: 'UPCOMING' }, { typeKey: 'clearance', opensOn: '2900-10-01', closesOn: '2900-10-20' }),
+  'GET /api/v1/calendar/windows/:id': ownRead(() => `/api/v1/calendar/windows/${cal.window}`, '/api/v1/calendar/windows/:id', () => ({ id: cal.window, canManage: true })),
+  'PATCH /api/v1/calendar/windows/:id': calWrite('PATCH', (id) => `/api/v1/calendar/windows/${id}`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/windows/${await calWindow(s)}`, headers: { 'if-match': '"v0"' }, body: { closesOn: `${String(s.year)}-10-25` } };
+  }, 200, { state: 'UPCOMING' }, { closesOn: '2900-10-25' }),
+  'DELETE /api/v1/calendar/windows/:id': calWrite('DELETE', (id) => `/api/v1/calendar/windows/${id}`, async () => ({ url: `/api/v1/calendar/windows/${await calWindow(await calSession())}`, headers: { 'if-match': '"v0"' } }), 204, {}),
+  'POST /api/v1/calendar/windows/:id/close': calWrite('POST', (id) => `/api/v1/calendar/windows/${id}/close`, async () => {
+    // A window type of its own each time, in the session spanning today: open now, so it can be closed.
+    const key = `swclose_${run.toLowerCase()}_${String(++cal.n)}`;
+    expectStatus(await send({ method: 'PUT', host: A, url: `/api/v1/calendar/window-types/${key}`, cookie: calA.session, body: { name: 'Sweep close', status: 'ACTIVE' }, headers: { 'if-match': '"v0"' } }), 200);
+    const id = await made(`/api/v1/calendar/sessions/${cal.now}/windows`, calA.session, { typeKey: key, opensOn: lagosDayNow(-1), closesOn: lagosDayNow(5) });
+    return { url: `/api/v1/calendar/windows/${id}/close`, headers: { 'if-match': '"v0"' }, body: { reason: 'Closed by the sweep' }, stepUp: true };
+  }, 200, { state: 'CLOSED' }, { reason: 'x' }),
+  'POST /api/v1/calendar/windows/:id/overrides': calWrite('POST', (id) => `/api/v1/calendar/windows/${id}/overrides`, async () => {
+    const s = await calSession();
+    return { url: `/api/v1/calendar/windows/${await calWindow(s)}/overrides`, headers: { 'if-match': '"v0"' }, body: { unitId: org.sci, opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-22`, reason: 'Faculty request' } };
+  }, 200, { overrides: 1 }, { unitId: randomUUID(), opensOn: '2900-10-01', closesOn: '2900-10-22', reason: 'x' }),
+  'POST /api/v1/calendar/overrides/:id/remove': calWrite('POST', (id) => `/api/v1/calendar/overrides/${id}/remove`, async () => {
+    const s = await calSession();
+    const w = await calWindow(s);
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/windows/${w}/overrides`, cookie: calA.session, body: { unitId: org.sci, opensOn: `${String(s.year)}-10-01`, closesOn: `${String(s.year)}-10-22`, reason: 'Faculty request' }, headers: { 'if-match': '"v0"' } }), 200);
+    const o = (await db('A').calendarWindowOverride.findFirstOrThrow({ where: { windowId: w }, select: { id: true } })).id;
+    return { url: `/api/v1/calendar/overrides/${o}/remove`, headers: { 'if-match': '"v1"' }, body: {} };
+  }, 200, { overrides: 0 }, {}),
+  'GET /api/v1/calendar/windows/:id/applies': ownRead(() => `/api/v1/calendar/windows/${cal.window}/applies?programmeId=${cat.programme}`, '/api/v1/calendar/windows/:id/applies', () => ({ decidedBy: { kind: 'WINDOW' } }), true),
+  'GET /api/v1/calendar/applies': ownRead(() => `/api/v1/calendar/applies?programmeId=${cat.programme}`, '/api/v1/calendar/applies', () => ({}), true),
+  // Spec 0049 PR B: the rollover.
+  'GET /api/v1/calendar/rollover': ownRead(() => '/api/v1/calendar/rollover', '/api/v1/calendar/rollover', () => ({})),
+  'POST /api/v1/calendar/rollover': ownCreate('/api/v1/calendar/rollover', () => calA.session, async () => ({ targetName: (await rollTarget()).name }), { targetName: '2900/2901' }, { status: 'DRY_RUN', operations: [{ key: 'prepare' }, { key: 'check' }, { key: 'activate' }] }),
+  'GET /api/v1/calendar/rollover/:id': ownRead(() => `/api/v1/calendar/rollover/${cal.rollover}`, '/api/v1/calendar/rollover/:id', () => ({ id: cal.rollover, status: 'DRY_RUN' })),
+  'POST /api/v1/calendar/rollover/:id/confirm': calWrite('POST', (id) => `/api/v1/calendar/rollover/${id}/confirm`, async () => {
+    const r = await rollDryRun();
+    return { url: `/api/v1/calendar/rollover/${r.id}/confirm`, headers: { 'idempotency-key': randomUUID() }, body: { planDigest: r.planDigest }, stepUp: true };
+  }, 200, { status: 'CONFIRMED' }, { planDigest: '0'.repeat(64) }),
+  'POST /api/v1/calendar/rollover/:id/activate': calWrite('POST', (id) => `/api/v1/calendar/rollover/${id}/activate`, async () => {
+    // A target with a semester, scheduled; the run confirmed, then moved to its pause as the worker would (no worker here).
+    const t = await rollTarget();
+    await calSemester(t);
+    await calSchedule(t.id);
+    const r = await rollDryRun(t.name);
+    expectStatus(await send({ method: 'POST', host: A, url: `/api/v1/calendar/rollover/${r.id}/confirm`, cookie: await calStepUp(), body: { planDigest: r.planDigest }, headers: { 'idempotency-key': randomUUID() } }), 200);
+    await db('A').rolloverRun.update({ where: { id: r.id }, data: { status: 'RUNNING' } });
+    await db('A').rolloverRun.update({ where: { id: r.id }, data: { status: 'AWAITING_ACTIVATION', targetSessionId: t.id } });
+    const v = json(await send({ method: 'GET', host: A, url: `/api/v1/calendar/rollover/${r.id}`, cookie: calA.session })) as { version: number; activation: { digest: string } };
+    return { url: `/api/v1/calendar/rollover/${r.id}/activate`, headers: { 'if-match': `"v${String(v.version)}"` }, body: { planDigest: v.activation.digest }, stepUp: true };
+  }, 200, { status: 'RUNNING' }, { planDigest: '0'.repeat(64) }),
+  'POST /api/v1/calendar/rollover/:id/cancel': calWrite('POST', (id) => `/api/v1/calendar/rollover/${id}/cancel`, async () => {
+    const r = await rollDryRun();
+    return { url: `/api/v1/calendar/rollover/${r.id}/cancel`, headers: { 'if-match': `"v${String(r.version)}"` } };
+  }, 200, { status: 'CANCELLED' }),
+
   // Synthetic negative controls (RS8). Registered only in this test app.
   'GET /api/v1/__test/leaky-user/:id': { auth: 'session', classes: ['resource'], control: true },
   'GET /api/v1/__test/leaky-users': { auth: 'session', classes: ['collection'], control: true },
@@ -2602,7 +2807,11 @@ const count = (k: string) => (coverage[k] = (coverage[k] ?? 0) + 1);
 
 // ---------------------------------------------------------------------------------------------------
 beforeAll(async () => {
-  h = await createHarness();
+  // A stopped run's institution goes first, then this run's is made.
+  await removeSweepInstitutions();
+  sweepA = await makeSweepInstitution();
+  A = sweepA.host;
+  h = await createHarness({ demoId: sweepA.id });
   tenant.A = h.tenants.demo;
   tenant.B = h.tenants.poly;
   shardId = (await h.platform.tenant.findUniqueOrThrow({ where: { id: tenant.A } })).shardId;
@@ -2677,6 +2886,17 @@ beforeAll(async () => {
   cat.bsc = (await db('A').qualification.findUniqueOrThrow(keyed('A', 'bsc'))).id;
   cat.utme = (await db('A').entryMode.findUniqueOrThrow(keyed('A', 'utme'))).id;
   cat.programme = await sweepProgramme();
+  // Spec 0049: the calendar's Registrar, a session and window of its own, and a session spanning today.
+  calA = await mfaPerson('A', 'REGISTRAR');
+  const calFixture = await calSession();
+  cal.session = calFixture.id;
+  cal.window = await calWindow(calFixture);
+  {
+    const [y = 2026, m = 1] = lagosToday(new Date()).split('-').map(Number);
+    const first = m >= 9 ? y : y - 1;
+    cal.now = await made('/api/v1/calendar/sessions', calA.session, { name: `${String(first)}/${String(first + 1)}`, startDay: `${String(first)}-09-01`, endDay: `${String(first + 1)}-08-31` });
+  }
+  cal.rollover = (await rollDryRun()).id;
   cat.record = await sweepRecord(cat.programme);
   // B's seeded school: its departments' owner, and an academic unit itself.
   const nd = (await db('B').qualification.findUniqueOrThrow(keyed('B', 'nd'))).id;
@@ -2736,57 +2956,63 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  // Each clean-up step runs even when one before it fails; the first failure is reported at the end. A's records go
+  // with its institution, removed last; B's are taken out one by one (test-poly is seeded and stays).
+  const failures: unknown[] = [];
+  const step = async (f: () => Promise<unknown>) => {
+    try {
+      await f();
+    } catch (err) {
+      failures.push(err);
+    }
+  };
   const setProduct = (tenantId: string, product: string, enabled: boolean) =>
     h.platform.tenantProduct.update({ where: { tenantId_product: { tenantId, product } }, data: { enabled } });
-  await setProduct(tenant.A, 'academics', false);
-  await setProduct(tenant.B, 'admissions', false);
-  await db('B').setting.deleteMany({ where: { key: 'registration.unitLimits' } });
+  await step(() => setProduct(tenant.B, 'admissions', false));
+  await step(() => db('B').setting.deleteMany({ where: { key: 'registration.unitLimits' } }));
   // Spec 0047: the sweep's programmes, with their records and history, and its list entries: the app deletes none of them.
-  for (const [t, name] of [['A', cat.name], ['B', cat.nameB]] as const) {
-    const mine = { name: { startsWith: name } };
-    const d = forTenant(tenantMigrator, tenant[t]);
-    const title = t === 'A' ? crs.title : crs.titleB;
-    // Spec 0048: curricula first (their entries name courses), by the tables' owner, which alone deletes a published one.
-    await d.curriculumVersion.deleteMany({ where: { programme: mine } });
-    await d.courseEquivalence.deleteMany({ where: { courses: { some: { course: { title } } } } });
-    await d.course.deleteMany({ where: { title } });
-    await d.programme.updateMany({ where: mine, data: { status: 'CLOSED' } });
-    await d.accreditationRecord.deleteMany({ where: { programme: mine } });
-    await d.programme.deleteMany({ where: mine });
-  }
-  const entries = { where: { key: { startsWith: `sweep_${run.toLowerCase()}_` } } };
-  const own = forTenant(tenantMigrator, tenant.A);
-  await own.teachingSubject.deleteMany(entries);
-  await own.qualification.deleteMany(entries);
-  await own.entryMode.deleteMany(entries);
-  await own.courseLevel.deleteMany(entries);
-  await own.courseTag.deleteMany(entries);
-  // Spec 0042 Q5: units are never deleted; the sweep's are archived (hidden from A's tree), as the migrator.
-  for (const parent of [org.parentA, org.parentB].filter(Boolean)) {
-    await forTenant(tenantMigrator, tenant.A).$executeRaw`
-      UPDATE org_unit SET state = 'ARCHIVED' WHERE path LIKE '%/' || ${parent} || '/%'`;
+  for (const [t, name] of [['B', cat.nameB]] as const) {
+    await step(async () => {
+      const mine = { name: { startsWith: name } };
+      const d = forTenant(tenantMigrator, tenant[t]);
+      const title = crs.titleB;
+      // Spec 0048: curricula first (their entries name courses), by the tables' owner, which alone deletes a published one.
+      await d.curriculumVersion.deleteMany({ where: { programme: mine } });
+      await d.courseEquivalence.deleteMany({ where: { courses: { some: { course: { title } } } } });
+      await d.course.deleteMany({ where: { title } });
+      await d.programme.updateMany({ where: mine, data: { status: 'CLOSED' } });
+      await d.accreditationRecord.deleteMany({ where: { programme: mine } });
+      await d.programme.deleteMany({ where: mine });
+    });
   }
   // Spec 0038: the sweep's exports and their archives.
-  const storage = app.get(FileStorage);
-  for (const t of ['A', 'B'] as const) {
-    for (const id of sweepExports) {
-      for (const key of await storage.listKeys(storage.exports, `tenants/${tenant[t]}/exports/${id}/`, 10)) await storage.remove(storage.exports, key);
+  await step(async () => {
+    const storage = app.get(FileStorage);
+    for (const t of ['A', 'B'] as const) {
+      for (const id of sweepExports) {
+        for (const key of await storage.listKeys(storage.exports, `tenants/${tenant[t]}/exports/${id}/`, 10)) await storage.remove(storage.exports, key);
+      }
+      await forTenant(tenantMigrator, tenant[t]).dataExport.deleteMany({ where: { id: { in: [...sweepExports] } } });
     }
-    await forTenant(tenantMigrator, tenant[t]).dataExport.deleteMany({ where: { id: { in: [...sweepExports] } } });
-  }
-  await tenantMigrator.$disconnect();
-  await migrator.platformNoticeDelivery.deleteMany({ where: { noticeId: { in: sweepNotices } } });
-  await migrator.platformNotice.deleteMany({ where: { id: { in: sweepNotices } } });
-  await migrator.platformUser.deleteMany({ where: { id: noticeAuthor } });
-  await migrator.$disconnect();
-  await app.close();
-  await h.close();
+  });
+  await step(() => tenantMigrator.$disconnect());
+  await step(async () => {
+    await migrator.platformNoticeDelivery.deleteMany({ where: { noticeId: { in: sweepNotices } } });
+    await migrator.platformNotice.deleteMany({ where: { id: { in: sweepNotices } } });
+    await migrator.platformUser.deleteMany({ where: { id: noticeAuthor } });
+  });
+  await step(() => migrator.$disconnect());
+  await step(() => app.close());
+  await step(() => h.close());
+  // A's institution and everything in it, as the migrator (the sweep's own; nothing else carries its prefix).
+  await step(removeSweepInstitutions);
   const realResources = real.filter(([, d]) => d.classes.includes('resource')).length;
   process.stdout.write(
     `\n[route-sweep] routes discovered: ${String(fastifyRoutes.size)} Fastify registrations ` +
       `(${String(nestCount)} declared in Nest) | real routes swept: ${String(real.length)} | coverage: ${JSON.stringify(coverage)} | ` +
       `real resource routes: ${realResources === 0 ? 'N/A: 0 routes' : String(realResources)} (plus 2 synthetic controls)\n`,
   );
+  if (failures.length > 0) throw failures[0];
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -2933,10 +3159,37 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'POST /api/v1/curricula/:id/submit': { role: 'HOD', headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/withdraw': { role: 'HOD', headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/approve': { role: 'HOD', stepUp: true, body: {}, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/curricula/:id/documents/:fileId': { role: 'HOD' },
     'POST /api/v1/curricula/:id/return': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/reject': { role: 'HOD', stepUp: true, body: { comment: 'x' }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/publish': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/curricula/:id/regulator-decisions': { role: 'REGISTRAR', body: { regulator: 'nuc', outcome: 'APPROVED', decidedOn: '2026-01-15' } },
+    // Spec 0049: the calendar.
+    'PUT /api/v1/calendar/period-types/:key': { role: 'REGISTRAR', body: { name: 'x', status: 'ACTIVE' }, headers: { 'if-match': '"v0"' } },
+    'PUT /api/v1/calendar/window-types/:key': { role: 'REGISTRAR', body: { name: 'x', status: 'ACTIVE' }, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/calendar/sessions/:id': { role: 'REGISTRAR' },
+    'PATCH /api/v1/calendar/sessions/:id': { role: 'REGISTRAR', body: { endDay: '2901-08-30' }, headers: { 'if-match': '"v0"' } },
+    'DELETE /api/v1/calendar/sessions/:id': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/schedule': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/activate': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/archive': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/periods': { role: 'REGISTRAR', body: { typeKey: 'semester', number: 1, name: 'x', startDay: '2900-09-01', endDay: '2901-01-31' } },
+    'PATCH /api/v1/calendar/periods/:id': { role: 'REGISTRAR', body: { name: 'x' }, headers: { 'if-match': '"v0"' } },
+    'DELETE /api/v1/calendar/periods/:id': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/periods/:id/start': { role: 'REGISTRAR', stepUp: true, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/sessions/:id/windows': { role: 'REGISTRAR', body: { typeKey: 'clearance', opensOn: '2900-10-01', closesOn: '2900-10-20' }, headers: { 'idempotency-key': randomUUID() } },
+    'GET /api/v1/calendar/windows/:id': { role: 'REGISTRAR' },
+    'PATCH /api/v1/calendar/windows/:id': { role: 'REGISTRAR', body: { closesOn: '2900-10-25' }, headers: { 'if-match': '"v0"' } },
+    'DELETE /api/v1/calendar/windows/:id': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/windows/:id/close': { role: 'REGISTRAR', stepUp: true, body: { reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/windows/:id/overrides': { role: 'REGISTRAR', body: { unitId: randomUUID(), opensOn: '2900-10-01', closesOn: '2900-10-22', reason: 'x' }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/overrides/:id/remove': { role: 'REGISTRAR', body: {}, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/calendar/windows/:id/applies': { role: 'REGISTRAR' },
+    // Spec 0049 PR B: the rollover.
+    'GET /api/v1/calendar/rollover/:id': { role: 'REGISTRAR' },
+    'POST /api/v1/calendar/rollover/:id/confirm': { role: 'REGISTRAR', stepUp: true, body: { planDigest: '0'.repeat(64) }, headers: { 'idempotency-key': randomUUID() } },
+    'POST /api/v1/calendar/rollover/:id/activate': { role: 'REGISTRAR', stepUp: true, body: { planDigest: '0'.repeat(64) }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/calendar/rollover/:id/cancel': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
   };
   const withParams = [...docOps].filter(([, op]) => (op.parameters ?? []).some((x) => x.in === 'path')).map(([k]) => k);
 
@@ -3044,7 +3297,7 @@ describe('[RS2] credentials by kind, exact answers', () => {
     }
     expect(accepted.sort()).toEqual([...RESTRICTED_ALLOWED].sort());
     count('RS2 restricted-session probes');
-  });
+  }, 120_000); // a fresh restricted session (an account and a real login, hashing included) for each route: it grows with them
 
   it('[RS2] the suspended tenant’s host answers 423 on every tenant route', async () => {
     for (const [route, d] of real) {
@@ -3062,7 +3315,7 @@ describe('[RS4] collections never cross', () => {
   it('[RS4] the public profile is the host’s own institution', async () => {
     const a = json(await send({ method: 'GET', host: A, url: '/api/v1/tenant/public-profile' }));
     const b = json(await send({ method: 'GET', host: B, url: '/api/v1/tenant/public-profile' }));
-    expect([a.slug, b.slug]).toEqual(['demo-uni', 'test-poly']);
+    expect([a.slug, b.slug]).toEqual([sweepA.slug, 'test-poly']);
     count('RS4 collection checks');
   });
 

@@ -2,6 +2,7 @@ import { Check, ChevronRight } from '@univarse/ui';
 import Link from 'next/link';
 import { appliesFrom, STATUSES, type VersionRow } from '../../curricula/words';
 import { NewCurriculum } from './NewCurriculum';
+import { NO_SESSIONS, type InstitutionSessions } from '../../calendar/sessions';
 
 const IN_PROGRESS = new Set(['DRAFT', 'IN_REVIEW', 'RETURNED', 'APPROVED']);
 
@@ -9,7 +10,7 @@ const IN_PROGRESS = new Set(['DRAFT', 'IN_REVIEW', 'RETURNED', 'APPROVED']);
  * Spec 0048 Q25: a programme's curricula — the one new students get now, those in progress, and the rest by cohort,
  * the newest first. Shown only when the API answers (Academics on, and the person may read curricula).
  */
-export function Curricula({ programmeId, rows, more, canStart }: { programmeId: string; rows: readonly VersionRow[]; more: boolean; canStart: boolean }) {
+export function Curricula({ programmeId, rows, more, canStart, own = NO_SESSIONS }: { programmeId: string; rows: readonly VersionRow[]; more: boolean; canStart: boolean; own?: InstitutionSessions }) {
   const current = rows.find((r) => r.current) ?? null;
   const inProgress = rows.filter((r) => IN_PROGRESS.has(r.status));
   const earlier = rows.filter((r) => !r.current && !IN_PROGRESS.has(r.status));
@@ -58,7 +59,7 @@ export function Curricula({ programmeId, rows, more, canStart }: { programmeId: 
         </details>
       ) : null}
       {more ? <p className="plist__none">Only the latest 100 versions are listed.</p> : null}
-      {canStart ? <NewCurriculum programmeId={programmeId} versions={rows} /> : null}
+      {canStart ? <NewCurriculum programmeId={programmeId} versions={rows} own={own} /> : null}
     </section>
   );
 }

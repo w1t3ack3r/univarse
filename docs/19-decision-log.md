@@ -143,6 +143,7 @@ Alternatives considered: option — why not.
 **Consequences:** Overrides must be revisited on every framework upgrade and removed once the framework catches up. The NestJS 12 upgrade (ADR-013) will retire the fastify override. The audit gate can block unrelated PRs when a new advisory lands. That's intended: fix or explicitly document an exception with an expiry.
 
 **Override log:**
+- `vite >=7.3.8 <8` (2026-12-17, raised in #245 under Auto-fix; was `>=7.3.7 <8`, set in #83 for GHSA-587h-7wmj-h5pm): GHSA-p4f5-76q4-ffq7, critical, a network-exposed Vite dev server allows remote code execution (7.0.0 to 7.3.7, fixed in 7.3.8, published 2026-11-09). It reaches us only through test tooling (`apps/api → unplugin-swc → unplugin → vite`, and vitest), never a deployed image, and we never run Vite's dev server; the gate failed #245, as intended. 7.3.8 has the same dependencies as 7.3.7. Unit suites passed on it (API 500, web 80, domain 550, api-client 17). **Remove** with the vite override once vitest and unplugin-swc require a patched Vite;
 - `semver >=6.3.2 <7` for `semver@>=6.0.0 <6.3.2`, and `semver >=7.8.6 <8` for `semver@>=7.0.0 <7.8.6` (2026-12-16, owner decision): CVE-2026-137201 (GHSA-rfgr-cjwv-66j6), moderate, a ReDoS in parsing a version range (fixed in 6.3.2 and 7.8.6, both published 2026-11-02). It reaches us only through dependencies (among them bullmq, sharp and the build and test tooling), which parse their own ranges; nothing of ours passes an untrusted range to it. osv-scanner's gate (spec 0024) blocked every branch the day it was published. Remove the overrides once the dependencies ship the fixed versions themselves.
 - `effect >=3.22.1 <4` for `effect@>=3.0.0 <3.22.1` (2026-11-22, owner decision): CVE-2026-121707, high, a ReDoS in `Schema.TemplateLiteral`'s compiled regex (fixed in 3.22.1). It came in through the Prisma CLI (`@prisma/client` 7.10.0 → `prisma` → `@prisma/config`, which pins `effect` 3.20.0 exactly) and shipped in the api and migrate images, where only Prisma's own config loading uses it, never request input. Every 7.x release still pins 3.20.0 and Prisma 8 is a release candidate, so the override takes 3.22.4, the same major. It stopped the S7 PR D release's image gate. Prisma generate, the migrations, the offboarding and purge integration suites and the API's unit suite pass on it. **Remove** once `@prisma/config` requires ≥ 3.22.1.
 - `fastify 5.12.7` (2026-10-23, owner decision): was 5.12.5. GHSA low, a header-validation bypass through case-sensitive `propertyNames` (5.12.2–5.12.5, fixed in 5.12.6). Not reachable in our code (requests are validated by zod in the handlers, never by Fastify route schemas), but 5.12.7 is what NestJS 12 (12.2.0) ships, which is this ADR's rule. `@nestjs/platform-fastify` 11.2.7 still pins 5.11.3, so the override stays until the NestJS 12 upgrade (ADR-013) retires it. `pnpm audit` is clean at every level after it.
@@ -733,3 +734,25 @@ Alternatives considered: option — why not.
 **Alternatives considered:**
 - **Keep both in Academics and require it for Admissions and Bursary:** that ends the products' independence.
 - **Copy programmes into each product:** several versions of one fact.
+
+## ADR-042 — A tenant client is models only; raw SQL and transactions go through `withTenantTx`
+**Status:** Accepted (2026-12-17), the owner's decision. Refines ADR-004 (forced RLS) and ADR-014 (explicit tenant context), and invariant 1 (tenant isolation); RLS stays the enforcement.
+
+**Context:**
+- `forTenant` sets `app.tenant_id` for each model operation, in a transaction of its own. Raw SQL (`$queryRaw`, `$executeRaw` and their unsafe forms) on that client didn't get it, nor did `$transaction`.
+- Forced RLS made both **fail closed:** no row of another institution is ever exposed. But they **failed silently:** a raw read returned nothing and a raw write changed nothing, with no error. The route sweep's clean-up archived nothing this way for weeks, and local demo-uni filled with about 2,000 of its units.
+- Measured as the app role (2026-12-17): inside `forTenant(...).$transaction(...)` the tenant was unset, raw SQL saw nothing, and model calls still worked, each in its own separate transaction. So the "transaction" wasn't atomic: a failure wouldn't roll back the writes before it.
+- At scale, silent non-action is the danger: an erasure that never erases, a report or billing count of zero, a backfill that "succeeds". The tempting fixes are worse: setting the tenant for the session leaks it to the next request on a pooled connection, and running as the superuser bypasses RLS altogether. A comment wasn't enough to prevent either.
+
+**Decision:**
+- **`forTenant` returns a `TenantClient`: models only.** Its type leaves out `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`, `$executeRawUnsafe` and `$transaction`, so using them doesn't compile. Calling them anyway (a cast) throws `TenantClientMisuse`: the client's own Prisma extension refuses them (query hooks for raw SQL, a client override for `$transaction`), so the client never passes through a wrapper the session-SQL analyzer can't follow.
+- **`withTenantTx` is the route for raw SQL and multi-statement work.** It sets the tenant with `set_config('app.tenant_id', …, true)`, transaction-local, inside the same transaction, before the callback.
+- These are guardrails against code that silently does nothing; **RLS remains the security boundary.**
+
+**Consequences:**
+- The type change caught the one existing misuse (the route sweep's archive), now done through the model API.
+- Tests:
+  - `packages/db/src/tenant.spec.ts`: compile-time refusals (`@ts-expect-error`, checked by `pnpm typecheck`), and runtime refusals.
+  - `packages/db/test/tenant-client.int.spec.ts`, as the app role: `withTenantTx` raw SQL sees its tenant and only its tenant; the setting doesn't outlive the transaction; another tenant's rows can't be read, inserted or changed; without a tenant, nothing is seen or changed.
+  - All three guarantees are mutation-checked.
+- A future need for raw SQL inside a model-only flow means `withTenantTx`, not a cast.

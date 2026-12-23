@@ -6,6 +6,7 @@ import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
 import { appliesFrom, STATUSES } from '../words';
 import { ChangesSection } from './Changes';
+import { Review } from './Review';
 import { Contents } from './Contents';
 import { VersionActions } from './VersionActions';
 import '../../worklist.css';
@@ -121,6 +122,8 @@ export default async function CurriculumPage({ params }: { params: Promise<{ id:
           ) : null}
         </section>
       ) : null}
+
+      <Review v={v} />
 
       <Contents v={v} span={span} />
 

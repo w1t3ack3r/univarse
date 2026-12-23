@@ -203,7 +203,7 @@ No new rows. **T42 (a bulk import becomes the attack)** takes effect here:
     - the top-bar token.
 
     E2E on desktop and phone with axe, using a levels-layout XLSX and a list-layout CSV built by the test.
-12. **Locally, not in CI:** the pilot set's structure sheet imports into a fresh institution as its answer key says (4 faculties, 20 departments with one uncoded, General Studies as a directorate and Entrepreneurship as a centre under the institution; the note row skipped). The result is reported in the PR.
+12. **Met locally on 2026-12-17** (counts only): 4 faculties, 20 departments (one uncoded), General Studies a directorate and Entrepreneurship a centre, the note rows skipped. **Locally, not in CI:** the pilot set's structure sheet imports into a fresh institution as its answer key says (4 faculties, 20 departments with one uncoded, General Studies as a directorate and Entrepreneurship as a centre under the institution; the note row skipped). The result is reported in the PR.
 13. Released, deployed and checked on the stack by the owner: in `demo-uni`, import a small structure sheet in the levels layout; see the preview, commit, and find the units on the Structure page; import the same file again and see nothing new.
 
 ## The PRs
@@ -339,6 +339,8 @@ The curriculum importer is the first outside Core, and the first that makes one 
 - **the file beyond the rows checked:** an importer may read its sheet's rows above the header row and any other sheet's;
 - **a template without a mapping of its own:** a filled-in one is still mapped by the person;
 - **three more holds:** units that differ from the catalogue's, an asterisk's meaning, and elective bounds (`held.units`, `held.asterisk`, `held.electives`).
+
+**PR D2b** added which elective groups wait: `held.electiveGroups`, each level and period still without bounds with its courses and units, in the curriculum's order, present while some wait. It's kept in the import's `held` (JSON), so nothing in the schema changed, and the screen asks each one's bounds.
 
 ## The owner's steps
 

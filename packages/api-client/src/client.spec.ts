@@ -1,7 +1,7 @@
 // Spec 0011 OA8: the shared behaviour every call gets from the client, against a fake fetch.
 import type { SettingValue } from '@univarse/contracts';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { answer, ApiError, contentUrl, createApi, exportContentUrl, importerTemplateUrl, importReportUrl, logoUrl, unwrap, type paths } from './client.js';
+import { answer, ApiError, contentUrl, createApi, curriculumDocumentUrl, exportContentUrl, importerTemplateUrl, importReportUrl, logoUrl, unwrap, type paths } from './client.js';
 import { getSetting, putSetting, type SettingViewOf } from './settings.js';
 
 type Handler = (req: Request) => Response | Promise<Response>;
@@ -94,6 +94,14 @@ describe('[OA8] empty, binary, cookies and CSRF', () => {
     expect(importerTemplateUrl('org.units/../x')).toBeNull();
     expect(importReportUrl('0196f3a2-1b2c-7d3e-8f40-123456789abc')).toBe('/api/v1/imports/0196f3a2-1b2c-7d3e-8f40-123456789abc/report');
     expect(importReportUrl('0196f3a2-1b2c-7d3e-8f40-123456789abc/../x')).toBeNull();
+  });
+
+  it('[spec 0048 D2a] a curriculum decision’s document is a link built from its documented path; only two UUIDs make one', () => {
+    const v = '0196f3a2-1b2c-7d3e-8f40-123456789abc';
+    const f = '0196f3a2-1b2c-7d3e-8f40-cba987654321';
+    expect(curriculumDocumentUrl(v, f)).toBe(`/api/v1/curricula/${v}/documents/${f}`);
+    expect(curriculumDocumentUrl(v, '../x')).toBeNull();
+    expect(curriculumDocumentUrl('x', f)).toBeNull();
   });
 
   it('[spec 0033 Q11] the logo is a link under its hash; anything that is not a hash is left out', () => {

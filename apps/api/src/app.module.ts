@@ -51,13 +51,20 @@ import { CatalogueDirectory, ProgrammeClosing, ProgrammeDirectory } from './modu
 import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
 import { ProgrammesService } from './modules/catalogue/programmes.service.js';
 import { CatalogueSettingsService } from './modules/catalogue/settings.service.js';
+import { CalendarController } from './modules/calendar/calendar.controller.js';
+import { CalendarService } from './modules/calendar/calendar.service.js';
+import { CalendarDirectory } from './modules/calendar/calendar-directory.js';
+import { ActivateSession, CheckStructure, PrepareSession, RolloverOperations } from './modules/calendar/rollover-operations.js';
+import { RolloverPlanner } from './modules/calendar/rollover-planner.js';
+import { RolloverController } from './modules/calendar/rollover.controller.js';
+import { RolloverService } from './modules/calendar/rollover.service.js';
+import { CurriculumDirectory } from './modules/curriculum/curriculum-directory.js';
 import { CurriculaController } from './modules/curriculum/curricula.controller.js';
 import { CurriculaService } from './modules/curriculum/curricula.service.js';
 import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js';
 import { ReviewReader } from './modules/curriculum/review-reader.js';
 import { CurriculumReviewService } from './modules/curriculum/review.service.js';
 import { StageHolderDirectory } from './modules/curriculum/stage-holders.js';
-import { InstitutionProfileReader } from './modules/profiles/profile-reader.js';
 import { UnitUses } from './modules/org/unit-uses.js';
 import { StaffAuthority } from './modules/staff/authority.js';
 import { StaffCatalogueService } from './modules/staff/catalogue.service.js';
@@ -108,6 +115,8 @@ export const API_CONTROLLERS = [
   CatalogueController,
   CoursesController,
   CurriculaController,
+  CalendarController,
+  RolloverController,
 ] as const;
 
 export interface AppOverrides {
@@ -193,8 +202,18 @@ export class AppModule {
         CoursesService,
         EquivalencesService,
         CatalogueDirectory,
-        InstitutionProfileReader,
         CurriculaService,
+        // Spec 0049: the academic calendar (Core).
+        CalendarService,
+        CalendarDirectory,
+        // Spec 0049 PR B: the rollover; its operations register in order (Q15).
+        CurriculumDirectory,
+        RolloverPlanner,
+        RolloverOperations,
+        PrepareSession,
+        CheckStructure,
+        ActivateSession,
+        RolloverService,
         StageHolderDirectory,
         ReviewReader,
         // Spec 0048 PR C: the curriculum importer (Academics), registered with the engine.

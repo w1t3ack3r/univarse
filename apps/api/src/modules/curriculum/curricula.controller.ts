@@ -11,6 +11,7 @@ import { CurrentTenant } from '../../shared/tenancy/tenant.guard.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
 import { CurrentActor, RequirePermission, RequireScopedPermission } from '../identity/access.guard.js';
 import type { Actor } from '../identity/actor.js';
+import { contentDisposition } from '../files/file-types.js';
 import { Product } from '../products/product.guard.js';
 import { ProblemError } from '../../shared/errors/problem.js';
 import { z } from 'zod';
@@ -170,6 +171,23 @@ export class CurriculaController {
     const view = await this.review.recordRegulator(tenant, actor, id, parsed, meta(req));
     void reply.status(201);
     return view;
+  }
+
+  /** Spec 0048 D2a (B1): a document on one of the version's decisions; the global hook adds nosniff, the sandboxed CSP and no-store. */
+  @Contract(CurriculumOps.getCurriculumDocument)
+  @Get('curricula/:id/documents/:fileId')
+  @RequireScopedPermission('curriculum.version.view')
+  async document(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const file = await this.review.document(tenant, actor, id, fileId, meta(req));
+    void reply.header('content-type', file.type).header('content-length', String(file.bytes.length)).header('content-disposition', contentDisposition(file.name));
+    return file.bytes;
   }
 
   @Contract(CurriculumOps.getCurriculumChain)

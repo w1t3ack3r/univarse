@@ -39,7 +39,18 @@ const TENANT_TABLES = [
   'staff_grade',
   'employment_type',
   'employment_status',
-  // Spec 0048: curricula, before the courses and programmes they name; the chain.
+  // Spec 0049: the calendar, before the units and programmes its overrides name; the rollover's runs and the history first.
+  'rollover_operation',
+  'rollover_run',
+  'calendar_window_change',
+  'calendar_window_override',
+  'calendar_window',
+  'academic_period',
+  'academic_session',
+  'calendar_window_type',
+  'calendar_period_type',
+  // Spec 0048: curricula, before the courses and programmes they name; the chain. Documents first: they hold files.
+  'curriculum_document',
   'curriculum_decision',
   'curriculum_submission',
   'curriculum_regulator_decision',
@@ -98,11 +109,11 @@ export interface CleanupUrls {
 /**
  * Removes the test institutions whose slug starts with `prefix`. A prefix is required and must look like a test's
  * (`e2e-`, `prov-`, `susp-`, `exp-`, `plc-`, `ded-`, `prof-`, `org-`, `imp-`, `stf-`, `sim-`, `cat-`, `crs-`,
- * `key-`, `iso-`, `cache-`, `bk-`, `cur-`), or be a test drill's whole slug, whose year is in the 9000s: nothing else is ever pruned, a
+ * `key-`, `iso-`, `cache-`, `bk-`, `cur-`, `swp-`: the route sweep's own), or be a test drill's whole slug, whose year is in the 9000s: nothing else is ever pruned, a
  * drill someone ran least of all. Returns how many were removed.
  */
 export async function pruneTestTenants(urls: CleanupUrls, prefix: string): Promise<number> {
-  if (!/^((e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf|sim|cat|crs|key|iso|cache|bk|cur)-[a-z0-9-]*|shred-drill-9\d{7})$/.test(prefix))
+  if (!/^((e2e|prov|susp|ntc|inc|exp|prg|plc|ded|prof|org|imp|stf|sim|cat|crs|key|iso|cache|bk|cur|swp)-[a-z0-9-]*|shred-drill-9\d{7})$/.test(prefix))
     throw new Error(`refusing to prune tenants by the prefix "${prefix}"`);
   if (!urls.platformMigratorUrl || !urls.tenantMigratorUrl) return 0;
   const platform = createPlatformClient(urls.platformMigratorUrl);

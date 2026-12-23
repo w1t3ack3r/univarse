@@ -42,7 +42,12 @@ import { PolicyService } from './modules/identity/policy.js';
 import { CoursesImporter } from './modules/catalogue/courses.importer.js';
 import { CatalogueDirectory } from './modules/catalogue/programme-directory.js';
 import { CurriculumImporter } from './modules/curriculum/curriculum.importer.js';
-import { InstitutionProfileReader } from './modules/profiles/profile-reader.js';
+import { CalendarDirectory } from './modules/calendar/calendar-directory.js';
+import { CalendarService } from './modules/calendar/calendar.service.js';
+import { ActivateSession, CheckStructure, PrepareSession, RolloverOperations } from './modules/calendar/rollover-operations.js';
+import { RolloverPlanner } from './modules/calendar/rollover-planner.js';
+import { RolloverRunner } from './modules/calendar/rollover-runner.js';
+import { CurriculumDirectory } from './modules/curriculum/curriculum-directory.js';
 import { CoursesService } from './modules/catalogue/courses.service.js';
 import { ProgrammeClosing, ProgrammeDirectory } from './modules/catalogue/programme-directory.js';
 import { ProgrammesImporter } from './modules/catalogue/programmes.importer.js';
@@ -172,7 +177,16 @@ export class WorkerModule {
         CoursesImporter,
         // Spec 0048 Q24: the curriculum importer's commit (Academics), through the catalogue's directory (ADR-041).
         CatalogueDirectory,
-        InstitutionProfileReader,
+        CalendarDirectory,
+        // Spec 0049 Q19: the rollover's operations, run by the worker (activation through the calendar's own use case).
+        CalendarService,
+        CurriculumDirectory,
+        RolloverPlanner,
+        RolloverOperations,
+        PrepareSession,
+        CheckStructure,
+        ActivateSession,
+        RolloverRunner,
         CurriculumImporter,
         ImportMirror,
         ImportRunner,

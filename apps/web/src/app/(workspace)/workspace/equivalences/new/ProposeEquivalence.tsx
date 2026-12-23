@@ -8,6 +8,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { client, unwrap } from '@/lib/client-api';
 import { text, today, useAction, words } from '../../task';
 import { creditUnits, sessionOn, sessionsAround } from '../../courses/words';
+import { currentSession, NO_SESSIONS, sessionsOffered, type InstitutionSessions } from '../../calendar/sessions';
 
 export interface Pick {
   id: string;
@@ -111,7 +112,7 @@ function SidePicker({ id, label, hint, chosen, onChange, taken }: { id: string; 
  * Q19, Q20: a proposal, for someone else to decide. Each side is one course or several, never several on both. It counts
  * both ways unless "one way" is ticked; it applies from a session, to every programme or only some. One key per attempt.
  */
-export function ProposeEquivalence({ start }: { start: Pick | null }) {
+export function ProposeEquivalence({ start, own = NO_SESSIONS }: { start: Pick | null; own?: InstitutionSessions }) {
   const router = useRouter();
   const { pending, error, run } = useAction();
   const key = useRef(crypto.randomUUID());
@@ -122,7 +123,7 @@ export function ProposeEquivalence({ start }: { start: Pick | null }) {
   const [pq, setPq] = useState('');
   const [pFound, setPFound] = useState<ProgrammePick[] | null>(null);
   const [pProblem, setPProblem] = useState<string | null>(null);
-  const sessions = sessionsAround(today());
+  const sessions = sessionsOffered(own, sessionsAround(today()));
   const both = passed.length > 1 && countsAs.length > 1;
   const ready = passed.length > 0 && countsAs.length > 0 && !both;
   const findProgrammes = async () => {
@@ -188,7 +189,7 @@ export function ProposeEquivalence({ start }: { start: Pick | null }) {
       </label>
 
       <div className="task__grid">
-        <SelectField label="Applies from" name="appliesFrom" defaultValue={sessionOn(today())} required hint="The first session it applies in.">
+        <SelectField label="Applies from" name="appliesFrom" defaultValue={currentSession(own, sessionOn(today()))} required hint="The first session it applies in.">
           {sessions.map((s) => (
             <option key={s} value={s}>
               {s}

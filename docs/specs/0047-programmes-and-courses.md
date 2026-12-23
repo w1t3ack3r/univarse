@@ -232,8 +232,8 @@ Every table joins `rls:check`, the isolation sweep, the export catalogue and the
 
 **PR C, the importers:**
 
-13. **The pilot's programmes** import as the answer key says (locally, not in CI): 19 programmes, 17 of them active, with the LL.B. owned by its faculty.
-14. **The pilot's catalogue** imports as the answer key says (locally): 228 courses, 3 of them retired. The course with different units in two sheets, and those with different titles, are warned about and unchanged.
+13. **Met locally on 2026-12-17** (counts only): 19 programmes, 17 active, 1 planned, 1 closed; the LL.B. owned by its faculty. **The pilot's programmes** import as the answer key says (locally, not in CI): 19 programmes, 17 of them active, with the LL.B. owned by its faculty.
+14. **Met locally on 2026-12-17** (counts only): 228 courses, 3 retired. **The pilot's catalogue** imports as the answer key says (locally): 228 courses, 3 of them retired. The course with different units in two sheets, and those with different titles, are warned about and unchanged.
 15. A second import of either adds nothing. A worker stopped between batches resumes without writing a course twice.
 16. **Speed:** 20,000 course rows are read and checked in under 3 minutes on the CI runner.
 

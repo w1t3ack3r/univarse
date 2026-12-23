@@ -206,9 +206,10 @@ Age rule: minimum age at admission (16 `[VERIFY]`) is a warning, not a hard bloc
 ## 13. Time and calendars
 
 - All timestamps are stored in **UTC** (`timestamptz`). All deadlines are **defined and displayed in `Africa/Lagos`** (UTC+1, no DST).
-- A window "closes at 23:59 on 15 March" means `2026-03-15T23:59:59+01:00`.
+- A window "closes at 23:59 on 15 March" means `2026-03-15T23:59:59+01:00`: a window given only a closing day closes at 23:59:59 that day, Lagos time, and one given only an opening day opens at 00:00 ([spec 0049](specs/0049-calendar-and-rollover.md) Q7). A window is open from its opening instant to its closing instant, both included; its state is read from the server's clock, never stored.
 - Session names follow `YYYY/YYYY`, and there's only one ACTIVE session and semester per tenant; the active semester belongs to the active session. Special periods (a SIWES period) may sit beside the semesters.
-- **Window overrides:** a window may be overridden for a faculty or school, a department or a programme. **The most specific applies: programme > department > school/faculty > institution.** An override changes only its own window. The window that applies to a given student can always be shown.
+- **Window overrides:** a window may be overridden for a faculty or school, a department or a programme. **The most specific applies: programme > department > school/faculty > institution**, read up the actual tree: the programme's own override, otherwise the nearest unit's above its owner, otherwise the window (spec 0049 Q12). An override changes only its own window. The window that applies to a given student (their programme's, in Phase 2) can always be shown, with what decided it.
+- **A window, or an override, that has opened** changes only with step-up and a reason, and keeps its old and new times; it's closed, never deleted (spec 0049 Q10, Q11, T44).
 - Window decisions use **server time only**, never a device's clock.
 
 ## 14. Continuous assessment (CA tests and assignments)
@@ -236,7 +237,7 @@ Already defined in §5–§6. The operational expectation (from [01 §1](01-prod
 
 all with a dry-run report before commit, and all audited.
 
-**Phase 2 builds the framework first** (spec 0040 Q6): the next session, its periods and windows, structure validation and activation, with the dry run and an execution record (idempotency key, resumable, never half-transitioned). Promotion, carry-forward and duration flags join as operations when student records and results exist. Carry-forward uses **approved equivalences only** and keeps the original attempt history; a failed practical may need its practical assessment repeated, not only the theory.
+**Phase 2 builds the framework first** (spec 0040 Q6): the next session, its periods and windows, structure validation and activation, with the dry run and an execution record (idempotency key, resumable, never half-transitioned). **As built** ([spec 0049](specs/0049-calendar-and-rollover.md) PR B): the next session is the one after the active one, its days, periods, windows and overrides copied a year on (the same Lagos times), creating only what the target lacks and listing what didn't fit; without an active session the target is set up by hand and the run checks and activates it. The structure report warns (no semester, programmes without a curriculum for the cohort, curricula in review, window types without their period); only activation's own rule (a semester) stops it. A dry run is confirmed with step-up and the digest of the plan shown, refused if the calendar changed since; the run pauses before activation, which needs its own stepped-up confirmation of what activating does then. One open run per institution; an operation that fails leaves the run partial, resumed by confirming again. Promotion, carry-forward and duration flags join as operations when student records and results exist. Carry-forward uses **approved equivalences only** and keeps the original attempt history; a failed practical may need its practical assessment repeated, not only the theory.
 
 ## 16. Curricula and equivalences
 

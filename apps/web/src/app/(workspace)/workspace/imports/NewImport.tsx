@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type DragEvent } from 'react';
 import { ApiError, client, importerTemplateUrl, unwrap } from '@/lib/client-api';
 import { postToStorage } from '@/lib/storage-upload';
-import { COURSE_IMPORTER, PROGRAMME_IMPORTER, STAFF_IMPORTER, STEPS, type Importer } from './words';
+import { COURSE_IMPORTER, CURRICULUM_IMPORTER, PROGRAMME_IMPORTER, recordsOf, STAFF_IMPORTER, STEPS, type Importer } from './words';
 
 /** The API's limits for an import's file (spec 0043 Q2), checked here first so a slow line doesn't upload in vain. */
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -22,7 +22,7 @@ type Phase = { kind: 'idle' } | { kind: 'uploading'; pct: number } | { kind: 'sc
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function NewImport({ importer }: { importer: Importer }) {
+export function NewImport({ importer, programme }: { importer: Importer; programme?: string | undefined }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
@@ -31,7 +31,7 @@ export function NewImport({ importer }: { importer: Importer }) {
   const busy = phase.kind !== 'idle';
   const template = importerTemplateUrl(importer.key);
   const headings = importerTemplateUrl(importer.key, 'csv');
-  const title = importer.key === 'org.units' ? 'Import units' : importer.key === STAFF_IMPORTER ? 'Import staff' : importer.key === PROGRAMME_IMPORTER ? 'Import programmes' : importer.key === COURSE_IMPORTER ? 'Import courses' : `Import: ${importer.title}`;
+  const title = importer.key === 'org.units' ? 'Import units' : importer.key === STAFF_IMPORTER ? 'Import staff' : importer.key === PROGRAMME_IMPORTER ? 'Import programmes' : importer.key === COURSE_IMPORTER || importer.key === CURRICULUM_IMPORTER ? recordsOf(importer.key).title : `Import: ${importer.title}`;
 
   async function start(file: File) {
     setProblem(null);
@@ -66,7 +66,7 @@ export function NewImport({ importer }: { importer: Importer }) {
       if (f.state !== 'CLEAN') throw new Local('Checking the file is taking longer than usual. Try again in a few minutes.');
       setPhase({ kind: 'starting' });
       const made = await unwrap(client.POST('/api/v1/imports', { body: { importer: importer.key, fileId: f.id } }));
-      router.push(`/workspace/imports/${made.id}`);
+      router.push(`/workspace/imports/${made.id}${programme ? `?programme=${programme}` : ''}`);
     } catch (err) {
       setPhase({ kind: 'idle' });
       if (err instanceof Local) setProblem({ text: err.message });
@@ -100,7 +100,9 @@ export function NewImport({ importer }: { importer: Importer }) {
         <Card className="imp-start__card">
           <h2 className="imp-start__title">Start from the UniVarse template</h2>
           <p className="imp-start__text">
-            {importer.key === COURSE_IMPORTER
+            {importer.key === CURRICULUM_IMPORTER
+              ? 'A workbook with one row for each course of the curriculum: its level, semester, code, status and prerequisites. A sheet of your own works too, with two semesters side by side and level headings above the courses; you’ll match its columns and choose the programme and cohort. Nothing is made until you’ve seen the draft.'
+              : importer.key === COURSE_IMPORTER
               ? 'A workbook made for your institution: a Courses sheet with one row for each course, your units, levels and tags to choose from, and how to fill it in. Upload it filled in and UniVarse matches the columns for you. A workbook with a sheet for each office is imported one sheet at a time.'
               : importer.key === PROGRAMME_IMPORTER
               ? 'A workbook made for your institution: a Programmes sheet with one row for each programme, your qualifications, units and entry modes to choose from, and how to fill it in. Upload it filled in and UniVarse matches the columns for you.'

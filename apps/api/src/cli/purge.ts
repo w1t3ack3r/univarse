@@ -75,7 +75,19 @@ export const PURGE_TABLE_ORDER = [
   'employment_status',
   // Spec 0047: the catalogue, after the appointments on programmes. A programme's code reservations go with it (the
   // cascade, as a unit's do below), so their own step finds none; then the lists programmes used.
+  // Spec 0049: the calendar, before the units and programmes its overrides name; the rollover's runs and the history first.
+  'rollover_operation',
+  'rollover_run',
+  'calendar_window_change',
+  'calendar_window_override',
+  'calendar_window',
+  'academic_period',
+  'academic_session',
+  'calendar_window_type',
+  'calendar_period_type',
   // Spec 0048: curricula first, children before their versions: they name courses and programmes. Then the chain.
+  // A decision's documents first of all: they hold files (removed with the rest of the files below).
+  'curriculum_document',
   'curriculum_decision',
   'curriculum_submission',
   'curriculum_regulator_decision',
@@ -165,8 +177,18 @@ const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org
   employment_type: (tx, tenantId) => tx.employmentType.deleteMany({ where: { tenantId } }),
   employment_status: (tx, tenantId) => tx.employmentStatus.deleteMany({ where: { tenantId } }),
   curriculum_decision: (tx, tenantId) => tx.curriculumDecision.deleteMany({ where: { tenantId } }),
+  rollover_operation: (tx, tenantId) => tx.rolloverOperation.deleteMany({ where: { tenantId } }),
+  rollover_run: (tx, tenantId) => tx.rolloverRun.deleteMany({ where: { tenantId } }),
+  calendar_window_change: (tx, tenantId) => tx.calendarWindowChange.deleteMany({ where: { tenantId } }),
+  calendar_window_override: (tx, tenantId) => tx.calendarWindowOverride.deleteMany({ where: { tenantId } }),
+  calendar_window: (tx, tenantId) => tx.calendarWindow.deleteMany({ where: { tenantId } }),
+  academic_period: (tx, tenantId) => tx.academicPeriod.deleteMany({ where: { tenantId } }),
+  academic_session: (tx, tenantId) => tx.academicSession.deleteMany({ where: { tenantId } }),
+  calendar_window_type: (tx, tenantId) => tx.calendarWindowType.deleteMany({ where: { tenantId } }),
+  calendar_period_type: (tx, tenantId) => tx.calendarPeriodType.deleteMany({ where: { tenantId } }),
   curriculum_submission: (tx, tenantId) => tx.curriculumSubmission.deleteMany({ where: { tenantId } }),
   curriculum_regulator_decision: (tx, tenantId) => tx.curriculumRegulatorDecision.deleteMany({ where: { tenantId } }),
+  curriculum_document: (tx, tenantId) => tx.curriculumDocument.deleteMany({ where: { tenantId } }),
   approval_stage: (tx, tenantId) => tx.approvalStage.deleteMany({ where: { tenantId } }),
   approval_chain: (tx, tenantId) => tx.approvalChain.deleteMany({ where: { tenantId } }),
   curriculum_rule: (tx, tenantId) => tx.curriculumRule.deleteMany({ where: { tenantId } }),

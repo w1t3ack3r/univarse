@@ -101,7 +101,7 @@ S5 records curricula, takes them through the institution's approval chain, and p
 
 **And spec 0040's T40** (a published curriculum changed after students are bound to it): Q6's trigger, Q10's snapshot, and Q19's code lock.
 
-**Personal data:** none beyond who prepared, submitted and decided, and the documents attached to decisions, which are read only by those who may see the version.
+**Personal data:** none beyond who prepared, submitted and decided, and the documents attached to decisions, which are read only by the version's preparers, its reviewers and the Registry (D2a.4): a lecturer who reads the version sees each stage's outcome, never its documents.
 
 ## The API (`@Product('academics')`)
 
@@ -125,7 +125,8 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 - **`curriculum_version`:** programme, label, cohort, edition, notes, copied from, status, version.
 - **`curriculum_entry`** (course, level, period, kind, group, option limits, and at publishing the course's code, title and units); **`curriculum_group`**; **`curriculum_rule`** (the condition tree as JSON, checked by `packages/domain`); **`curriculum_requirement`**.
 - **`approval_chain`** and **`approval_stage`:** the institution's, keyed `curriculum` (later chains, such as results', get their own key).
-- **`curriculum_submission`** (the chain's stages as they were) and **`curriculum_decision`** (append-only), with document links to `file_object`.
+- **`curriculum_submission`** (the chain's stages as they were) and **`curriculum_decision`** (append-only).
+- **`curriculum_document`** (PR D2a, append-only): a stage's or a regulator's decision linked to up to five scanned files (D2a.2).
 - **`curriculum_regulator_decision`:** append-only.
 - **Triggers:** a published or approved version and its contents can't change, and a version in review can't change its contents (Q6); a decision by its submitter, or a second stage by one person, is refused (Q17); a published version can't be deleted.
 
@@ -153,7 +154,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 
 **PR C, the importer:**
 
-11. **The pilot's curricula** import as drafts as the answer key says (locally, not in CI): four sheets, their entries and prerequisite links; the hidden legacy sheet isn't offered first; the course whose units differ is held.
+11. **Met locally on 2026-12-17** (the pilot set, kept locally, through the real importers and database; counts only): 210 entries over the four sheets as the answer key says, 35 courses with prerequisites and 38 links, the hidden legacy sheet listed last and not offered, and CSC 407's units held until the catalogue's were accepted. No code change; only the person's answers (value maps, the asterisk's meaning and elective bounds, each from its sheet's footnote). **The pilot's curricula** import as drafts as the answer key says (locally, not in CI): four sheets, their entries and prerequisite links; the hidden legacy sheet isn't offered first; the course whose units differ is held.
 12. A second import of a sheet makes nothing new. A worker stopped between batches resumes.
 
 **PR D, the screens, in two PRs:**
@@ -163,7 +164,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 
 **After the release:**
 
-15. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a curriculum, take it through the chain and publish it.
+15. **Released, deployed and checked on the stack by the owner:** in `demo-uni`, import a curriculum, take it through the chain and publish it. **Done:** released as `c3b61bf` and deployed on 2026-12-17; checked by the owner on 2026-12-18 (staff imported with their offices, a curriculum imported, approved by the HOD and the Dean, and published by the Registrar).
 
 ## The PRs and the size
 
@@ -171,7 +172,9 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 - **PR B:** the chain, decisions, publishing, regulators' decisions and the desk's API (6 to 10).
 - **PR C:** the importer (11, 12).
 - **PR D1:** the programme's curricula, a version's page and the editor (13).
-- **PR D2:** the review, publishing, the regulator, the chain's settings, the curriculum import's screens and the desk (14).
+- **PR D2,** split in two (the owner's choice, 2026-12-16):
+  - **D2a:** the review, publishing, the regulator, the chain's settings, the desk, and a decision's documents (B1);
+  - **D2b:** the curriculum import's screens, and acceptance 14's journey across S4 and S5.
 
 **L, about 5 weeks:** S4's size, with a harder importer (four layouts and prerequisites written three ways) and a several-stage review.
 
@@ -212,7 +215,7 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 | A3 | **A level is stored by its position** in the qualification's labels (1 for 100 Level), never by its label or its row. | A label can be renamed in Academic settings; the position stays. |
 | A4 | The **Management (read-only)** role reads curricula, as it reads the catalogue. Q23 didn't list it. | It's the read-only role for the institution's leadership. |
 | A5 | **"Current"** (the version new students get now) takes the cohort being admitted today, with a session starting in September `[VERIFY]`, until S6 makes sessions. | Only a mark on the page; nothing is decided by it. The same default as S4's E6. |
-| A6 | **The special period types** (SIWES, Teaching Practice, summer…) are read from the institution's profile snapshot until S6 projects them into a table. An institution without a profile has only semesters. | They exist only in the snapshot today (spec 0041). |
+| A6 | **The special period types** (SIWES, Teaching Practice, summer…) are read from the institution's profile snapshot until S6 projects them into a table. An institution without a profile has only semesters. | They exist only in the snapshot today (spec 0041). **Since [spec 0049](0049-calendar-and-rollover.md) PR A they're read from the calendar's own table** (its A12). |
 | A7 | **"Copied from" is the source's id, not a foreign key.** A never-submitted draft can be deleted after it was copied; its copies then show no source. | A foreign key would stop that deletion, or, with the tenant in the key, clear more than the link. |
 | A8 | **Only the tables' owner deletes a version that was submitted,** and its contents: the purge (spec 0038) and the tests' cleanup, which run as the migrator. Every other role, the app's included, is refused by the trigger. | An institution's purge must remove everything; nothing else may remove a submitted curriculum. |
 | A9 | **The app's role updates only a version's terms and state, and an entry's course as published.** Contents are replaced (deleted and written again), never updated in place. | Fewer columns the app can change means fewer ways round the triggers; it also keeps the isolation sweep's guarantees. |
@@ -272,6 +275,34 @@ Every write is audited in its own transaction (B15: no outbox event until a modu
 | D1.6 | **A period's electives get one group by default,** keyed `L1-S1` as the importer's are (C12). A period with several groups (from the API) is edited with a group per elective. The browser asks for at least one bound and a smallest no larger than a largest; the API decides again. | Q11's groups, without making a person name them. |
 | D1.7 | **Requirements (SIWES, teaching practice, projects, practicals) and option limits are shown, not edited, in D1;** an edit keeps them as they are. | They come with the importer and the API; editing them is D2's or later. |
 | D1.8 | **The programme's Curricula section shows only when the API answers** (Academics on, and the person may read curricula). "Start a curriculum" is offered to anyone holding `curriculum.version.prepare` on a unit or the programme, while the programme isn't closed; the API decides. There's no navigation item: curricula are reached from their programme. | ADR-020: the page asks the API rather than guessing the product's state. The desks (D2) are the other way in. |
+
+**PR D2a (approved by the owner on 2026-12-17):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D2a.1 | **D2 split in two** (the owner's choice, 2026-12-16): D2a the review and the screens around it, D2b the curriculum import's screens and acceptance 14's journey. | Each reviews and merges on its own; the import's screens need none of D2a's. |
+| D2a.2 | **A decision's documents (B1) are one link table, `curriculum_document`,** for a stage's decision and a regulator's: exactly one parent (a database check), at most five a decision, a file linked once. Append-only to the app; a trigger checks the parent belongs to the same version. Deleted only with its version or the institution. | One table and one reader for both; the decision and its documents are written in one transaction, and can't be changed after. |
+| D2a.3 | **The files module (Core) holds the file** through three published functions, never its tables (ADR-020): `hold` (the uploader's own, scanned clean, not held already; else 422 `file.not_holdable`), `readHeld` and `names`. **A held file leaves its uploader's Documents and can't be deleted** (409 `file.held`), so the record can't lose its evidence. The hold is audited, one `files.held` event per file. | A document attached to a decision is part of the record (invariant 5). Uploading stays the files module's flow (spec 0010), scan included. |
+| D2a.4 | **Documents are read only by the version's detailed readers,** through `GET /curricula/{id}/documents/{fileId}`: those who may prepare it, the Registry, the holder of the waiting stage, and those who decided in the latest submission. Anyone else, including one who reads the version, gets 404. | The same rule as names and comments (Q22): a lecturer reads a published curriculum's outcome, not the minutes behind it. The spec had said "those who may see the version". |
+| D2a.5 | **A version's view names the regulators** its programme's qualification answers to, read through the catalogue directory. PR B's check read the programme's table for them; it now reads the directory too (ADR-041). | The screen offers only the right regulators; Academics reads Core's catalogue only through its published reader. |
+| D2a.6 | **Where things are:** the review on the version's page, above its contents; the curriculum desk on the Programmes page beside the catalogue's (Q26); the chain's settings on Academic settings, for those who may change it. | Each is where the person already looks: the version for its review, Programmes for what waits, Academic settings for the institution's rules. |
+| D2a.7 | **The review's forms:** submit is disabled while the checks find an error (the API checks again); a return or a rejection needs a comment; a body's stage asks for its meeting's day and reference; a document can be attached only once its scan is clean (an unfinished upload is left out, and the scan is asked about until it answers); "Record a regulator's decision" is offered only when the programme's qualification names a regulator. | The screen says what the API would refuse, before the person asks. |
+| D2a.8 | **A form closes, or says "saved", only once the refreshed page is drawn;** and **a 412 refreshes the page,** so its message ("here are the latest values") is true: the chain shows the saved chain, the editor is redrawn from the latest version, and a form whose action is no longer offered closes. Here and in D1's editor and version details. | Before, a form closed first and the page showed the old version for a moment (the change seemed lost, and an action sent then carried the old `If-Match`); and after a 412 nothing refreshed, so every retry failed the same way until the person reloaded. |
+| D2a.9 | **Two fixes in D1's screens:** the elective group's select read its value after the event had gone (the fault that crashed the chain's checkbox), and the approval chain's card grew past a phone's width with its longest option. | Found by D2a's E2E; it now also fails any screen wider than the phone. |
+| D2a.10 | **The E2E runs its review with the body's stage off** and puts the chain back as it found it (with an after-all step if the test times out). | Its journey has no body's secretary; `review.int.spec.ts` records a body's decision. A test that changed the institution's chain must never leave it changed. |
+
+**PR D2b (approved by the owner on 2026-12-17):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D2b.1 | **The import view names the elective groups still waiting:** `held.electiveGroups`, each level and period without bounds with its courses and units, in the curriculum's order, present while some wait. Kept in the import's `held` (JSON): no migration. | PR C sent only a count; the screen must ask each group's bounds, and only the check knows which groups there are. |
+| D2b.2 | **A curriculum import starts from its programme's page** ("Import from a spreadsheet", beside "Start a curriculum"), which carries the programme into the matching. The Imports page lists curriculum imports; for someone who imports only curricula, its empty state points to Programmes. | A curriculum is one programme's; the person is on its page when they think of it. |
+| D2b.3 | **The curriculum's matching:** the programme, the cohort (the one being admitted by default) and an optional label; the sheet's course columns as one block, or two side by side; level and semester columns, or headings above the courses; prerequisites on another sheet; what "/" means; a course's status when it has none. Columns are guessed from the headings (a heading met twice starts the second block). No "keep this matching": a curriculum's matching names its programme. | Q24's four layouts, in the bridge every importer has. |
+| D2b.4 | **The holds are answered at the check, beside the rows that show why:** what the asterisk means (three choices), accepting the catalogue's units (one button), and each level and semester's elective bounds (at least one bound each, the least no more than the most). Each answer goes with the matching and is kept while the programme stays the same. | As the course importer's struck rows (spec 0047 Q28): the rows explain the question. |
+| D2b.5 | **A status or level word UniVarse doesn't know stays a row error:** the person fixes the sheet, or makes the draft without those rows and adds them on its page. Matching such words on screen isn't offered yet. | The importer doesn't report the values it met (the other importers' value lists); the pilot's sheets use the known words. Later, if a pilot needs it. |
+| D2b.6 | **The check's last step says what it makes:** "A draft to make" and "Make the draft", with no day it takes effect (a draft has none), and "A draft curriculum added" after, whatever the number of rows. The finished card links to the programme's page. | One sheet makes at most one draft; the count the engine keeps is of rows written. |
+| D2b.7 | **Acceptance 14's journey** switches Senate's stage on for the run and puts the chain back as found; Senate's secretary is a staff member with the Registrar's role, and the coordinator is granted on the programme. The journeys' shared steps moved to `e2e/curriculum-helpers.ts`. | The seeded chain starts with Senate off; at most universities the Registrar is Senate's secretary, and recording a body's decision needs the deciding permission (Q17), as `review.int.spec.ts` sets it up. |
+| D2b.8 | **Two fixes found here:** the import check step's inputs were squeezed to 22px (the bounds, and the add card's date, which had its own workaround), because the checkbox label's global rule `.check input` also matched the check step's `check` block; it now sizes only the label's own checkbox (`.check > input[type='checkbox']`), and both workarounds are gone. And the course import's "leave out the rows in error" no longer says "and the units under them". | Found by the visual round and in passing; fixed where the two blocks' names collide, not by overriding the width again. |
 
 ## Out of scope
 

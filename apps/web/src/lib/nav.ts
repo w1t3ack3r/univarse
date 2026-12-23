@@ -2,7 +2,7 @@
 // the permission it needs. Items the user can't use are not rendered. The API stays the enforcement point.
 import type { Permission, ProductKey } from '@univarse/contracts';
 
-export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'programmes' | 'courses' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
+export type NavIcon = 'home' | 'users' | 'staff' | 'structure' | 'programmes' | 'courses' | 'calendar' | 'imports' | 'products' | 'settings' | 'documents' | 'export';
 
 export interface NavItem {
   readonly href: string;
@@ -28,6 +28,8 @@ export const NAV: readonly NavItem[] = [
   { href: '/workspace/structure', label: 'Structure', icon: 'structure', product: 'core', requires: 'org.unit.view', unitScoped: true },
   { href: '/workspace/programmes', label: 'Programmes', icon: 'programmes', product: 'core', requires: 'catalogue.programme.view', unitScoped: true, programmeScoped: true },
   { href: '/workspace/courses', label: 'Courses', icon: 'courses', product: 'core', requires: 'catalogue.course.view', unitScoped: true, programmeScoped: true },
+  // Spec 0049 Q21: the academic calendar, for every role (a role held on a unit or a programme reads it too).
+  { href: '/workspace/calendar', label: 'Calendar', icon: 'calendar', product: 'core', requires: 'calendar.view', unitScoped: true, programmeScoped: true },
   // Spec 0043: imports, for those who may use an importer (the structure's or, spec 0044, the staff's).
   { href: '/workspace/imports', label: 'Imports', icon: 'imports', product: 'core', requires: ['org.unit.manage', 'staff.profile.manage', 'catalogue.programme.manage', 'catalogue.course.manage'], unitScoped: true },
   { href: '/workspace/products', label: 'Products', icon: 'products', product: 'core', requires: 'settings.product.manage' },

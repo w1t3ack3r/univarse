@@ -718,3 +718,371 @@
   font-size: var(--uv-text-sm);
   cursor: pointer;
 }
+
+/* ─── The review (spec 0048 PR D2a): a trail of stages, each a mark on a line, the decision beneath its name */
+
+.vreview__none,
+.vreview__sum {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+  color: var(--uv-text-muted);
+  max-width: 72ch;
+}
+.vreview__sum strong {
+  color: var(--uv-deep);
+}
+.trail {
+  list-style: none;
+  margin: var(--uv-space-5) 0 0;
+  padding: 0;
+  display: grid;
+}
+.trail__stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--uv-space-3);
+  padding-bottom: var(--uv-space-5);
+}
+/* The line joining one stage's mark to the next. */
+.trail__stage:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--uv-deep-soft);
+}
+.trail__mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--uv-offwhite);
+  color: var(--uv-text-muted);
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+}
+.trail__stage[data-state='approved'] .trail__mark {
+  background: var(--uv-lime-wash);
+  color: var(--uv-deep);
+  box-shadow: none;
+}
+.trail__stage[data-state='waiting'] .trail__mark {
+  background: var(--uv-deep);
+  color: var(--uv-white);
+  box-shadow: none;
+}
+.trail__stage[data-state='returned'] .trail__mark {
+  background: var(--uv-warning-bg);
+  color: var(--uv-warning);
+  box-shadow: none;
+}
+.trail__stage[data-state='rejected'] .trail__mark {
+  background: var(--uv-danger-bg);
+  color: var(--uv-danger);
+  box-shadow: none;
+}
+.trail__body {
+  display: grid;
+  gap: 2px;
+  padding-top: 5px;
+  min-width: 0;
+}
+.trail__name {
+  margin: 0;
+  font-weight: 600;
+}
+.trail__at {
+  font-weight: 400;
+  color: var(--uv-text-muted);
+}
+.trail__state,
+.trail__who {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+  color: var(--uv-text-muted);
+}
+.trail__stage[data-state='waiting'] .trail__state {
+  color: var(--uv-deep);
+  font-weight: 500;
+}
+.trail__vacant {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-2);
+  margin: var(--uv-space-1) 0 0;
+  padding: var(--uv-space-2) var(--uv-space-3);
+  border-radius: var(--uv-radius-sm);
+  background: var(--uv-warning-bg);
+  color: var(--uv-warning);
+  font-size: var(--uv-text-sm);
+}
+.trail__decision {
+  display: grid;
+  gap: var(--uv-space-2);
+  margin-top: var(--uv-space-2);
+}
+.trail__comment {
+  margin: 0;
+  padding: var(--uv-space-3) var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+  font-size: var(--uv-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 72ch;
+}
+
+.vdocs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-2);
+}
+.vdocs__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep-soft);
+  color: var(--uv-deep);
+  font-size: var(--uv-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .vdocs__link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.vdocs__link:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 2px;
+}
+
+.vregulators {
+  margin-top: var(--uv-space-5);
+  padding-top: var(--uv-space-4);
+  border-top: 1px solid var(--uv-border);
+  display: grid;
+  gap: var(--uv-space-2);
+}
+.vregulators__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.vregulators__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--uv-space-4);
+}
+.vregulator {
+  display: grid;
+  gap: var(--uv-space-1);
+}
+.vregulator__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uv-space-2) var(--uv-space-3);
+  margin: 0;
+}
+.vreview__actions {
+  margin-top: var(--uv-space-5);
+}
+
+/* ─── A decision's documents, being added */
+
+.dpick {
+  display: grid;
+  gap: var(--uv-space-2);
+}
+.dpick__label {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+  font-weight: 500;
+}
+.dpick__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--uv-space-2);
+}
+.dpick__file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--uv-space-3);
+  padding: 4px 4px 4px var(--uv-space-3);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+  font-size: var(--uv-text-sm);
+}
+.dpick__name {
+  overflow-wrap: anywhere;
+}
+.dpick__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+}
+.dpick__file[data-state='clean'] .dpick__state {
+  color: var(--uv-success);
+}
+.dpick__file[data-state='infected'] .dpick__state,
+.dpick__file[data-state='rejected'] .dpick__state,
+.dpick__file[data-state='scan_failed'] .dpick__state {
+  color: var(--uv-danger);
+}
+.dpick__problem {
+  margin: 0;
+  font-size: var(--uv-text-sm);
+  color: var(--uv-danger);
+}
+.dpick__add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--uv-radius);
+  background: var(--uv-deep-soft);
+  color: var(--uv-deep);
+  font-size: var(--uv-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.dpick__add:focus-within {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 2px;
+}
+
+/* ─── The approval chain's settings */
+
+.cchain__lede {
+  margin: 0 0 var(--uv-space-4);
+  font-size: var(--uv-text-sm);
+  color: var(--uv-text-muted);
+  max-width: 72ch;
+}
+.cchain__stages {
+  list-style: none;
+  margin: 0 0 var(--uv-space-4);
+  padding: 0;
+}
+.cchain__stage {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--uv-space-3);
+  padding: var(--uv-space-2) 0;
+  border-top: 1px solid var(--uv-border);
+}
+.cchain__stage:first-child {
+  border-top: 0;
+}
+.cchain__step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--uv-lime-wash);
+  font-size: var(--uv-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cchain__stage[data-off] .cchain__step {
+  background: var(--uv-offwhite);
+  color: var(--uv-text-muted);
+}
+.cchain__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cchain__name {
+  font-weight: 600;
+}
+.cchain__stage[data-off] .cchain__name {
+  color: var(--uv-text-muted);
+}
+.cchain__kind {
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+}
+.cchain__tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.cchain__on {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: var(--uv-text-sm);
+  cursor: pointer;
+}
+.cchain__on input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--uv-deep);
+}
+.cchain__up,
+.cchain__down {
+  rotate: 90deg;
+}
+.erow__remove:disabled {
+  color: var(--uv-input-border);
+  cursor: default;
+  background: transparent;
+}
+/* The card is a grid: its one column must not grow to a select's longest option (it pushed the card past a phone's edge). */
+.cchain {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cchain__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--uv-space-3);
+}
+.cchain__add .erow__field {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.cchain__add .erow__select {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 599px) {
+  .cchain__stage {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .cchain__tools {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

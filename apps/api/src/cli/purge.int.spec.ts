@@ -202,13 +202,14 @@ afterAll(async () => {
   await pruneTestTenants({ platformMigratorUrl: process.env.PLATFORM_MIGRATOR_URL, tenantMigratorUrl: process.env.TENANT_POOL_01_MIGRATOR_URL }, PREFIX);
   await shard.$disconnect();
   await shards.close();
+  // The console first: its pools may hold connections to the dedicated database, which the drop can't end (another role's).
+  await consoleApp.close();
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- unset when beforeAll timed out before it
   if (dedicated) {
     await dedicatedClient.$disconnect();
     await dropDedicatedShard(dedicated, process.env.PLATFORM_MIGRATOR_URL!);
   }
   await migrator.$disconnect();
-  await consoleApp.close();
 }, 120_000);
 
 describe('[Q9, T36] asking and approving, in the console', () => {

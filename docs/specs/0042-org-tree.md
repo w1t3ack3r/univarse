@@ -313,3 +313,12 @@ Mutation-checked: with the hint back in the layout, the desktop journey hangs at
 - **Criterion 9, the owner's check on the stack, passed (2026-11-30):**
   - in `demo-uni`, a small tree was built (a faculty, two departments, the registry), a department was moved, and the tree read as at yesterday showed it under its old faculty;
   - in `test-poly`, the types read "School".
+
+## Archived units at an institution's size (2026-12-17)
+
+The release of 2026-12-17 failed on "Show archived": `demo-uni` held 2,871 archived units from test runs, and the chart drew them all, two levels open. [Spec 0044](0044-staff.md#pages-at-an-institutions-size-2026-12-17) has the Offices half and the tests.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| Q-C1 | **An archived unit starts folded**, at any depth. "Show archived" draws the archived units in their places, and an archived unit's own archived children only when it's opened. A search still opens what it finds. Q14 is unchanged: the tree still comes whole, once. | Archived branches are history; drawing every one at once made the chart slow past a few thousand. The rule is `openByDefault` in `tree.ts`, unit-tested; the Structure journey checks it. Approved by the owner on 2026-12-17. |
+

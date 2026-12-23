@@ -454,6 +454,82 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       SELECT id::text, tenant_id::text, equivalence_id::text, kind::text, status::text, ends_from, reason, proposed_by_id::text, proposed_at, decided_by_id::text, decided_at, body, to_char(decided_on, 'YYYY-MM-DD') AS decided_on, reference, rejection_reason
       FROM course_equivalence_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
+  // Spec 0049: the academic calendar, Core's.
+  {
+    table: 'calendar_period_type',
+    columns: ['id', 'tenant_id', 'key', 'name', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, sort_order, status::text, created_at, updated_at, version
+      FROM calendar_period_type WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'calendar_window_type',
+    columns: ['id', 'tenant_id', 'key', 'name', 'needs_period', 'sort_order', 'status', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, key, name, needs_period, sort_order, status::text, created_at, updated_at, version
+      FROM calendar_window_type WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'academic_session',
+    columns: ['id', 'tenant_id', 'name', 'start_day', 'end_day', 'status', 'scheduled_at', 'activated_at', 'activated_by_id', 'completed_at', 'archived_at', 'created_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, name, to_char(start_day, 'YYYY-MM-DD') AS start_day, to_char(end_day, 'YYYY-MM-DD') AS end_day, status::text, scheduled_at, activated_at, activated_by_id::text, completed_at, archived_at, created_by_id::text, created_at, updated_at, version
+      FROM academic_session WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'academic_period',
+    columns: ['id', 'tenant_id', 'session_id', 'type_key', 'number', 'name', 'start_day', 'end_day', 'status', 'started_at', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, session_id::text, type_key, number, name, to_char(start_day, 'YYYY-MM-DD') AS start_day, to_char(end_day, 'YYYY-MM-DD') AS end_day, status::text, started_at, created_at, updated_at, version
+      FROM academic_period WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'calendar_window',
+    columns: ['id', 'tenant_id', 'session_id', 'period_id', 'type_key', 'opens_at', 'closes_at', 'created_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, session_id::text, period_id::text, type_key, opens_at, closes_at, created_by_id::text, created_at, updated_at, version
+      FROM calendar_window WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'calendar_window_override',
+    columns: ['id', 'tenant_id', 'window_id', 'unit_id', 'programme_id', 'opens_at', 'closes_at', 'reason', 'created_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, window_id::text, unit_id::text, programme_id::text, opens_at, closes_at, reason, created_by_id::text, created_at, updated_at, version
+      FROM calendar_window_override WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'calendar_window_change',
+    columns: ['id', 'tenant_id', 'window_id', 'override_id', 'kind', 'unit_id', 'programme_id', 'old_opens_at', 'old_closes_at', 'new_opens_at', 'new_closes_at', 'reason', 'by_id', 'at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, window_id::text, override_id::text, kind::text, unit_id::text, programme_id::text, old_opens_at, old_closes_at, new_opens_at, new_closes_at, reason, by_id::text, at
+      FROM calendar_window_change WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    // Spec 0049 PR B: the rollover's runs, their dry runs and who confirmed what. A worker's claim and the requests' keys
+    // are meaningless outside the API.
+    table: 'rollover_run',
+    columns: ['id', 'tenant_id', 'source_session_id', 'target_name', 'target_session_id', 'status', 'plan', 'plan_digest', 'started_by_id', 'confirmed_by_id', 'confirmed_at', 'runner_id', 'activation_by_id', 'activation_at', 'activation_digest', 'ended_at', 'failure', 'failed_operation', 'lease_until', 'attempts', 'created_at', 'updated_at', 'version'],
+    excluded: { creation_key: 'plumbing', confirm_key: 'plumbing', lease_token: 'plumbing' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, source_session_id::text, target_name, target_session_id::text, status::text, plan, plan_digest, started_by_id::text, confirmed_by_id::text, confirmed_at,
+        runner_id::text, activation_by_id::text, activation_at, activation_digest, ended_at, failure, failed_operation, lease_until, attempts, created_at, updated_at, version
+      FROM rollover_run WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'rollover_operation',
+    columns: ['id', 'tenant_id', 'run_id', 'position', 'key', 'status', 'result', 'failure', 'done_at', 'created_at', 'updated_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, run_id::text, position, key, status::text, result, failure, done_at, created_at, updated_at
+      FROM rollover_operation WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
   // Spec 0048: curricula, Academics'.
   {
     table: 'curriculum_version',
@@ -533,6 +609,15 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
       SELECT id::text, tenant_id::text, version_id::text, regulator, outcome::text, to_char(decided_on, 'YYYY-MM-DD') AS decided_on, reference, conditions, recorded_by_id::text, recorded_at
       FROM curriculum_regulator_decision WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    // Spec 0048 D2a: which file is on which decision; the files themselves are file_object's.
+    table: 'curriculum_document',
+    columns: ['id', 'tenant_id', 'version_id', 'decision_id', 'regulator_decision_id', 'file_id', 'position', 'created_at'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, version_id::text, decision_id::text, regulator_decision_id::text, file_id::text, position, created_at
+      FROM curriculum_document WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
   {
     // Q14: the institution receives its audit chain, hashes included, so it can check the chain itself.

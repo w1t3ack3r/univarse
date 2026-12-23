@@ -165,3 +165,41 @@ export function boundsWords(g: Pick<Group, 'minCourses' | 'maxCourses' | 'minUni
 /** A placement, as "200 Level, Second semester, elective". */
 export const placementWords = (p: { level: number; period: Period; kind: Kind }, v: Pick<Version, 'levels' | 'periodTypes'>) =>
   `${levelName(p.level, v.levels)}, ${periodName(p.period, v.periodTypes)}, ${KINDS[p.kind].toLowerCase()}`;
+
+// ─── The review (spec 0048 PR D2a)
+
+export type Review = NonNullable<Version['review']>;
+export type Stage = Review['stages'][number];
+export type RegulatorDecision = Version['regulatorDecisions'][number];
+export type Chain = ResponseBody<'/api/v1/curriculum/chain', 'get'>;
+export type Desk = ResponseBody<'/api/v1/curriculum/desk', 'get'>;
+
+/** A stage's state, as its row says it. */
+export const STAGE_STATES: Readonly<Record<Stage['state'], string>> = {
+  APPROVED: 'Approved',
+  RETURNED: 'Returned for correction',
+  REJECTED: 'Turned down',
+  WAITING: 'Waiting for a decision',
+  PENDING: 'Not reached yet',
+};
+
+/** A submission's status, as the review's heading says it. */
+export const SUBMISSION_STATES: Readonly<Record<Review['status'], string>> = {
+  OPEN: 'In review',
+  APPROVED: 'Approved through every stage',
+  RETURNED: 'Returned for correction',
+  REJECTED: 'Turned down',
+  WITHDRAWN: 'Withdrawn by its preparer',
+};
+
+export const OUTCOMES: Readonly<Record<RegulatorDecision['outcome'], string>> = {
+  APPROVED: 'Approved',
+  APPROVED_WITH_CONDITIONS: 'Approved with conditions',
+  NOT_APPROVED: 'Not approved',
+};
+
+/** A day (YYYY-MM-DD) or an instant, as people read it in Lagos: "16 Dec 2026". */
+export function dayWords(value: string): string {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`) : new Date(value);
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
