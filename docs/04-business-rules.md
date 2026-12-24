@@ -323,3 +323,31 @@ From [spec 0047](specs/0047-programmes-and-courses.md) (P2-S4 PR B), as pure fun
 - **Two people (Q20):** one proposes, for a course whose unit their permission covers; another decides, with an institution-wide permission and step-up. An approval names the academic body, its date and, if there is one, its reference. An approved equivalence never changes, and is ended once, by the same two steps.
 - **The same thing isn't proposed twice:** the same courses the same way, for a session and a programme both cover, while one waits or is approved.
 - Limits `[VERIFY]`: 30,000 courses; 10 courses on a side; 200 programmes.
+
+## 21. The settings register
+
+Every `[CONFIG]` rule above has a home here ([spec 0050](specs/0050-settings-integrations-branding.md) Q2). **A setting is registered with the code that reads it,** so an institution never meets a switch connected to nothing. A rule with its own rows, history or approval is a **record**, not a setting. Keys not yet built are the planned names.
+
+| Rule | Where it lives | Built with |
+|------|----------------|------------|
+| Units per semester (§5) | Setting `registration.unitLimits` | Built (spec 0007) |
+| Session limits, only stricter than [08 §3.3](08-security.md) | Setting `security.sessionLimits` | P2-S7 |
+| How long an import's file is kept, 7 to 30 days | Setting `imports.retentionDays` | P2-S7 |
+| Curriculum approval chain (§16) | Record, in Academic settings | Built (spec 0048) |
+| Level labels, qualifications, entry modes, course tags | Records, in Academic settings | Built (spec 0047) |
+| Maximum duration (§6) | Recorded on each programme | Built (spec 0047) |
+| Calendar period and window types (§13) | Records, in Academic settings | Built (spec 0049) |
+| UTME cut-offs, O'level rules, aggregate formula, quotas, tie-breakers (§9) | Records of an admission cycle | Phase 3 |
+| Acceptance deadline (§9) | Setting | Phase 3 |
+| Instalments, fee-gate threshold, late fees (§5, §10) | Records of a fee schedule | Phase 3 |
+| Number templates: application, matric, invoice, receipt, ticket (§11) | Settings | With each number's first issue (Phases 3, 4 and 7) |
+| Final-year extra units, higher-level courses, prerequisites' strictness (§5) | Settings | Phase 4 |
+| Progression's minimum units, spillover (§6) | Setting `progression.requireMinUnitsPassed`; fee schedule records | Phases 4 and 5 |
+| CA weights, scaling, attempts, late policy, score visibility (§14) | Records of an assessment scheme, with settings for its defaults | Phase 4b |
+| Grading scheme (§1.1), remark codes (§1.3), degree classes (§4) | Records, pinned by cohort and fixed once used | Phase 5 |
+| Rounding, repeat policy, provisional publication (§1.2, §2, §8) | Settings `results.*`, with effective dates | Phase 5 |
+| Courses left out of the GPA (§2) | A flag on the course's record | Phase 5 |
+| Result approval stages (§8) | Record, as the curriculum chain is | Phase 5 |
+| Who approves when the approver is the course's lecturer (§8) | Part of the approval chain's record | Phase 5 |
+| Standing thresholds, repeat class cap (§3, §4) | Settings, with effective dates | Phases 5 and 6 |
+| Hostel priority and hold (§12) | Settings | Phase 7 |

@@ -18,14 +18,17 @@ interface PaymentGateway {
 
 | Provider | Typical use | Notes |
 |----------|-------------|-------|
-| **Paystack** | Private & state institutions: cards, bank transfer, USSD | Inline popup or redirect. Webhook signature `x-paystack-signature` = HMAC-SHA512(raw body, secret). Verify via the transaction verify endpoint. Split/subaccounts optional |
-| **Flutterwave** | Alternative/secondary gateway | Webhook `verif-hash` header or signature per the current API version. Verify via the transaction verify endpoint |
+| **Paystack** | Private & state institutions: cards, bank transfer, USSD | Inline popup or redirect. **Webhooks** `[VERIFY]` by hand before the adapter: a separate signing secret (`whsec_`) and HMAC-SHA512 over the timestamp and the raw body, in `Paystack-Signature`; the older `x-paystack-signature` (keyed with the secret key) is described as deprecated. Verify via the transaction verify endpoint. Split/subaccounts optional |
+| **Flutterwave** | Alternative/secondary gateway | The webhook's `verif-hash` header is a **fixed value** the merchant chose, not a signature over the message, so it never credits (ADR-043). Which API version to build on is `[VERIFY]`. Verify via the transaction verify endpoint |
+| **Credo** (credocentral.com) | Alternative gateway: cards and bank transfer | Public key (`0PUB…`), secret key and business code; sandbox and production are separate accounts and hosts. `X-Credo-Signature` is SHA-512 of the secret key and the business code: a **fixed value**, so it never credits (ADR-043) `[VERIFY]`. The API takes amounts in kobo; its webhook examples show naira with decimals. Verify via the transaction verify endpoint. No direct card charge |
 | **Remita** | **Federal institutions (TSA)**, some state institutions | Generate an **RRR** per invoice with the institution's service type IDs (`serviceTypeId` maps to fee items/revenue heads). The payer pays online or at a bank using the RRR. Confirm via status query + notification. Hash-based request auth per spec `[VERIFY]` |
 
 **Design rules:**
-- **Money never flows through UniVarse.** Each tenant connects its **own** gateway account (keys in `GatewayConfig`, encrypted). Settlement goes straight to the institution. This keeps UniVarse out of payment-service licensing territory `[VERIFY with counsel]`.
+- **Money never flows through UniVarse.** Each tenant connects its **own** gateway account (an integration connection, its secrets encrypted and write-only: [spec 0050](specs/0050-settings-integrations-branding.md) Q8, Q11). Settlement goes straight to the institution. This keeps UniVarse out of payment-service licensing territory `[VERIFY with counsel]`.
 - Per tenant: enabled gateways, preferred gateway per fee category, and fee-bearing policy (payer vs institution bears charges).
 - Flow: create `PaymentTransaction(INITIATED)` → gateway → user returns to `/payments/{ref}/status` (a polling page) → **webhook or scheduled verify** → credit. Scheduled `verify` sweeps `PENDING` transactions every 5 min for 24h, then daily for 7 days (bank-transfer and RRR payments can be delayed).
+- **A webhook whose "signature" is a fixed value only prompts a verify call;** the provider's verify answer decides ([ADR-043](19-decision-log.md)).
+- **UniVarse never takes card details:** payers use the provider's own page, so no encryption key or direct charge is configured (spec 0050 Q13).
 - Reconciliation: daily settlement pull (where the API exists) or CSV upload of settlement reports by bursary.
 - Test mode: gateway sandbox keys in staging. The fake gateway supports scripted outcomes (success, failure, delayed, duplicate webhook, amount mismatch).
 
@@ -96,7 +99,7 @@ interface PaymentGateway {
 
 - [ ] Port + adapter + fake. Adapter README with doc version/date
 - [ ] Timeouts (connect 3 s / total 10 s), retries with jitter only for idempotent calls, circuit breaker
-- [ ] Secrets from `GatewayConfig`/secret manager. Egress allowlist entry added ([09 §4](09-container-security.md))
+- [ ] Secrets from the `integrations` module's exported service (spec 0050 Q8), or the secret manager for UniVarse's own. Egress allowlist entry added ([09 §4](09-container-security.md))
 - [ ] Webhook signature verification + idempotency + raw-event persistence
 - [ ] Metrics (`*_requests_total`, latency, errors) and alerts
 - [ ] Sandbox contract test (nightly) + fake-based integration tests

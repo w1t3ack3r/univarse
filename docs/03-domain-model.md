@@ -193,7 +193,7 @@ stateDiagram-v2
 | `Receipt` | number (sequential per tenant), paymentTransactionId, verificationCode, fileId | |
 | `Waiver` / `Scholarship` | payerId, feeItemId?, percent/amountKobo, reason, status, requestedBy, approvedBy | Requester ≠ approver |
 | `Refund` | paymentTransactionId, amountKobo, status, approvals, externalRef | |
-| `GatewayConfig` | gateway, publicKey, secretKeyEnc, webhookSecretEnc, subaccount/serviceTypeIds, mode (`TEST`/`LIVE`) | The tenant owns the gateway account |
+| `IntegrationConnection` / `IntegrationSecret` | provider, mode (`TEST`/`LIVE`), public values; each secret in its own encrypted row | Core's `integrations` module, not finance's own table ([spec 0050](specs/0050-settings-integrations-branding.md) Q8). The tenant owns the gateway account. Write-only (Q11) |
 | `ReconciliationRun` / `ReconciliationItem` | gateway, window, matched, missingLocal, missingRemote, amountMismatch | |
 
 ```mermaid
