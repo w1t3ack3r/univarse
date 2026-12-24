@@ -171,10 +171,10 @@ Built in [spec 0011](specs/0011-openapi-and-api-client.md).
 ## 11. Webhooks (inbound)
 
 1. Dedicated host and route per gateway + tenant webhook ID.
-2. **Verify the signature** over the raw body (Paystack HMAC-SHA512 of the body with the secret; Flutterwave `verif-hash` / signature; Remita per their spec `[VERIFY]`). Reject otherwise (401) and log a security event.
+2. **Verify the signature** over the raw body where the provider signs the message (Paystack; Remita per their spec `[VERIFY]`). Flutterwave and Credo send a **fixed value** instead: compare it in constant time, but it proves nothing about the message ([ADR-043](19-decision-log.md)). Reject a mismatch (401) and log a security event.
 3. Optional source-IP allowlist where the provider publishes IPs.
 4. Persist the raw event (hash + minimal payload), enqueue, return `200` fast.
-5. The processor **re-verifies with the gateway API** (verify-transaction) before crediting.
+5. The processor **re-verifies with the gateway API** (verify-transaction) before crediting: always for a fixed-value provider, whose webhook never credits by itself.
 
 ## 12. Outbound webhooks (later, for integrations)
 

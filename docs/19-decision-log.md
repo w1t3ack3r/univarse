@@ -89,7 +89,7 @@ Alternatives considered: option — why not.
 ## ADR-011 — Institutions own their payment gateway accounts
 **Status:** Accepted (2026-09-30)
 **Context:** Collecting fees on behalf of institutions would put UniVarse in a payment-intermediary role (licensing, liability, reconciliation of settlements). Federal institutions must use TSA/Remita.
-**Decision:** Each tenant connects its own Paystack/Flutterwave/Remita credentials. Funds settle directly to the institution. UniVarse orchestrates, verifies and reconciles. Its own revenue comes via separate platform billing.
+**Decision:** Each tenant connects its own Paystack, Remita, Flutterwave or Credo credentials (Credo added 2026-12-24, [spec 0050](specs/0050-settings-integrations-branding.md)). Funds settle directly to the institution. UniVarse orchestrates, verifies and reconciles. Its own revenue comes via separate platform billing.
 **Consequences:** Lower regulatory exposure. Secrets per tenant must be encrypted and handled carefully. Onboarding includes gateway setup.
 
 ## ADR-012 — Permission-driven staff workspace instead of per-role portals
@@ -756,3 +756,26 @@ Alternatives considered: option — why not.
   - `packages/db/test/tenant-client.int.spec.ts`, as the app role: `withTenantTx` raw SQL sees its tenant and only its tenant; the setting doesn't outlive the transaction; another tenant's rows can't be read, inserted or changed; without a tenant, nothing is seen or changed.
   - All three guarantees are mutation-checked.
 - A future need for raw SQL inside a model-only flow means `withTenantTx`, not a cast.
+
+## ADR-043 — Integration secrets are write-only in one module; a fixed-value webhook never credits a payment
+**Status:** Accepted (2026-12-24), the owner's decision with [spec 0050](specs/0050-settings-integrations-branding.md). Refines ADR-011 (institutions own their gateway accounts) and invariant 7 (payments).
+
+**Context:**
+- Institutions connect their own payment gateways, so UniVarse holds keys that decide where students' fees go.
+- Providers prove their webhooks in two ways. Some sign the message (Paystack: HMAC-SHA512 over a timestamp and the body). Others send a fixed value: Flutterwave's `verif-hash`, and Credo's `X-Credo-Signature`, which is SHA-512 of the secret key and the business code. The fixed value is the same on every message, so it says nothing about the amount or the status, and whoever sees it once can reuse it.
+- Invariant 7 allows crediting on "a signature-verified webhook", which a fixed value could be mistaken for.
+
+**Decision:**
+- **One Core module, `integrations`, holds every institution's connections and secrets.** Other products use its exported service, never its tables.
+- **Secrets are write-only:** encrypted under the institution's own key, and no part of one is returned, logged, audited or exported.
+- **A live key is accepted only once its provider's adapter ships.** Going live, or changing a live key, needs two people.
+- **A webhook proves a payment only when its signature covers the message.** Each provider's description says which kind it is. A fixed-value webhook only prompts a call to the provider's verify endpoint, and that answer decides.
+
+**Consequences:**
+- Staff can't compare a stored secret with the provider's dashboard; they replace it.
+- Flutterwave and Credo payments are credited after one more call; a provider outage delays the credit and never invents one. The scheduled verify sweep (docs/15 §1) covers it.
+
+**Alternatives considered:**
+- **Showing a secret's last four characters:** useful for comparison, but it's part of the secret, and the phase's exit says none comes back.
+- **Keeping gateway settings in Bursary:** Admissions takes payments too, and secrets would end up in two places.
+- **Trusting the fixed value because it arrives over TLS:** TLS protects the message on its way to us; it doesn't show who sent it.
