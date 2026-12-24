@@ -29,6 +29,12 @@ export function BrandingSection({ tenant, canEdit, changing }: { tenant: Tenant;
   const stepUp = useStepUp();
   const saved = tenant.branding.primaryColor;
   const [hex, setHex] = useState(saved ?? '');
+  // A colour saved here or by someone else is taken up without remounting: a logo being picked meanwhile stays.
+  const [taken, setTaken] = useState(saved);
+  if (saved !== taken) {
+    setTaken(saved);
+    setHex(saved ?? '');
+  }
   const [busy, setBusy] = useState<'color' | 'logo' | 'remove' | null>(null);
   const [picked, setPicked] = useState<{ base64: string; size: string } | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);

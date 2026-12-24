@@ -553,9 +553,11 @@ describe('[IO18] fairness and housekeeping', () => {
   it('[IO18] housekeeping runs at most once a minute, deleting at most 1 000 settled events per run', async () => {
     const t = randomUUID();
     tenants.add(t);
+    // Ten years old: the purge takes the oldest first, so these go before any backlog other runs left in the database.
+    // (The 24-hour limit itself is packages/db's cache-invalidation.int.spec.ts.)
     await x(
       `INSERT INTO public.cache_invalidation_event (channel, tenant_id, source, status, settled_at)
-       SELECT 'uv:products:invalidate', $1::uuid, 'tenant_product:UPDATE', 'PUBLISHED', clock_timestamp() - interval '25 hours'
+       SELECT 'uv:products:invalidate', $1::uuid, 'tenant_product:UPDATE', 'PUBLISHED', clock_timestamp() - interval '10 years'
        FROM generate_series(1, $2::int)`,
       t,
       PURGE_BATCH + 1,
