@@ -3,6 +3,7 @@
 // step is audited, and nothing about a row ever reaches a log (Q15). Heavy work never runs here (Q17).
 import { Injectable } from '@nestjs/common';
 import {
+  IMPORT_RETENTION_MAX_DAYS,
   importNoteMessage,
   type CommitImportBody,
   type ConfirmImportNamesBody,
@@ -37,9 +38,12 @@ type Mapping = Omit<z.infer<typeof ImportMappingBody>, 'saveAs'>;
 /** The rows of an import written in one transaction: by a read, a check or a batched commit's plan, or confirming every name. 50,000 in one came near its 10 seconds on a quiet PC, and passed them on a busy one. */
 export const STAGE_ROWS = 5000;
 
-/** Q14: an unfinished import expires; a finished one's rows and file go after the retention. */
+/**
+ * Q14: an unfinished import expires; a finished one's rows and file go after the retention. This is the most they're ever
+ * kept (docs/16 §5): the clean-up applies the institution's own, shorter time (spec 0050 Q6, A8).
+ */
 export const IMPORT_EXPIRY_MS = 7 * 86_400_000;
-export const IMPORT_RETENTION_MS = 30 * 86_400_000;
+export const IMPORT_RETENTION_MS = IMPORT_RETENTION_MAX_DAYS * 86_400_000;
 const TERMINAL = new Set(['DONE', 'FAILED', 'CANCELLED', 'EXPIRED']);
 /** Q2: a workbook with more sheets than this is refused (each is staged). */
 export const MAX_SHEETS = 30;

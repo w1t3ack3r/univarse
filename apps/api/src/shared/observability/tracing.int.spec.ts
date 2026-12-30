@@ -156,8 +156,8 @@ describe('[OB6] the leak test: real flows leave no secret in any log line or spa
 
     // Settings write (institution admin, stepped up): read the ETag, write with If-Match.
     // A core setting: product switches made by other suites can't hide it.
-    const read = await inject({ url: '/api/v1/settings/files.storageQuotaBytes', cookie: mSession });
-    const put = await inject({ method: 'PUT', url: '/api/v1/settings/files.storageQuotaBytes', cookie: mSession, headers: { 'if-match': String(read.headers.etag) }, body: { value: 1_073_741_824 } });
+    const read = await inject({ url: '/api/v1/settings/imports.retentionDays', cookie: mSession });
+    const put = await inject({ method: 'PUT', url: '/api/v1/settings/imports.retentionDays', cookie: mSession, headers: { 'if-match': String(read.headers.etag) }, body: { value: 30 } });
     expect(put.statusCode).toBe(200);
 
     // Password reset: request → emailed code → confirm with a new password.

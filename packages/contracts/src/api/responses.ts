@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { PERMISSIONS } from '../permissions.js';
 import { PRODUCTS } from '../products.js';
-import { SETTING_KEYS, SETTINGS, type SettingKey } from '../settings.js';
+import { SETTING_KEYS, SettingKind, SETTINGS, type SettingKey } from '../settings.js';
 import { paged } from './pagination.js';
 
 const Uuid = z.string().meta({ format: 'uuid' });
@@ -59,6 +59,12 @@ export const ActiveProducts = z.object({ data: z.array(z.enum(PRODUCTS)) }).stri
 export const ProductStateResponse = z.object({ product: z.enum(PRODUCTS), entitled: z.boolean(), enabled: z.boolean(), active: z.boolean() }).strict();
 export const ProductOverview = z.object({ data: z.array(ProductStateResponse) }).strict();
 
+const kindOf = (key: SettingKey) => {
+  const kind = SettingKind.options.find((o) => o.shape.type.value === SETTINGS[key].kind.type);
+  if (!kind) throw new Error(`No kind for ${key}`);
+  return kind;
+};
+
 /**
  * One variant per registry key: `key` is a literal, and `value`/`default` are THAT key's schema, so the
  * key → value relationship is exact in responses (the key is in the body here, unlike requests).
@@ -68,6 +74,10 @@ const settingView = (key: SettingKey) =>
     .object({
       key: z.literal(key),
       label: z.string(),
+      // Spec 0050 Q3: how the generic form shows it; the kind is this key's own.
+      group: z.literal(SETTINGS[key].group),
+      help: z.string(),
+      kind: kindOf(key),
       value: SETTINGS[key].schema,
       default: SETTINGS[key].schema,
       source: z.enum(['default', 'tenant']),
@@ -79,6 +89,9 @@ const settingView = (key: SettingKey) =>
     .strict();
 export const SettingViewResponse = z.union(SETTING_KEYS.map(settingView) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]]);
 export const SettingList = z.object({ data: z.array(SettingViewResponse) }).strict();
+
+/** Spec 0050 Q7, A12: the limit UniVarse sets for the institution, and what its documents take up (waiting ones included). */
+export const StorageUse = z.object({ limitBytes: z.number().int().min(0), usedBytes: z.number().int().min(0) }).strict();
 
 export const FILE_DOWNLOAD_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const;
 export const FileViewResponse = z

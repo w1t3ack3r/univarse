@@ -181,6 +181,26 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 - [18](../18-roadmap.md): P2-S7, and Credo in Phase 3's adapters.
 - [19](../19-decision-log.md): ADR-043 (integration secrets, and which webhooks may credit a payment); Credo added to ADR-011.
 
+## Decisions made while building
+
+**PR A (written before the code, for the owner's approval):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A1 | **A fifth kind, `limits`:** a small table of numbers (who, by which limit), beside Q3's number, range, choice and switch. The session limits use it. | One key holds six numbers that are set together. Six keys would mean six step-ups and six audit entries for one decision. |
+| A2 | **The unit limits are drawn by the generic form too,** and their own card goes. The bar showing the range is now part of the `range` kind. | Two forms with the same step-up, reset and conflict handling would drift apart. A key can still have its own card when one needs it. |
+| A3 | **No key uses `choice` or `switch` yet.** Their forms are built and tested by drawing them; the browser journeys cover the kinds in use. Saving, step-up, reset and conflicts are one piece of code for every kind. | Q2: no setting is added only to exercise a form. |
+| A4 | **Session limits have a floor as well as a ceiling:** at least 5 minutes idle and 1 hour in total. | A limit of 0 would sign everyone out, including the only person who could change it back. |
+| A5 | **A running session is measured from when it began and was last used,** against today's limits, on every request. One past them is ended for good, so loosening the limit later doesn't bring it back. A session never outlives what it was given when it began. | Q5's "the next time it's used". Shortening only the stored expiry would leave an unused session alive until its old time. |
+| A6 | **If the stored session limits can't be read as valid, sessions use docs/08 §3.3's own values,** and the error is logged. Every other setting still fails closed. | Failing closed here would lock the whole institution out, with nobody able to sign in to fix it. The baseline is the loosest value allowed, so nothing is weakened past it. |
+| A7 | **Reading a setting becomes its own small service (`SettingsReader`),** used by sessions, files and the worker. It can read inside the caller's transaction. | The settings API depends on sessions, and sessions now depend on settings: one service would be a circular import. A read on a second connection inside a transaction can exhaust the pool. |
+| A8 | **Import retention is applied by the clean-up, not stamped on the import.** An import keeps its 30-day date as the ceiling; the clean-up removes it at that date or at the setting's, whichever is first. | A shorter period then covers files already held, which is why an institution would shorten it. Nothing is ever kept beyond 30 days. |
+| A9 | **The storage limit is `tenant.storage_limit_bytes`,** 1 GB by default, set in the console in whole GB from 1 to 10,240, with a reason. The permission is `platform.tenant.entitlements` (step-up), the one that grants products. | Storage is part of the plan (Q7), and a plan change already needs that permission and a reason. |
+| A10 | **`files.storageQuotaBytes` leaves the registry now,** so every settings route answers 404 for it. A stored row is ignored and reported in the log, and a migration in the next release deletes it. **A limit raised through the old route isn't carried over.** | That route is the gap Q7 closes, so carrying its values over would keep the result. UniVarse sets any larger limit in the console. |
+| A11 | **A limit below what's already stored deletes nothing:** new uploads are refused until there's room. | The limit is about cost. Losing documents isn't an acceptable result of a plan change. |
+| A12 | **`GET /storage`** (`settings.tenant.view`) answers the institution's limit and use. | Q7: the institution sees both. Neither is a setting any more, so they don't belong in the settings list. |
+| A13 | **The database holds part of the plan guardrail:** the institution side's role can't update `storage_limit_bytes` or `entitled`, and can't delete a product row. **It can still add a missing product row,** because provisioning and the seed use the same role. | Code was the only thing in the way. Closing the last part needs a separate role for provisioning, which is work of its own. |
+
 ## Out of scope
 
 - Taking a payment, provider adapters, "test this connection", webhooks and live mode (Phase 3).

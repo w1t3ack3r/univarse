@@ -3,7 +3,7 @@
 // (Q3). Every change and its audit row commit together. The tenant is always from the path, and an unknown one is 404.
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { ALWAYS_ON, DEFAULT_PAGE_LIMIT, isProduct, PRODUCTS, type PlatformOps } from '@univarse/contracts';
+import { ALWAYS_ON, BYTES_PER_GB, DEFAULT_PAGE_LIMIT, isProduct, PRODUCTS, type PlatformOps } from '@univarse/contracts';
 import type { PlatformClient } from '@univarse/db';
 import { checkLogo, isTemplateId, registryWritable, regulatorForType, textColorOn, typeMayChange, type LogoProblem } from '@univarse/domain';
 import type { z } from 'zod';
@@ -109,6 +109,7 @@ export class TenantRegistry {
         version: true,
         suspendedReason: true,
         template: true,
+        storageLimitBytes: true,
         createdAt: true,
         updatedAt: true,
         shard: { select: { id: true, name: true, kind: true, status: true, region: true } },
@@ -151,6 +152,7 @@ export class TenantRegistry {
         const row = flags.get(product);
         return { product, alwaysOn: always, entitled: always || (row?.entitled ?? false), enabled: always || (row?.enabled ?? false) };
       }),
+      storageLimitBytes: Number(t.storageLimitBytes),
       keys: t.dataKeys.map((k) => ({ version: k.version, status: k.status, createdAt: k.createdAt.toISOString(), retiredAt: k.retiredAt?.toISOString() ?? null, destroyedAt: k.destroyedAt?.toISOString() ?? null })),
       regulatory: {
         regulator: regulatorForType(t.type),
@@ -280,6 +282,18 @@ export class TenantRegistry {
       if (before.releaseRing === ring) return;
       await tx.tenant.update({ where: { id }, data: { releaseRing: ring }, select: { id: true } });
       await this.audit(tx, actor, id, 'platform.tenant.ring_changed', { before: before.releaseRing, after: ring }, meta);
+    });
+  }
+
+  /** Spec 0050 Q7: how much it may store. Setting the limit it already has changes and records nothing. */
+  async setStorageLimit(actor: PlatformActor, id: string, body: { limitGb: number; reason: string }, meta: RequestMeta): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      await this.writable(tx, id);
+      const before = await tx.tenant.findUniqueOrThrow({ where: { id }, select: { storageLimitBytes: true } });
+      const next = BigInt(body.limitGb) * BigInt(BYTES_PER_GB);
+      if (before.storageLimitBytes === next) return;
+      await tx.tenant.update({ where: { id }, data: { storageLimitBytes: next }, select: { id: true } });
+      await this.audit(tx, actor, id, 'platform.tenant.storage_limit_changed', { before: Number(before.storageLimitBytes), after: Number(next), reason: body.reason }, meta);
     });
   }
 }

@@ -95,7 +95,7 @@ Revisit the threat model at the start of every roadmap phase. New modules add ro
 
 ### 3.3 Sessions
 - 256-bit random session ID. The cookie `__Host-uv_sid` is `Secure; HttpOnly; SameSite=Lax; Path=/`. The server stores only `SHA-256(id)`. Sessions are looked up under the requesting tenant's RLS context, so another tenant's token is simply not found (the membership check). One-time codes are low-entropy, so they are hashed with HMAC-SHA256 using a server-side pepper and limited to 5 attempts.
-- Lifetimes `[CONFIG]` within bounds:
+- Lifetimes. For an institution's people these are the most allowed, and the defaults: the IT Admin may set shorter ones (`security.sessionLimits`, [spec 0050](specs/0050-settings-integrations-branding.md) Q5), never longer, and never under 5 minutes idle or 1 hour in total. A change reaches running sessions at their next request. The console's are fixed:
 
 | User type | Idle timeout | Absolute |
 |-----------|--------------|----------|

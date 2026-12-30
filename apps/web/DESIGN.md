@@ -432,6 +432,15 @@ The Registrar's move into the next session, in the Calendar's language.
 - **Following the worker:** a spinner and one line ("Working through the steps"), announced once; the page reads the run again every two seconds.
 - **The pause:** "Review To, then activate it" with a quiet "Review To" (the session's own page), what activating does now, and the lime "Activate To".
 
+### Settings (spec 0050)
+The home of what the institution configures (Operate). To be scanned: the value first, the form only on asking.
+- **A group** is one white card (Signing in, Files, Course registration); its settings are rows parted by a hairline, never cards in a card.
+- **A setting:** its name (600), a status chip (Default sage, Custom lime-wash), a quiet "Change" at the right; then its value as a figure at the extra-large size with its unit muted beside it, a range also on the 6px band, a table of limits as a table; a line of help; last, muted, who set it and who may.
+- **Its form** opens in the row, one at a time on the page, so the page has one lime button. A form with unsaved changes isn't closed for another: it says to save or cancel first. Focus moves to the first field on opening and back to "Change" on closing.
+- **Kinds:** number, range, choice and switch (both as radio rows, the default marked), limits (a group of fields per row). Each field's hint says what it allows and its default. A new key needs no new design.
+- **Storage** sits with Files: used of the limit, on the same band, "Full" as a waiting chip. No control: the limit is UniVarse's.
+- **On their own pages:** the other places to configure, as list rows with an icon tile, what each holds and who changes it.
+
 ### Step-up Dialog
 Native dialog, max 440px, 22px corners, raised shadow, 24px padding; backdrop deep at 55%. Rises 16px and fades in over 280ms.
 

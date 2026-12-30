@@ -28,17 +28,14 @@ import { BUS_SUBSCRIBE, InvalidationBus } from './shared/infra/invalidation-bus.
 import { ProductsController } from './modules/products/products.controller.js';
 import { FileStorage } from './modules/files/file-storage.js';
 import { FilesController } from './modules/files/files.controller.js';
+import { StorageController } from './modules/files/storage.controller.js';
 import { FilesService } from './modules/files/files.service.js';
 import { ExportsController } from './modules/exports/exports.controller.js';
 import { ExportsService } from './modules/exports/exports.service.js';
 import { SettingsCache } from './modules/settings/settings-cache.js';
 import { SettingsController } from './modules/settings/settings.controller.js';
-import {
-  SETTINGS_REGISTRY,
-  SettingsService,
-  settingsRegistryProvider,
-  type SettingsRegistry,
-} from './modules/settings/settings.service.js';
+import { SETTINGS_REGISTRY, SettingsReader, settingsRegistryProvider, type SettingsRegistry } from './modules/settings/settings-reader.js';
+import { SettingsService } from './modules/settings/settings.service.js';
 import { TenantProfileController } from './modules/tenant-profile/tenant-profile.controller.js';
 import { AppointmentsService } from './modules/staff/appointments.service.js';
 import { AccreditationService } from './modules/catalogue/accreditation.service.js';
@@ -108,6 +105,7 @@ export const API_CONTROLLERS = [
   ProductsController,
   SettingsController,
   FilesController,
+  StorageController,
   ExportsController,
   OrgController,
   ImportsController,
@@ -181,6 +179,7 @@ export class AppModule {
         ProductService,
         ProductDeclarationCheck,
         SettingsCache,
+        SettingsReader,
         SettingsService,
         FileStorage,
         FilesService,

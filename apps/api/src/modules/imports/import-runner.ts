@@ -24,6 +24,7 @@ import { XLSX_MIME } from '../files/file-types.js';
 import type { Actor } from '../identity/actor.js';
 import { holdsSomewhere } from '../identity/policy.js';
 import { ProductService } from '../products/product.service.js';
+import { isInvalidStored, SettingsReader } from '../settings/settings-reader.js';
 import { loadGrants } from '../identity/session.service.js';
 import { ImportMirror, IMPORT_MIRRORED } from './import-mirror.js';
 import { heldCounts, heldProblem, ImporterRegistry, MappingProblem, type Checked, type CheckedRow, type Importer } from './importer.js';
@@ -95,6 +96,7 @@ export class ImportRunner {
     private readonly registry: ImporterRegistry,
     private readonly mirror: ImportMirror,
     private readonly products: ProductService,
+    private readonly settings: SettingsReader,
   ) {}
 
   /** One pass over every served institution. One institution's failure holds no other. */
@@ -875,8 +877,11 @@ export class ImportRunner {
 
   /** Q14: a finished import's rows and file, past the retention. Its record (who, when, counts) stays. */
   private async purge(t: Tenant, now: Date): Promise<number> {
+    const kept = await this.retentionMs(t);
     return this.shards.tx(t.shardId, t.id, async (tx) => {
-      const due = await tx.importJob.findMany({ where: { purgeAfter: { lt: now }, rowsPurgedAt: null }, select: { id: true, fileId: true, importer: true }, take: 50 });
+      // Spec 0050 A8: at the institution's time or the import's own date, whichever is first. So a shorter time covers the
+      // files already held, and nothing outlives the date it was given.
+      const due = await tx.importJob.findMany({ where: { OR: [{ purgeAfter: { lt: now } }, { endedAt: { lt: new Date(now.getTime() - kept) } }], rowsPurgedAt: null }, select: { id: true, fileId: true, importer: true }, take: 50 });
       for (const j of due) {
         const rows = await tx.importRow.deleteMany({ where: { importId: j.id } });
         // The file, once no other import of it is left (spec 0047 Q28: a workbook's sheets are imported one at a time):
@@ -888,6 +893,16 @@ export class ImportRunner {
       }
       return due.length;
     });
+  }
+
+  /** Spec 0050 Q6. A stored value that can't be read as valid (the reader logs it) stops no clean-up: the most applies. */
+  private async retentionMs(t: Tenant): Promise<number> {
+    try {
+      return (await this.settings.get({ tenantId: t.id, shardId: t.shardId }, 'imports.retentionDays')) * 86_400_000;
+    } catch (err) {
+      if (!isInvalidStored(err)) throw err;
+      return IMPORT_RETENTION_MS;
+    }
   }
 
   private async mirrorRecent(t: Tenant, now: Date): Promise<number> {

@@ -161,6 +161,8 @@ model Tenant {
   template               String?
   /// Spec 0037 Q12: which release ring it's in.
   releaseRing            ReleaseRing     @default(GENERAL) @map("release_ring")
+  /// Spec 0050 Q7: how many bytes of documents it may hold. The console's alone: the tenant API's role can't update it.
+  storageLimitBytes      BigInt          @default(1073741824) @map("storage_limit_bytes")
   createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   version                Int             @default(0)

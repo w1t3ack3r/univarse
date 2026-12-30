@@ -1,12 +1,13 @@
 import { securityFields } from '../../shared/observability/security.js';
 import { Injectable, Logger } from '@nestjs/common';
-import { isPermission } from '@univarse/contracts';
+import { isPermission, SESSION_BASELINE, type SessionLimits } from '@univarse/contracts';
 import type { TenantTx } from '@univarse/db';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
 import { ProblemError } from '../../shared/errors/problem.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
-import { SESSION_LIFETIMES, sessionClassFor, type Actor, type Grant, type SessionClass } from './actor.js';
+import { isInvalidStored, SettingsReader } from '../settings/settings-reader.js';
+import { SESSION_LIMIT_ROW, sessionClassFor, type Actor, type Grant } from './actor.js';
 import { newSessionToken, sha256 } from './tokens.js';
 
 export const SESSION_COOKIE = '__Host-uv_sid';
@@ -15,6 +16,8 @@ export const CHALLENGE_COOKIE = '__Host-uv_mfa';
 const MAX_ACTIVE_SESSIONS = 5;
 /** Don't write last_seen on every request; 60s granularity is enough for idle timeouts. */
 const TOUCH_INTERVAL_MS = 60_000;
+/** A session past its institution's limits (spec 0050 Q5), ended when it was next used. */
+export const LIMIT_REVOKE_REASON = 'session_limit';
 
 export interface SessionFlags {
   mfaAt?: Date | null;
@@ -36,7 +39,25 @@ export class SessionService {
   constructor(
     private readonly shards: ShardRegistry,
     private readonly audit: AuditWriter,
+    private readonly settings: SettingsReader,
   ) {}
+
+  /**
+   * Spec 0050 Q5: how long this person's sessions last, by the institution's limits. A5/A6: a stored value that can't be
+   * read as valid (the reader logs it) gives the platform's own limits, the loosest allowed: refusing instead would lock
+   * out the whole institution, with nobody able to sign in and correct it.
+   */
+  private async lifetime(tx: TenantTx, tenantId: string, roleKeys: readonly string[], grants: readonly Grant[]): Promise<{ idleMs: number; totalMs: number }> {
+    let limits: SessionLimits;
+    try {
+      limits = await this.settings.getIn(tx, tenantId, 'security.sessionLimits');
+    } catch (err) {
+      if (!isInvalidStored(err)) throw err;
+      limits = SESSION_BASELINE;
+    }
+    const { idleMinutes, totalHours } = limits[SESSION_LIMIT_ROW[sessionClassFor(roleKeys, grants)]];
+    return { idleMs: idleMinutes * 60_000, totalMs: totalHours * 3_600_000 };
+  }
 
   /** Audit fields shared by session-related events. */
   static auditMeta(meta: SessionMeta | undefined) {
@@ -85,15 +106,15 @@ export class SessionService {
     const token = newSessionToken();
     const now = new Date();
     const { grants, roleKeys } = await this.loadGrants(tx, userId, now);
-    const life = SESSION_LIFETIMES[sessionClassFor(roleKeys, grants)];
+    const life = await this.lifetime(tx, tenantId, roleKeys, grants);
     const { id: sessionId } = await tx.session.create({
       select: { id: true },
       data: {
         tenantId,
         userId,
         tokenHash: sha256(token),
-        idleExpiresAt: new Date(now.getTime() + life.idleMin * 60_000),
-        absoluteExpiresAt: new Date(now.getTime() + life.absoluteHours * 3_600_000),
+        idleExpiresAt: new Date(now.getTime() + life.idleMs),
+        absoluteExpiresAt: new Date(now.getTime() + life.totalMs),
         ip: meta.ip,
         userAgent: meta.userAgent?.slice(0, 512) ?? null,
         mfaAt: opts.mfaAt ?? null,
@@ -110,7 +131,7 @@ export class SessionService {
     if (excess.length > 0) {
       await tx.session.updateMany({ where: { id: { in: excess } }, data: { revokedAt: now, revokeReason: 'max_sessions' } });
     }
-    return { token, maxAgeSec: life.absoluteHours * 3600, sessionId };
+    return { token, maxAgeSec: life.totalMs / 1000, sessionId };
   }
 
   /**
@@ -133,9 +154,16 @@ export class SessionService {
       if (session.revokedAt || expired || session.user.status !== 'ACTIVE') return null;
 
       const { grants, roleKeys } = await this.loadGrants(tx, session.userId, now);
+      // Spec 0050 Q5, A5: held to today's limits, measured from when it began and was last used, never past what it was
+      // given at the start. One past them is ended for good: a later, looser limit doesn't bring it back.
+      const life = await this.lifetime(tx, tenant.tenantId, roleKeys, grants);
+      const endsAt = Math.min(session.absoluteExpiresAt.getTime(), session.createdAt.getTime() + life.totalMs);
+      if (endsAt <= now.getTime() || session.lastSeenAt.getTime() + life.idleMs <= now.getTime()) {
+        await tx.session.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: now, revokeReason: LIMIT_REVOKE_REASON } });
+        return null;
+      }
       if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
-        const life = SESSION_LIFETIMES[sessionClassFor(roleKeys, grants) satisfies SessionClass];
-        const idle = new Date(Math.min(now.getTime() + life.idleMin * 60_000, session.absoluteExpiresAt.getTime()));
+        const idle = new Date(Math.min(now.getTime() + life.idleMs, endsAt));
         await tx.session.update({ where: { id: session.id }, data: { lastSeenAt: now, idleExpiresAt: idle } });
       }
       return {

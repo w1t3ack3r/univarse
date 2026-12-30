@@ -10,7 +10,6 @@ import { ProblemError } from '../../shared/errors/problem.js';
 import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service.js';
 import type { Actor } from '../identity/actor.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
-import { SettingsService } from '../settings/settings.service.js';
 import { declaredTypeProblem, maxBytesFor, sanitiseFileName, type UploadPurpose } from './file-types.js';
 import { FileStorage, UPLOAD_TTL_SEC } from './file-storage.js';
 
@@ -72,7 +71,6 @@ export class FilesService {
   constructor(
     private readonly shards: ShardRegistry,
     private readonly storage: FileStorage,
-    private readonly settings: SettingsService,
     private readonly audit: AuditWriter,
   ) {}
 
@@ -83,7 +81,6 @@ export class FilesService {
       throw new ProblemError(422, 'file.too_large', 'File too large');
     }
     if (declaredTypeProblem(input.name, input.mime, purpose)) throw new ProblemError(422, 'file.type_not_allowed', 'File type not allowed');
-    const quota = BigInt(await this.settings.get(tenant, 'files.storageQuotaBytes'));
     const id = randomUUID();
     const key = quarantineKey(tenant.tenantId, id);
     const expiresAt = new Date(Date.now() + UPLOAD_TTL_SEC * 1000);
@@ -94,7 +91,8 @@ export class FilesService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`files-quota:${tenant.tenantId}`}))`;
       const reserved = await reservedTotal(tx, tenant.tenantId);
       await this.afterQuotaRead?.();
-      if (reserved + size > quota) throw new ProblemError(409, 'file.quota_exceeded', 'Storage quota exceeded');
+      // Spec 0050 Q7: UniVarse's limit, from the platform. One below what's stored deletes nothing; it refuses more (A11).
+      if (reserved + size > BigInt(tenant.storageLimitBytes)) throw new ProblemError(409, 'file.quota_exceeded', 'Storage quota exceeded');
       const created = await tx.fileObject.create({
         data: {
           id,
@@ -125,6 +123,12 @@ export class FilesService {
     });
     const upload = await this.storage.presignUpload(key, input.mime, input.sizeBytes);
     return { file: toView(row), upload, expiresAt: expiresAt.toISOString() };
+  }
+
+  /** Spec 0050 Q7, A12: the institution's limit, and what counts towards it. */
+  async storageUse(tenant: TenantContext): Promise<{ limitBytes: number; usedBytes: number }> {
+    const used = await this.shards.tx(tenant.shardId, tenant.tenantId, (tx) => reservedTotal(tx, tenant.tenantId));
+    return { limitBytes: tenant.storageLimitBytes, usedBytes: Number(used) };
   }
 
   /** The uploader says the bytes are in. Idempotent; a lapsed slot can't be completed. */

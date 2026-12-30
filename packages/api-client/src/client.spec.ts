@@ -134,8 +134,8 @@ describe('[OA8] settings: the key picks the value type; writes send If-Match and
 
   it('[OA8] types: the value for a key is that key’s registry type, and the view narrows to that key', () => {
     expectTypeOf<SettingViewOf<'registration.unitLimits'>['value']>().toEqualTypeOf<{ min: number; max: number }>();
-    expectTypeOf<SettingViewOf<'files.storageQuotaBytes'>['value']>().toEqualTypeOf<number>();
-    expectTypeOf<Parameters<typeof putSetting<'files.storageQuotaBytes'>>[2]>().toEqualTypeOf<SettingValue<'files.storageQuotaBytes'>>();
+    expectTypeOf<SettingViewOf<'imports.retentionDays'>['value']>().toEqualTypeOf<number>();
+    expectTypeOf<Parameters<typeof putSetting<'imports.retentionDays'>>[2]>().toEqualTypeOf<SettingValue<'imports.retentionDays'>>();
   });
 
   it('[OA8] a write sends If-Match and returns the new ETag; a read returns its ETag', async () => {

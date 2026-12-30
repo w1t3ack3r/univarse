@@ -37,6 +37,8 @@ import { ExportMirror } from './modules/exports/export-mirror.js';
 import { ExportPass } from './modules/exports/export-pass.js';
 import { ImportMirror } from './modules/imports/import-mirror.js';
 import { ImportRunner } from './modules/imports/import-runner.js';
+import { SettingsCache } from './modules/settings/settings-cache.js';
+import { SettingsReader, settingsRegistryProvider } from './modules/settings/settings-reader.js';
 import { ImporterRegistry } from './modules/imports/importer.js';
 import { PolicyService } from './modules/identity/policy.js';
 import { CoursesImporter } from './modules/catalogue/courses.importer.js';
@@ -188,6 +190,10 @@ export class WorkerModule {
         ActivateSession,
         RolloverRunner,
         CurriculumImporter,
+        // Spec 0050 Q6: how long the clean-up keeps an import's file.
+        settingsRegistryProvider,
+        SettingsCache,
+        SettingsReader,
         ImportMirror,
         ImportRunner,
         // Spec 0039 Q11: every shard's health, once a minute, for the console's Shards page.

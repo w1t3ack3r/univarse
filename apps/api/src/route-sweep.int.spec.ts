@@ -1320,6 +1320,21 @@ const DECLS: Record<RouteKey, Decl> = {
     },
   },
 
+  // Spec 0050 A12: this institution's own limit and use, two numbers from its own rows.
+  'GET /api/v1/storage': {
+    auth: 'session',
+    classes: ['keyed'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/storage', ...(cookie ? { cookie } : {}) }),
+    prepare: () => ({
+      req: { method: 'GET', host: A, url: '/api/v1/storage', cookie: regA.session },
+      verify: async (r) => {
+        expectStatus(r, 200);
+        const own = await forTenant(h.shard, tenant.A).fileObject.aggregate({ _sum: { reservedBytes: true } });
+        expect(json(r)).toEqual({ limitBytes: 1024 ** 3, usedBytes: Number(own._sum.reservedBytes ?? 0) });
+      },
+    }),
+  },
+
   'GET /api/v1/settings': {
     auth: 'session',
     classes: ['collection'],

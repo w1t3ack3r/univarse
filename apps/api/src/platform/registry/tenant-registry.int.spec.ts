@@ -135,6 +135,7 @@ describe('[Q1] who may do what', () => {
     const cold = await session('OWNER', false);
     expect((await call('PUT', `/tenants/${t.id}`, { cookie: cold, ifMatch: '"v0"', body: profile(t) })).body.code).toBe('auth.step_up_required');
     expect((await call('PUT', `/tenants/${t.id}/products/bursary`, { cookie: cold, body: { entitled: true, reason: 'because I said' } })).body.code).toBe('auth.step_up_required');
+    expect((await call('PUT', `/tenants/${t.id}/storage`, { cookie: cold, body: { limitGb: 2, reason: 'because I said' } })).body.code).toBe('auth.step_up_required');
     expect((await call('GET', '/tenants')).status).toBe(401);
   });
 });
@@ -312,6 +313,42 @@ describe('[Q9, Q10, Q16] branding', () => {
     expect((await put(png(2000, 64))).body.code).toBe('tenant.logo_refused');
     expect((await put(png(64, 64, 256 * 1024 + 1))).body.code).toBe('tenant.logo_refused');
     expect((await call('GET', `/tenants/${t.id}`, { cookie })).body).toMatchObject({ branding: { logoSha256: null } });
+  });
+});
+
+describe('[spec 0050 Q7] the storage limit', () => {
+  const GB = 1024 ** 3;
+  const limitOf = async (id: string) => Number((await migrator.tenant.findUniqueOrThrow({ where: { id }, select: { storageLimitBytes: true } })).storageLimitBytes);
+
+  it('starts at 1 GB; UniVarse staff set it with a reason, audited with the limit before and after', async () => {
+    const t = await scratch();
+    const cookie = await as('SUPER_ADMIN');
+    expect((await call('GET', `/tenants/${t.id}`, { cookie })).body).toMatchObject({ storageLimitBytes: GB });
+    expect((await call('PUT', `/tenants/${t.id}/storage`, { cookie, body: { limitGb: 50, reason: 'Signed for 50 GB' } })).status).toBe(204);
+    expect((await call('GET', `/tenants/${t.id}`, { cookie })).body).toMatchObject({ storageLimitBytes: 50 * GB });
+    const audit = (await auditFor(t.id)).at(-1);
+    expect(audit).toMatchObject({ action: 'platform.tenant.storage_limit_changed' });
+    expect(JSON.stringify(audit)).toContain('Signed for 50 GB');
+    expect(JSON.stringify(audit)).toMatch(new RegExp(`${String(GB)}.*${String(50 * GB)}|${String(50 * GB)}.*${String(GB)}`));
+    // The same limit again records nothing.
+    const count = (await auditFor(t.id)).length;
+    expect((await call('PUT', `/tenants/${t.id}/storage`, { cookie, body: { limitGb: 50, reason: 'Signed for 50 GB' } })).status).toBe(204);
+    expect((await auditFor(t.id)).length).toBe(count);
+  });
+
+  it('needs the permission and a step-up, a reason and a limit within bounds, on an institution that’s open', async () => {
+    const t = await scratch();
+    const body = { limitGb: 2, reason: 'Because they asked' };
+    const url = `/tenants/${t.id}/storage`;
+    for (const role of ['SUPPORT', 'FINANCE', 'READ_ONLY'] as const) expect([role, (await call('PUT', url, { cookie: await as(role), body })).status]).toEqual([role, 404]);
+    expect((await call('PUT', url, { body })).status).toBe(401);
+    const cookie = await as('OWNER');
+    for (const bad of [{ limitGb: 2 }, { ...body, reason: 'x' }, { ...body, limitGb: 0 }, { ...body, limitGb: 1.5 }, { ...body, limitGb: 10_241 }, { ...body, limitBytes: 5 }])
+      expect((await call('PUT', url, { cookie, body: bad })).status).toBe(400);
+    const closed = await scratch({ status: 'ARCHIVED' });
+    expect((await call('PUT', `/tenants/${closed.id}/storage`, { cookie, body })).body.code).toBe('tenant.closed');
+    expect((await call('PUT', '/tenants/00000000-0000-4000-8000-000000000000/storage', { cookie, body })).status).toBe(404);
+    expect([await limitOf(t.id), await limitOf(closed.id)]).toEqual([GB, GB]);
   });
 });
 

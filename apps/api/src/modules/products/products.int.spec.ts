@@ -4,7 +4,7 @@
  * Seeded plans: demo-uni is entitled to admissions/bursary/academics/helpdesk (none enabled);
  * test-poly to admissions. Every test restores that state.
  */
-import { forTenant } from '@univarse/db';
+import { createPlatformClient, forTenant } from '@univarse/db';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { createHarness, HOSTS, PASSWORD, type Harness, type InjectResult } from '../../testing/int-harness.js';
@@ -23,8 +23,10 @@ const sessionOf = (res: InjectResult): string => {
 
 const row = (tenant: 'demo' | 'poly', product: string) =>
   h.platform.tenantProduct.findUnique({ where: { tenantId_product: { tenantId: h.tenants[tenant], product } } });
+/** As the console would (the migrator here): the tenant API's own role can't grant a product (spec 0050 A13). */
+const migrator = createPlatformClient(process.env.PLATFORM_MIGRATOR_URL!);
 const setRow = (tenant: 'demo' | 'poly', product: string, data: { entitled?: boolean; enabled?: boolean }) =>
-  h.platform.tenantProduct.update({ where: { tenantId_product: { tenantId: h.tenants[tenant], product } }, data });
+  migrator.tenantProduct.update({ where: { tenantId_product: { tenantId: h.tenants[tenant], product } }, data });
 const auditFor = (tenant: 'demo' | 'poly', entityId: string) =>
   forTenant(h.shard, h.tenants[tenant]).auditEvent.findMany({ where: { entityType: 'tenant_product', entityId }, orderBy: { seq: 'asc' } });
 
@@ -65,9 +67,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const p of ['admissions', 'bursary', 'academics', 'helpdesk']) await setRow('demo', p, { entitled: true, enabled: false });
   await setRow('poly', 'admissions', { entitled: true, enabled: false });
-  await h.platform.tenantProduct.deleteMany({ where: { tenantId: h.tenants.demo, product: 'reporting' } });
+  await migrator.tenantProduct.deleteMany({ where: { tenantId: h.tenants.demo, product: 'reporting' } });
 });
 afterAll(async () => {
+  await migrator.$disconnect();
   await h.close();
 });
 

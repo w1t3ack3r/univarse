@@ -152,7 +152,7 @@ export function CalendarTypes({ types }: { types: Types }) {
   );
 
   return (
-    <div className="settings">
+    <div className="settings settings--calendar" id="calendar-types">
       {done ? (
         <Notice tone="success">
           <span role="status">{done}</span>

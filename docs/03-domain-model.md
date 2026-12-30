@@ -11,6 +11,7 @@ Entities per bounded context, their key fields, invariants and lifecycles. This 
 | Entity | Key fields | Notes |
 |--------|-----------|-------|
 | `Tenant` | slug, legalName, shortName, type (`UNIVERSITY`/`POLYTECHNIC`/`COLLEGE_OF_EDUCATION`), ownership (`FEDERAL`/`STATE`/`PRIVATE`), status, tier (`POOLED`/`DEDICATED`), shardId, region, suspendedReason, offboardingStartedAt, purgeAfter | slug is immutable and becomes the subdomain |
+| `Tenant.storageLimitBytes` | the most its files may take up; 1 GB unless changed | [Spec 0050](specs/0050-settings-integrations-branding.md) Q7. Part of the plan: only UniVarse changes it, in the console. The institution sees it with its use (`GET /storage`) |
 | `TenantDomain` | tenantId, hostname, kind (`SUBDOMAIN`/`CUSTOM`), verificationToken, verifiedAt, tlsStatus | Custom domains are verified by a DNS TXT record |
 | `Tenant.template` | the template it was provisioned from, as `polytechnic@3` | [Spec 0034](specs/0034-provisioning.md) Q6. Null for the seed's institutions. Each later setting gets a default per template. From [spec 0041](specs/0041-institution-profiles.md) (P2-S0) the templates are `@2`, each with its institution-type profile; `@3` (2026-12-06) renames one employment status, for new institutions only |
 | `TenantRegulatoryProfile` | tenantId, operatingStatus, state, regulatorReference, jambCode, version | [Spec 0033](specs/0033-tenant-registry.md) Q7. The regulator isn't stored: it follows the tenant's type |
@@ -326,7 +327,7 @@ Invariant: a bed space has at most one `HELD`/`CONFIRMED` allocation per session
 | `ImportMapping` | importer, name, signature (the header row's), mapping, savedBy/At | **Built in P2-S2** (Q6): applied to a new file whose headers match |
 | `AuditEvent` | actorType, actorId, action, entityType, entityId, before?, after?, reason?, ip, userAgent, requestId, prevHash, hash, occurredAt | Append-only, hash-chained per tenant |
 | `OutboxEvent` | type, payload, occurredAt, publishedAt, attempts |
-| `Setting` | key, scopeKey (`INSTITUTION` today), value (jsonb; NULL = reset to the registry default), version, updatedBy; effectiveFrom arrives with the first effective-dated key. Keys exist only in the registry (`packages/contracts`, [spec 0007](specs/0007-settings.md)); read through `SettingsService.get` only |
+| `Setting` | key, scopeKey (`INSTITUTION` today), value (jsonb; NULL = reset to the registry default), version, updatedBy; effectiveFrom arrives with the first effective-dated key. Keys exist only in the registry (`packages/contracts`, [spec 0007](specs/0007-settings.md)); read through `SettingsReader` only. Each key also describes how it's shown (group, help, kind), so its screen needs no page of its own ([spec 0050](specs/0050-settings-integrations-branding.md) Q3) |
 | `Sequence` | name (`receipt`, `invoice`, `matric:{programme}:{year}`), nextValue | Incremented with `UPDATE … RETURNING` inside the business transaction |
 
 ## 15. Core relationships (academic spine)
