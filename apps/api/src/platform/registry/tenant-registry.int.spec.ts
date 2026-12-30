@@ -324,7 +324,10 @@ describe('[spec 0050 Q7] the storage limit', () => {
     const t = await scratch();
     const cookie = await as('SUPER_ADMIN');
     expect((await call('GET', `/tenants/${t.id}`, { cookie })).body).toMatchObject({ storageLimitBytes: GB });
+    const told = () => migrator.cacheInvalidationEvent.count({ where: { tenantId: t.id, channel: 'uv:tenants:invalidate' } });
+    const before = await told();
     expect((await call('PUT', `/tenants/${t.id}/storage`, { cookie, body: { limitGb: 50, reason: 'Signed for 50 GB' } })).status).toBe(204);
+    expect(await told()).toBeGreaterThan(before); // every instance hears of it
     expect((await call('GET', `/tenants/${t.id}`, { cookie })).body).toMatchObject({ storageLimitBytes: 50 * GB });
     const audit = (await auditFor(t.id)).at(-1);
     expect(audit).toMatchObject({ action: 'platform.tenant.storage_limit_changed' });

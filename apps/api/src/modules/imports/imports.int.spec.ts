@@ -663,5 +663,11 @@ describe('[Q14, Q15] what’s kept, and where values never go', () => {
     const second = await cancelled();
     expect([await cleanUp(29.9), await purged(second)]).toEqual([0, false]);
     expect([await cleanUp(30.1), await purged(second)]).toEqual([1, true]);
+    // The import's own date still counts when it's the earlier of the two.
+    await keepFor(30);
+    const third = await cancelled();
+    await db.importJob.update({ where: { id: third }, data: { purgeAfter: days(10) } });
+    expect([await cleanUp(9.9), await purged(third)]).toEqual([0, false]);
+    expect([await cleanUp(10.1), await purged(third)]).toEqual([1, true]);
   });
 });

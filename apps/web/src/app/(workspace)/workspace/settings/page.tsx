@@ -1,5 +1,5 @@
 import { SETTING_GROUPS, SETTING_KEYS, SETTINGS, type SettingGroup } from '@univarse/contracts';
-import { ArrowRight, Calendar, Card, Grid, IdCard, Mortarboard, OrgChart } from '@univarse/ui';
+import { ArrowRight, Calendar, Card, Grid, IdCard, Mortarboard, Notice, OrgChart } from '@univarse/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -31,8 +31,8 @@ export default async function SettingsPage() {
     serverGet((api) => api.GET('/api/v1/storage')),
     serverGet((api) => api.GET('/api/v1/products')),
   ]);
-  if (res.status !== 200 || !res.data) notFound();
-  const views = res.data.data;
+  if (res.status === 403 || res.status === 404) notFound();
+  const views = res.status === 200 ? res.data?.data : undefined;
   const links = buildNav(SETTING_LINKS, me.permissions, products.data?.data ?? ['core']);
 
   return (
@@ -40,17 +40,21 @@ export default async function SettingsPage() {
       <h1 className="page__title">Settings</h1>
       <p className="page__lede">Rules your institution sets for itself. Every change takes effect straight away and is recorded with who made it.</p>
 
-      <SettingsList
-        groups={SETTING_GROUPS.filter((g) => SETTING_KEYS.some((k) => SETTINGS[k].group === g)).map((g) => {
-          const settings = views.filter((v) => v.group === g).map((view) => ({ view, who: whoCan(SETTINGS[view.key].manage) }));
-          return {
-            id: g,
-            title: TITLE[g],
-            settings,
-            also: g === 'records' ? <Storage use={use.status === 200 && use.data ? use.data : null} /> : settings.length === 0 ? <li className="setting setting--none">{OFF[g]}</li> : null,
-          };
-        })}
-      />
+      {views ? (
+        <SettingsList
+          groups={SETTING_GROUPS.filter((g) => SETTING_KEYS.some((k) => SETTINGS[k].group === g)).map((g) => {
+            const settings = views.filter((v) => v.group === g).map((view) => ({ view, who: whoCan(SETTINGS[view.key].manage) }));
+            return {
+              id: g,
+              title: TITLE[g],
+              settings,
+              also: g === 'records' ? <Storage use={use.status === 200 && use.data ? use.data : null} /> : settings.length === 0 ? <li className="setting setting--none">{OFF[g]}</li> : null,
+            };
+          })}
+        />
+      ) : (
+        <Notice requestId={res.requestId}>Your settings couldn’t be loaded. Reload the page to try again.</Notice>
+      )}
 
       {links.length > 0 ? (
         <section className="settings-section" aria-labelledby="s-elsewhere">

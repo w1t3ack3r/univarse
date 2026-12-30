@@ -200,6 +200,8 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 | A11 | **A limit below what's already stored deletes nothing:** new uploads are refused until there's room. | The limit is about cost. Losing documents isn't an acceptable result of a plan change. |
 | A12 | **`GET /storage`** (`settings.tenant.view`) answers the institution's limit and use. | Q7: the institution sees both. Neither is a setting any more, so they don't belong in the settings list. |
 | A13 | **The database holds part of the plan guardrail:** the institution side's role can't update `storage_limit_bytes` or `entitled`, and can't delete a product row. **It can still add a missing product row,** because provisioning and the seed use the same role. | Code was the only thing in the way. Closing the last part needs a separate role for provisioning, which is work of its own. |
+| A14 | **The Settings page shows every value first; a form opens only on "Change",** in place, one at a time. A form with unsaved changes isn't closed for another: it says to save or cancel first. | The page now holds several settings. Every form open at once would mean several main buttons and long scrolling, and swapping silently would lose what was typed. |
+| A15 | **"Who can change it" is worked out from the system roles' own permissions,** not written by hand. | It can't go out of date when a role changes. No screen edits a system role's permissions today; the slice that adds one reads them from the institution instead. |
 
 ## Out of scope
 
