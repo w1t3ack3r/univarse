@@ -103,7 +103,14 @@ test('an administrator corrects an address, and only the person can finish it', 
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
   // The list is paged by username: this user may be on any page, so go to it through the API's own order.
   const row = page.getByRole('row').filter({ hasText: u.username });
-  for (let next = page.getByRole('link', { name: 'Next page' }); (await row.count()) === 0 && (await next.count()) > 0; next = page.getByRole('link', { name: 'Next page' })) await next.click();
+  const next = page.getByRole('link', { name: 'Next page' });
+  while ((await row.count()) === 0 && (await next.count()) > 0) {
+    // The address changes with the rows. Without waiting for it, the loop reads the old page, clicks again, and can
+    // go past the page holding this user.
+    const href = (await next.getAttribute('href')) ?? '';
+    await next.click();
+    await expect(page).toHaveURL(`${DEMO}${href}`);
+  }
   await row.getByText('Correct address').click();
   const to = address('corrected');
   const asked = new Date();
