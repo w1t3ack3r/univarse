@@ -187,6 +187,29 @@ test('[spec 0050 Q3–Q7] an IT Admin shortens sign-in times and file retention,
     await expect(item.getByText(done, { exact: true })).toBeVisible();
   }
 
+  // A reset still on its way when another setting's form is opened: that form stays, with what's typed in it.
+  await files.getByRole('button', { name: 'Change: Keep imported files for' }).click();
+  await files.getByLabel('Days').fill('21');
+  await files.getByRole('button', { name: 'Save changes' }).click();
+  await expect(files.getByText('Saved: 21 days.')).toBeVisible();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/v1/settings/imports.retentionDays', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await files.getByRole('button', { name: 'Change: Keep imported files for' }).click();
+  await files.getByRole('button', { name: 'Reset to default' }).click();
+  await files.getByRole('button', { name: 'Yes, reset' }).click();
+  await times.getByRole('button', { name: 'Change: How long people stay signed in' }).click();
+  await staff.getByLabel('In total (hours)').fill('9');
+  answer();
+  await expect(files.getByText('Back to the default: 30 days.')).toBeVisible();
+  await expect(staff.getByLabel('In total (hours)')).toHaveValue('9');
+  await expect(staff.getByLabel('In total (hours)')).toBeFocused();
+  await times.getByRole('button', { name: 'Cancel' }).click();
+  await page.unroute('**/api/v1/settings/imports.retentionDays');
+
   // The rest of what the institution configures, each on its own page.
   const elsewhere = page.getByRole('region', { name: 'On their own pages' });
   await expect(elsewhere.getByRole('link')).toHaveText([/^Products/, /^Unit types/, /^Staff settings/, /^Academic settings/, /^Calendar types/]);

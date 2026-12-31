@@ -49,6 +49,7 @@ export function SettingItem({
   const titleId = useId();
   const form = useRef<HTMLFormElement>(null);
   const change = useRef<HTMLButtonElement>(null);
+  const showing = useRef(open);
   const [view, setView] = useState(initial);
   const [etag, setEtag] = useState(() => etagOf(initial));
   const [draft, setDraft] = useState(() => toDraft(initial.kind, initial.value));
@@ -68,6 +69,7 @@ export function SettingItem({
 
   const firstField = () => form.current?.querySelector<HTMLElement>('input:not([type=radio]), input:checked')?.focus();
   useEffect(() => {
+    showing.current = open;
     if (open) firstField();
   }, [open]);
   useEffect(() => {
@@ -88,6 +90,8 @@ export function SettingItem({
     setConfirmReset(false);
   };
   const close = () => {
+    // Another setting's form may have been opened while a reset was on its way: that one stays, and keeps the focus.
+    if (!showing.current) return;
     onClose();
     // The button is back once the form has gone.
     requestAnimationFrame(() => change.current?.focus());
