@@ -14,6 +14,7 @@ import pg from 'pg';
 import { rlsCheck } from '@univarse/db-ops';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { drill, list, migrateShard, readyOne, retireShard, ShardRefused, type OpsDeps } from './shard-ops.js';
+import { dropDatabases } from './testing/drop-databases.js';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -77,8 +78,8 @@ afterAll(async () => {
   } finally {
     await c.end();
   }
-  for (const s of shards) await sql(POOL_MIGRATOR, `DROP DATABASE IF EXISTS ${s.database} WITH (FORCE)`);
   rmSync(dir, { recursive: true, force: true });
+  await dropDatabases(POOL_MIGRATOR, shards.map((s) => s.database));
 });
 
 const shardRow = async (name: string) =>

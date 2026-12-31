@@ -55,6 +55,7 @@ import { KeyMaintenance } from '../shared/crypto/key-maintenance.js';
 import { PLATFORM_DB } from '../shared/db/db.module.js';
 import { WorkerModule } from '../worker.module.js';
 import { copyToBucket, readBucket } from './ledger-copy.js';
+import { StderrLogger } from './stderr-logger.js';
 import { backupFacts, createDrillTenant, verifyChains, verifyDecrypt, verifyUnwrap, type Checkpoint } from './backup-checks.js';
 import { AuditWriter } from '../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../shared/db/db.module.js';
@@ -69,7 +70,8 @@ const config = loadConfig();
 // Spec 0015: the CLI publishes key-forget notices but never subscribes to the bus.
 const ctx = await NestFactory.createApplicationContext(
   WorkerModule.forRoot(config, { subscribe: false }),
-  { logger: ['error', 'warn'] },
+  // Never to stdout: a warning logged after the answer, while the command closes, would be read in its place.
+  { logger: new StderrLogger({ logLevels: ['error', 'warn'] }) },
 );
 const platform = ctx.get<PlatformClient>(PLATFORM_DB);
 const keys = ctx.get(KeyMaintenance);
@@ -149,6 +151,7 @@ async function tenantBySlug(slug: string | undefined) {
   });
 }
 
+let failure: string | null = null;
 try {
   switch (command) {
     case 'status': {
@@ -503,8 +506,13 @@ try {
       throw new Error(USAGE);
   }
 } catch (err) {
-  console.error(err instanceof Error ? err.message : String(err));
+  failure = err instanceof Error ? err.message : String(err);
   process.exitCode = 1;
 } finally {
-  await ctx.close();
+  try {
+    await ctx.close();
+  } finally {
+    // Last, after anything logged while closing: a failed run is reported by its last error line (tools/stack, `detail`).
+    if (failure !== null) console.error(failure);
+  }
 }
