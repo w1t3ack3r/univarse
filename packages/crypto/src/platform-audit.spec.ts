@@ -4,10 +4,10 @@ import type { PlatformClient } from '@univarse/db';
 import { describe, expect, it } from 'vitest';
 import { walkPlatformAuditChain, writePlatformAudit, type PlatformAuditPages, type PlatformAuditRow, type PlatformChainHead } from './platform-audit.js';
 
-/** A chain built by the real writer, against a fake transaction that keeps rows in an array. */
-async function chain(length: number): Promise<PlatformAuditRow[]> {
-  const rows: PlatformAuditRow[] = [];
-  const tx = {
+type Tx = Parameters<Parameters<PlatformClient['$transaction']>[0]>[0];
+/** A fake transaction that keeps the rows written in an array. */
+const txOver = (rows: PlatformAuditRow[]) =>
+  ({
     $executeRaw: () => Promise.resolve(0),
     platformAuditEvent: {
       findFirst: () => Promise.resolve(rows.at(-1) ?? null),
@@ -16,9 +16,13 @@ async function chain(length: number): Promise<PlatformAuditRow[]> {
         return Promise.resolve(data);
       },
     },
-  };
+  }) as unknown as Tx;
+
+/** A chain built by the real writer. */
+async function chain(length: number): Promise<PlatformAuditRow[]> {
+  const rows: PlatformAuditRow[] = [];
   for (let i = 0; i < length; i++)
-    await writePlatformAudit(tx as unknown as Parameters<Parameters<PlatformClient['$transaction']>[0]>[0], {
+    await writePlatformAudit(txOver(rows), {
       actorId: i % 2 ? '01a1b1d7-4639-720c-baed-d5e2a86521bb' : null,
       action: 'platform.test.event',
       tenantId: null,
@@ -37,6 +41,16 @@ const pagesOf =
   };
 
 const walk = (rows: readonly PlatformAuditRow[], knownHead: PlatformChainHead | null = null) => walkPlatformAuditChain(pagesOf(rows), { pageSize: 3, knownHead });
+
+describe('the writer', () => {
+  it.each(['actorId', 'action', 'tenantId', 'metadata'])('refuses an entry that leaves out its %s, and writes nothing', async (field) => {
+    const rows = await chain(2);
+    const entry = { actorId: null, action: 'platform.test.event', tenantId: null, metadata: {}, [field]: undefined };
+    await expect(writePlatformAudit(txOver(rows), entry as never)).rejects.toThrow(field);
+    expect(rows).toHaveLength(2);
+    expect(await walk(rows)).toMatchObject({ ok: true });
+  });
+});
 
 describe('[0031 Q5] the chain walk', () => {
   it('passes an intact chain, and reports its head', async () => {

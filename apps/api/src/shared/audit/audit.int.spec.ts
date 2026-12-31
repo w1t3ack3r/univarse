@@ -67,6 +67,13 @@ describe('hash-chained audit log (spec 0002 Part A)', () => {
     expect(await verify(t)).toEqual({ ok: true, count: 2 });
   });
 
+  it.each(['actorType', 'actorId', 'action', 'entityType', 'entityId'])('an entry that leaves out its %s is refused: written, the chain would never verify again', async (field) => {
+    const t = randomUUID();
+    await appendN(t, 1);
+    await expect(withTenantTx(h.shard, t, (tx) => writer.write(tx, t, { ...entry(2), [field]: undefined }))).rejects.toThrow(field);
+    expect(await verify(t)).toEqual({ ok: true, count: 1 });
+  });
+
   it('[A3] parallel appends in one tenant never fork the chain', async () => {
     const t = randomUUID();
     await Promise.all(Array.from({ length: 12 }, (_, i) => withTenantTx(h.shard, t, (tx) => writer.write(tx, t, entry(i + 1)))));

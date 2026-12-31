@@ -44,8 +44,16 @@ function hashOf(prev: Uint8Array, seq: bigint, occurredAt: Date, e: PlatformAudi
   return new Uint8Array(createHash('sha256').update(prev).update(body).digest());
 }
 
-/** Appends one event inside the caller's platform transaction (so the change and its audit commit together). */
+const REQUIRED = ['actorId', 'action', 'tenantId', 'metadata'] as const;
+
+/**
+ * Appends one event inside the caller's platform transaction (so the change and its audit commit together). A field left
+ * out is refused, whatever the caller's types say: it would be hashed as absent and stored as null, and the append-only
+ * chain could never verify again. No actor or institution is said with null.
+ */
 export async function writePlatformAudit(tx: Tx, entry: PlatformAuditEntry): Promise<bigint> {
+  const missing = REQUIRED.find((k) => (entry as Partial<PlatformAuditEntry>)[k] === undefined);
+  if (missing) throw new TypeError(`platform audit: an entry must say its ${missing}`);
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CHAIN_LOCK})`;
   const last = await tx.platformAuditEvent.findFirst({ orderBy: { seq: 'desc' }, select: { seq: true, hash: true } });
   const seq = (last?.seq ?? 0n) + 1n;

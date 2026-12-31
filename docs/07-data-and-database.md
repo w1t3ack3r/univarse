@@ -215,7 +215,7 @@ CREATE TABLE audit_event (
   hash bytea NOT NULL                -- sha256(prev_hash || canonical_json(row))
 );
 ```
-- The hash chain is per tenant. The previous hash is fetched with an advisory lock per tenant to serialise appends. A daily job verifies the chain and anchors the latest hash to the platform DB (and optionally external WORM storage).
+- The hash chain is per tenant. The previous hash is fetched with an advisory lock per tenant to serialise appends. Both audit writers (the institutions' and the platform's) refuse an entry with a field left out, such as who acted: hashed as absent and stored as null, it could never verify again. "Nobody" is said with null. A daily job verifies the chain and anchors the latest hash to the platform DB (and optionally external WORM storage).
 - Partition by month (`occurred_at`) once volume warrants it.
 
 ## 8. Encryption of sensitive fields
