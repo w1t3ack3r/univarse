@@ -35,6 +35,7 @@ import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { outboxAad } from '../outbox/outbox.js';
 import { contactAad } from '../../modules/identity/contact.service.js';
 import { exportPassphraseAad } from '../../modules/exports/export-keys.js';
+import { integrationSecretAad } from '../../modules/integrations/secret-aad.js';
 import { ENCRYPTED_COLUMNS } from './encrypted-columns.js';
 import { KeyMaintenance } from './key-maintenance.js';
 
@@ -77,7 +78,7 @@ interface Scratch {
   readonly id: string;
   readonly ref: { id: string; shardId: string };
   readonly values: {
-    table: 'mfa_factor' | 'outbox_event' | 'contact_change' | 'data_export';
+    table: 'mfa_factor' | 'outbox_event' | 'contact_change' | 'data_export' | 'integration_secret';
     /** For a table with more than one encrypted column. */
     column?: 'new_address_enc' | 'old_address_enc';
     id: string;
@@ -160,6 +161,15 @@ async function scratch(label: string, outbox = 3): Promise<Scratch> {
   const passphrase = `pass-${label}-${run}`;
   await db.dataExport.create({ data: { id: exportId, tenantId: t.id, passphraseEnc: await fieldCrypto.encrypt(t.id, Buffer.from(passphrase), exportPassphraseAad(t.id, exportId)) } });
   values.push({ table: 'data_export', id: exportId, aad: exportPassphraseAad(t.id, exportId), plaintext: passphrase });
+  // Spec 0050 Q11: a payment provider's key.
+  const connection = await db.integrationConnection.create({ data: { tenantId: t.id, provider: 'paystack', publicValues: {}, updatedById: user.id }, select: { id: true } });
+  const secretId = randomUUID();
+  const aad = integrationSecretAad(t.id, connection.id, 'secretKey');
+  const key = `provider-key-${label}-${run}`;
+  await db.integrationSecret.create({
+    data: { id: secretId, tenantId: t.id, connectionId: connection.id, field: 'secretKey', setById: user.id, setAt: new Date(), valueEnc: await fieldCrypto.encrypt(t.id, Buffer.from(key), aad) },
+  });
+  values.push({ table: 'integration_secret', id: secretId, aad, plaintext: key });
   return { id: t.id, ref: { id: t.id, shardId }, values };
 }
 
@@ -170,6 +180,10 @@ async function stored(s: Scratch): Promise<string[]> {
     if (v.table === 'contact_change') {
       const row = await db.contactChange.findUniqueOrThrow({ where: { id: v.id } });
       out.push((v.column === 'new_address_enc' ? row.newAddressEnc : row.oldAddressEnc) ?? '');
+      continue;
+    }
+    if (v.table === 'integration_secret') {
+      out.push((await db.integrationSecret.findUniqueOrThrow({ where: { id: v.id } })).valueEnc);
       continue;
     }
     if (v.table === 'data_export') {

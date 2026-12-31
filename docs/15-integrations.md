@@ -32,6 +32,8 @@ interface PaymentGateway {
 - Reconciliation: daily settlement pull (where the API exists) or CSV upload of settlement reports by bursary.
 - Test mode: gateway sandbox keys in staging. The fake gateway supports scripted outcomes (success, failure, delayed, duplicate webhook, amount mismatch).
 
+**Built so far** ([spec 0050](specs/0050-settings-integrations-branding.md) PR B): the connection itself, in Core's `integrations` module. Each provider is a typed description (`packages/contracts/src/integrations.ts`): its fields, which are secret, what their format can prove, and how its webhook proves itself. The API checks with it and the form is drawn from it. Only test details are accepted. Phase 3's adapters add the one service that reads a secret.
+
 ## 2. SMS (`comms` module)
 
 | Provider | Notes |
@@ -41,6 +43,7 @@ interface PaymentGateway {
 
 - Port: `SmsSender.send({ to: E164, body, category: 'OTP'|'TRANSACTIONAL'|'BROADCAST' })`.
 - Numbers are normalised to E.164 (`+234…`) with `libphonenumber-js`.
+- **The sender ID is asked for in Settings** ([spec 0050](specs/0050-settings-integrations-branding.md) Q15, PR B): 3 to 11 letters and digits, no general word, shown as requested. Registering it with the networks, and sending, come with the adapter.
 - Cost is tracked per tenant (`OutboundMessage.costKobo`). Per-tenant monthly caps and alerts.
 - Broadcast SMS needs the `comms.sms.broadcast` permission and shows a cost estimate before sending.
 
@@ -48,6 +51,7 @@ interface PaymentGateway {
 
 - Provider: Amazon SES / Postmark / Resend (pick one; the port makes it swappable).
 - Sending domain: `mail.univarse.ng` with **SPF, DKIM, DMARC (p=quarantine → reject)**. Tenants may later verify their own domain for the from-address.
+- **The institution's name and reply address** ([spec 0050](specs/0050-settings-integrations-branding.md) Q16, PR B): the From address stays UniVarse's; the name shown is the institution's once it chooses its short or full name, and `Reply-To` is an address it has confirmed by code. The outbox worker applies both as it sends. UniVarse's own notices always go out as UniVarse.
 - Separate streams: transactional (OTP, receipts) vs broadcast (announcements), so broadcast reputation can't hurt OTP delivery.
 - Bounce/complaint webhooks mark addresses as undeliverable.
 - Templates: MJML → HTML, with a plain-text alternative, tenant branding, and no remote tracking pixels.

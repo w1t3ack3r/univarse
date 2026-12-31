@@ -40,6 +40,10 @@ import { pathToFileURL } from 'node:url';
 /** Every tenant table, children before parents; a table missing from here stops the rows step (never a row left). */
 export const PURGE_TABLE_ORDER = [
   'data_export',
+  // Spec 0050: the payment connections, their secrets first, and how messages are signed.
+  'integration_secret',
+  'integration_connection',
+  'messaging_identity',
   // Spec 0043: an import's staged rows go with it (a cascade, so their own step may find none), and the imports
   // before their files; the saved mappings stand alone.
   'import_row',
@@ -142,6 +146,9 @@ export const PURGE_TABLE_ORDER = [
 type Deleter = (tx: TenantTx, tenantId: string) => Promise<{ count: number }>;
 const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org_unit'>, Deleter>> = {
   data_export: (tx, tenantId) => tx.dataExport.deleteMany({ where: { tenantId } }),
+  integration_secret: (tx, tenantId) => tx.integrationSecret.deleteMany({ where: { tenantId } }),
+  integration_connection: (tx, tenantId) => tx.integrationConnection.deleteMany({ where: { tenantId } }),
+  messaging_identity: (tx, tenantId) => tx.messagingIdentity.deleteMany({ where: { tenantId } }),
   import_row: (tx, tenantId) => tx.importRow.deleteMany({ where: { tenantId } }),
   import_job: (tx, tenantId) => tx.importJob.deleteMany({ where: { tenantId } }),
   import_mapping: (tx, tenantId) => tx.importMapping.deleteMany({ where: { tenantId } }),

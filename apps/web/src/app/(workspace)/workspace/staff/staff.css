@@ -33,16 +33,6 @@
   background: var(--uv-deep-soft);
   box-shadow: none;
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  width: fit-content;
-  font-weight: 500;
-  color: var(--uv-deep);
-  text-underline-offset: 4px;
-}
 
 /* ---------- The roll ---------- */
 .roll {

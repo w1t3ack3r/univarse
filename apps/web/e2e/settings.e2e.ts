@@ -212,7 +212,7 @@ test('[spec 0050 Q3–Q7] an IT Admin shortens sign-in times and file retention,
 
   // The rest of what the institution configures, each on its own page.
   const elsewhere = page.getByRole('region', { name: 'On their own pages' });
-  await expect(elsewhere.getByRole('link')).toHaveText([/^Products/, /^Unit types/, /^Staff settings/, /^Academic settings/, /^Calendar types/]);
+  await expect(elsewhere.getByRole('link')).toHaveText([/^Payment connections/, /^Email and SMS/, /^Products/, /^Unit types/, /^Staff settings/, /^Academic settings/, /^Calendar types/]);
   await expect(elsewhere.getByRole('link', { name: /Staff settings/ })).toContainText('Changed by the Institution Administrator or the Registrar.');
   await elsewhere.getByRole('link', { name: /Calendar types/ }).click();
   await expect(page).toHaveURL(/\/workspace\/academic-settings#calendar-types$/);

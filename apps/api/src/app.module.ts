@@ -32,6 +32,9 @@ import { StorageController } from './modules/files/storage.controller.js';
 import { FilesService } from './modules/files/files.service.js';
 import { ExportsController } from './modules/exports/exports.controller.js';
 import { ExportsService } from './modules/exports/exports.service.js';
+import { IntegrationsController, MessagingController } from './modules/integrations/integrations.controller.js';
+import { IntegrationsService } from './modules/integrations/integrations.service.js';
+import { MessagingService } from './modules/integrations/messaging.service.js';
 import { SettingsCache } from './modules/settings/settings-cache.js';
 import { SettingsController } from './modules/settings/settings.controller.js';
 import { SETTINGS_REGISTRY, SettingsReader, settingsRegistryProvider, type SettingsRegistry } from './modules/settings/settings-reader.js';
@@ -104,6 +107,8 @@ export const API_CONTROLLERS = [
   ContactController,
   ProductsController,
   SettingsController,
+  IntegrationsController,
+  MessagingController,
   FilesController,
   StorageController,
   ExportsController,
@@ -181,6 +186,9 @@ export class AppModule {
         SettingsCache,
         SettingsReader,
         SettingsService,
+        // Spec 0050 PR B: payment connections, and how messages are signed.
+        IntegrationsService,
+        MessagingService,
         FileStorage,
         FilesService,
         ExportsService,

@@ -1,7 +1,8 @@
 'use client';
 
 import { Card } from '@univarse/ui';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useOneOpen } from './one-open';
 import { SettingItem, type AnySetting } from './SettingItem';
 
 export interface SettingsGroup {
@@ -14,12 +15,7 @@ export interface SettingsGroup {
 
 /** Every group's settings. One form is open at a time; one with unsaved changes is never closed for another. */
 export function SettingsList({ groups }: { groups: readonly SettingsGroup[] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [nudge, setNudge] = useState({ key: '', times: 0 });
-  const unsaved = useRef(false);
-  const onDirty = useCallback((is: boolean) => {
-    unsaved.current = is;
-  }, []);
+  const { row } = useOneOpen();
   return groups.map((g) => (
     <section key={g.id} className="settings-section" aria-labelledby={`s-${g.id}`}>
       <h2 className="section-title" id={`s-${g.id}`}>
@@ -28,19 +24,7 @@ export function SettingsList({ groups }: { groups: readonly SettingsGroup[] }) {
       <Card>
         <ul className="setting-list">
           {g.settings.map(({ view, who }) => (
-            <SettingItem
-              key={view.key}
-              initial={view}
-              who={who}
-              open={open === view.key}
-              nudge={nudge.key === view.key ? nudge.times : 0}
-              onOpen={() => {
-                if (open !== null && unsaved.current) setNudge((n) => ({ key: open, times: n.times + 1 }));
-                else setOpen(view.key);
-              }}
-              onClose={() => setOpen(null)}
-              onDirty={onDirty}
-            />
+            <SettingItem key={view.key} initial={view} who={who} {...row(view.key)} />
           ))}
           {g.also}
         </ul>

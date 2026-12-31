@@ -536,6 +536,17 @@
 .page--wide {
   max-width: none;
 }
+/* The way back to the page this one belongs to. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: fit-content;
+  font-weight: 500;
+  color: var(--uv-deep);
+  text-underline-offset: 4px;
+}
 .page__title {
   margin: 0;
   font-size: var(--uv-display);

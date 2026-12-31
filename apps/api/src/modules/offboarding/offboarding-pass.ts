@@ -10,7 +10,7 @@ import { archiveDue, dueWarning, type TenantStatusName } from '@univarse/domain'
 import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/db.module.js';
 import { backgroundPass } from '../../shared/observability/background.js';
 import { Outbox } from '../../shared/outbox/outbox.js';
-import { IT_ADMIN_PERMISSION } from '../notices/notice-board.service.js';
+import { itAdminAddresses } from '../notices/it-admins.js';
 import { OffboardingArchive } from './offboarding-archive.js';
 
 const day = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' });
@@ -97,18 +97,11 @@ export class OffboardingPass {
   private async send(o: { id: string; tenantId: string; endsAt: Date; tenant: { shardId: string; legalName: string } }, w: { id: string; round: number; daysLeft: number }, now: Date): Promise<void> {
     const mail = warningEmail({ legalName: o.tenant.legalName, endsAt: o.endsAt, daysLeft: w.daysLeft, extension: w.round === 1 && w.daysLeft === 14 });
     const counts = await this.shards.tx(o.tenant.shardId, o.tenantId, async (tx) => {
-      const admins = await tx.userAccount.findMany({
-        where: {
-          status: 'ACTIVE',
-          email: { not: null },
-          roleAssignments: { some: { revokedAt: null, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }], role: { permissions: { has: IT_ADMIN_PERMISSION } } } },
-        },
-        select: { email: true },
-      });
+      const admins = await itAdminAddresses(tx, now);
       const already = await tx.outboxEvent.count({ where: { noticeId: w.id } });
       if (already > 0) return { itAdmins: admins.length, queued: Math.min(already, admins.length) };
       // The outbox's notice id names a platform message (a notice, or this warning): delivered even while suspended.
-      for (const a of admins) if (a.email) await this.outbox.enqueueEmail(tx, o.tenantId, { to: a.email, ...mail }, 'core', { noticeId: w.id });
+      for (const to of admins) await this.outbox.enqueueEmail(tx, o.tenantId, { to, ...mail }, 'core', { noticeId: w.id });
       return { itAdmins: admins.length, queued: admins.length };
     });
     await this.platform.$transaction(async (tx) => {

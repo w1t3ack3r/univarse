@@ -2541,3 +2541,82 @@ model RolloverOperation {
   @@unique([tenantId, runId, position])
   @@map("rollover_operation")
 }
+
+enum IntegrationMode {
+  TEST
+  LIVE
+}
+
+/// Spec 0050 Q8: an institution's connection to an outside service. Public values only; each secret is a row of its own.
+/// Removed: its public values and secrets go and the row stays, so its version never repeats (B1).
+model IntegrationConnection {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String          @map("tenant_id") @db.Uuid
+  provider     String
+  /// Only TEST until a provider's adapter ships (Q10): a check in the database says so too (B2).
+  mode         IntegrationMode @default(TEST)
+  publicValues Json            @map("public_values")
+  removedAt    DateTime?       @map("removed_at") @db.Timestamptz(3)
+  updatedById  String          @map("updated_by_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int             @default(0)
+
+  secrets IntegrationSecret[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, provider, mode])
+  @@map("integration_connection")
+}
+
+/// Spec 0050 Q11: write-only. Encrypted under the institution's key, bound to its connection and field.
+model IntegrationSecret {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  connectionId String   @map("connection_id") @db.Uuid
+  field        String
+  valueEnc     String   @map("value_enc")
+  setById      String   @map("set_by_id") @db.Uuid
+  setAt        DateTime @map("set_at") @db.Timestamptz(3)
+
+  connection IntegrationConnection @relation(fields: [tenantId, connectionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, connectionId, field])
+  @@map("integration_secret")
+}
+
+enum SmsSenderStatus {
+  REQUESTED
+}
+
+enum EmailNameStyle {
+  SHORT
+  LEGAL
+}
+
+/// Spec 0050 Q15, Q16: how the institution's messages are signed. One row, made with the first change.
+model MessagingIdentity {
+  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String           @map("tenant_id") @db.Uuid
+  senderId           String?          @map("sender_id")
+  senderStatus       SmsSenderStatus? @map("sender_status")
+  senderRequestedAt  DateTime?        @map("sender_requested_at") @db.Timestamptz(3)
+  /// NULL until chosen: email then says UniVarse (B13).
+  emailName          EmailNameStyle?  @map("email_name")
+  /// Confirmed only: an address waiting for its code is `pendingReplyTo`.
+  replyTo            String?          @map("reply_to")
+  replyToConfirmedAt DateTime?        @map("reply_to_confirmed_at") @db.Timestamptz(3)
+  pendingReplyTo     String?          @map("pending_reply_to")
+  pendingCodeHash    Bytes?           @map("pending_code_hash")
+  pendingExpiresAt   DateTime?        @map("pending_expires_at") @db.Timestamptz(3)
+  pendingAttempts    Int              @default(0) @map("pending_attempts")
+  updatedById        String           @map("updated_by_id") @db.Uuid
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int              @default(0)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId])
+  @@map("messaging_identity")
+}

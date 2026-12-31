@@ -194,7 +194,8 @@ stateDiagram-v2
 | `Receipt` | number (sequential per tenant), paymentTransactionId, verificationCode, fileId | |
 | `Waiver` / `Scholarship` | payerId, feeItemId?, percent/amountKobo, reason, status, requestedBy, approvedBy | Requester ≠ approver |
 | `Refund` | paymentTransactionId, amountKobo, status, approvals, externalRef | |
-| `IntegrationConnection` / `IntegrationSecret` | provider, mode (`TEST`/`LIVE`), public values; each secret in its own encrypted row | Core's `integrations` module, not finance's own table ([spec 0050](specs/0050-settings-integrations-branding.md) Q8). The tenant owns the gateway account. Write-only (Q11) |
+| `IntegrationConnection` / `IntegrationSecret` | provider, mode (`TEST`/`LIVE`), public values; each secret in its own encrypted row | Core's `integrations` module, not finance's own table ([spec 0050](specs/0050-settings-integrations-branding.md) Q8). The tenant owns the gateway account. Write-only (Q11). Built in PR B: one row per provider, kept when it's removed (its secrets deleted, its public values cleared) so its version keeps counting; `TEST` only until Phase 3, held by the database |
+| `MessagingIdentity` | senderId with its state (`REQUESTED`), emailName (`SHORT`/`LEGAL`), replyTo and when it was confirmed, a pending reply address and its code's hash | One per institution (spec 0050 Q15, Q16). No name chosen: emails say UniVarse. Applied when an email is sent, never to UniVarse's own notices |
 | `ReconciliationRun` / `ReconciliationItem` | gateway, window, matched, missingLocal, missingRemote, amountMismatch | |
 
 ```mermaid

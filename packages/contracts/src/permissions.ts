@@ -32,6 +32,9 @@ export const PERMISSIONS = {
     privileged: true,
     stepUp: true,
   },
+  // Spec 0050 Q14, Q23: one permission per boundary. Whoever sets the letterhead or the email's name can't touch gateway keys.
+  'settings.integration.manage': { description: 'Connect the institution’s payment providers, and replace or remove their keys', privileged: true, stepUp: true },
+  'settings.branding.manage': { description: 'Set how the institution’s messages and documents look and are signed', privileged: true, stepUp: true },
   'settings.product.manage': { description: 'Enable or disable products within the plan', privileged: true, stepUp: true },
   'audit.event.view': { description: 'View the audit log', privileged: true, sensitiveData: true },
   // Spec 0038 Q1, Q7, Q8: the institution's full export, requested and downloaded by its IT Admins.
@@ -132,6 +135,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'curriculum.chain.manage',
     'settings.tenant.view',
     'settings.tenant.manage',
+    'settings.integration.manage',
+    'settings.branding.manage',
     'settings.product.manage',
     'audit.event.view',
     'data.export.request',
@@ -174,6 +179,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permissio
     'audit.event.view',
     'settings.tenant.view',
     'settings.registration.manage',
+    // Spec 0050 Q23: the letterhead is the Registry's; the gateway keys aren't.
+    'settings.branding.manage',
   ],
   // Spec 0044 Q19: a Dean's or HOD's scoped management stays deferred, by name, to S5 and S7.
   // Spec 0047 Q25: they read the catalogue, see their unit's accreditation, and propose equivalences.

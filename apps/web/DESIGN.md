@@ -439,6 +439,8 @@ The home of what the institution configures (Operate). To be scanned: the value 
 - **Its form** opens in the row, one at a time on the page, so the page has one lime button. A form with unsaved changes isn't closed for another: it says to save or cancel first. Focus moves to the first field on opening and back to "Change" on closing.
 - **Kinds:** number, range, choice and switch (both as radio rows, the default marked), limits (a group of fields per row). Each field's hint says what it allows and its default. A new key needs no new design.
 - **Storage** sits with Files: used of the limit, on the same band, "Full" as a waiting chip. No control: the limit is UniVarse's.
+- **Payment connections** (its own page): every provider in one card, connected or not, as setting rows. A connected one lists its fields as name over value; a secret is never dots or part of a key, only a lock and "Set on 31 December 2026 by Ada Obi". Its form starts with what to ask the provider for. Removing is asked again in the row.
+- **Email and SMS** (its own page): the name on emails is shown as people meet it, one line of an inbox on an off-white well, which follows the choice as it's made. An address waiting for its code has a well of its own under the one in use, with the code's cells; its button is lime only while no form is open.
 - **On their own pages:** the other places to configure, as list rows with an icon tile, what each holds and who changes it.
 
 ### Step-up Dialog

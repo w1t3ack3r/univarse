@@ -126,7 +126,12 @@ describe('read or export secrets', () => {
     for (const s of await db.session.findMany({ select: { tokenHash: true } })) secrets.push(...bytes(s.tokenHash));
     for (const s of [colleague.secret, admin.secret]) secrets.push(base32Encode(s), ...bytes(s));
     secrets.push(...bytes(code));
-    expect(secrets.length).toBeGreaterThan(12);
+    // Spec 0050 Q11: a payment provider's key, typed in through the API and stored encrypted.
+    const typed = `sk_test_${randomUUID().replaceAll('-', '')}`;
+    const connected = await call('PUT', '/api/v1/integrations/paystack', { publicValues: { publicKey: 'pk_test_guardrail1' }, secrets: { secretKey: typed } }, { 'if-match': '"v0"' });
+    expect([connected.statusCode, connected.body.includes(typed)]).toEqual([200, false]);
+    secrets.push(typed, ...(await db.integrationSecret.findMany({ select: { valueEnc: true } })).map((s) => s.valueEnc));
+    expect(secrets.length).toBeGreaterThan(14);
 
     // Every GET there is, on the colleague and their staff record where it takes an id, so a route added later is tried too.
     const paths = Object.entries(doc.paths).filter(([, ops]) => 'get' in ops).map(([p]) => p);
@@ -138,14 +143,14 @@ describe('read or export secrets', () => {
         expect([path, secrets.filter((s) => res.body.includes(s))]).toEqual([path, []]);
         if (res.statusCode === 200) answered.add(path);
       }
-    expect([...answered]).toEqual(expect.arrayContaining(['/api/v1/users', '/api/v1/staff', '/api/v1/staff/{id}', '/api/v1/settings', '/api/v1/auth/me']));
+    expect([...answered]).toEqual(expect.arrayContaining(['/api/v1/users', '/api/v1/staff', '/api/v1/staff/{id}', '/api/v1/settings', '/api/v1/integrations', '/api/v1/auth/me']));
   });
 
   it('the institution’s export leaves them out', () => {
     const users = EXPORTED_TABLES.find((t) => t.table === 'user_account')!;
     const factors = EXPORTED_TABLES.find((t) => t.table === 'mfa_factor')!;
     expect([users.columns.includes('password_hash'), factors.columns.includes('secret_enc'), factors.decrypted ?? {}]).toEqual([false, false, {}]);
-    expect(Object.keys(EXCLUDED_TABLES)).toEqual(expect.arrayContaining(['session', 'mfa_challenge', 'recovery_code', 'one_time_token']));
+    expect(Object.keys(EXCLUDED_TABLES)).toEqual(expect.arrayContaining(['session', 'mfa_challenge', 'recovery_code', 'one_time_token', 'integration_secret']));
   });
 });
 

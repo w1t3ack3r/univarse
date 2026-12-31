@@ -16,12 +16,14 @@ import { forTenant } from '@univarse/db';
 import { addDays, lagosToday } from '@univarse/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type CreateAppOptions } from './bootstrap.js';
-import { loadConfig, type AppConfig } from './config/config.js';
+import { APP_CONFIG, loadConfig, type AppConfig } from './config/config.js';
 import { hashPassword } from './modules/identity/password.js';
+import { hashOneTimeCode } from './modules/identity/tokens.js';
 import { base32Decode } from './modules/identity/totp.js';
+import { integrationSecretAad } from './modules/integrations/secret-aad.js';
 import { codeIn, createHarness, HOSTS, PASSWORD, randomIp, type Harness, type InjectResult } from './testing/int-harness.js';
 import { makeSweepInstitution, removeSweepInstitutions, type SweepInstitution } from './testing/sweep-institution.js';
-import { enrolTestTotp, resetReplayGuard, totpCode } from './testing/mfa-helpers.js';
+import { enrolTestTotp, resetReplayGuard, testFieldCrypto, totpCode } from './testing/mfa-helpers.js';
 import { FileScanWorker } from './modules/files/file-scan.worker.js';
 import { FileStorage } from './modules/files/file-storage.js';
 import { exportArchiveKey } from './modules/exports/export-keys.js';
@@ -491,6 +493,35 @@ const ownWrite = (method: Method, route: string, make: () => Promise<string>, as
     },
   };
 };
+// Spec 0050 PR B: A's payment connection, and the rows B has of its own.
+/** These routes' own IT Admin, whose step-up is reused for three minutes: step-up has a per-user limit. */
+let intA: Person;
+let intSteppedAt = 0;
+async function intSession(): Promise<string> {
+  if (Date.now() - intSteppedAt > 180_000) {
+    await stepUp(intA);
+    intSteppedAt = Date.now();
+  }
+  return intA.session;
+}
+const INT = { publicA: `pk_test_aaaa${run}`, secretA: `sk_test_aaaa${run}`, publicB: `pk_test_bbbb${run}` };
+const connectionBody = () => ({ publicValues: { publicKey: INT.publicA }, secrets: { secretKey: INT.secretA } });
+const connectionTag = async () => `"v${String((await db('A').integrationConnection.findFirst({ where: { provider: 'paystack' } }))?.version ?? 0)}"`;
+const connect = async (cookie: string) => send({ method: 'PUT', host: A, url: '/api/v1/integrations/paystack', cookie, body: connectionBody(), headers: { 'if-match': await connectionTag() } });
+async function clearIntegrationsAtB(): Promise<void> {
+  // By the tables' owner: the app can't delete a connection. test-poly has none of its own.
+  const d = forTenant(tenantMigrator, tenant.B);
+  await d.integrationSecret.deleteMany({});
+  await d.integrationConnection.deleteMany({});
+  await d.messagingIdentity.deleteMany({});
+}
+async function integrationsAtB(): Promise<void> {
+  await clearIntegrationsAtB();
+  const c = await db('B').integrationConnection.create({ data: { tenantId: tenant.B, provider: 'paystack', publicValues: { publicKey: INT.publicB }, updatedById: randomUUID() }, select: { id: true } });
+  const valueEnc = await testFieldCrypto().encrypt(tenant.B, Buffer.from('b'), integrationSecretAad(tenant.B, c.id, 'secretKey'));
+  await db('B').integrationSecret.create({ data: { tenantId: tenant.B, connectionId: c.id, field: 'secretKey', valueEnc, setById: randomUUID(), setAt: new Date() } });
+  await db('B').messagingIdentity.create({ data: { tenantId: tenant.B, senderId: 'SWEEPB', senderStatus: 'REQUESTED', senderRequestedAt: new Date(), updatedById: randomUUID() } });
+}
 const ownRead = (url: () => string, skeleton: string, after: () => object, strictQuery = false): Decl => ({
   auth: 'session',
   classes: [],
@@ -1396,6 +1427,93 @@ const DECLS: Record<RouteKey, Decl> = {
             await send({ method: 'PUT', host: A, url: '/api/v1/settings/registration.unitLimits', cookie, body: { value: SETTING_A }, headers: { 'if-match': String(r.headers.etag) } }),
             200,
           );
+        },
+      };
+    },
+  },
+
+  // Spec 0050 PR B: payment connections and how messages are signed. The sweep's IT Admin changes both; B has rows of its
+  // own, whose values must never show.
+  'GET /api/v1/integrations': {
+    auth: 'session',
+    classes: ['collection'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/integrations', ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      expectStatus(await connect(await intSession()), 200);
+      return {
+        req: { method: 'GET', host: A, url: '/api/v1/integrations', cookie: regA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(checkCollection('GET /api/v1/integrations', json(r), [INT.publicA], [...bMarkers(), INT.publicB, INT.secretA])).toEqual([]);
+        },
+      };
+    },
+  },
+  'PUT /api/v1/integrations/:provider': {
+    auth: 'session',
+    classes: ['keyed'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PUT', host: A, url: '/api/v1/integrations/paystack', ...(cookie ? { cookie } : {}), body: connectionBody(), headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const cookie = await intSession();
+      return {
+        req: { method: 'PUT', host: A, url: '/api/v1/integrations/paystack', cookie, body: connectionBody(), headers: { 'if-match': await connectionTag() } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ provider: 'paystack', connected: true, publicValues: { publicKey: INT.publicA } });
+          expect(r.body).not.toContain(INT.secretA);
+        },
+      };
+    },
+  },
+  'POST /api/v1/integrations/:provider/remove': {
+    auth: 'session',
+    classes: ['keyed'],
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/integrations/paystack/remove', ...(cookie ? { cookie } : {}), headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const cookie = await intSession();
+      expectStatus(await connect(cookie), 200);
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/integrations/paystack/remove', cookie, headers: { 'if-match': await connectionTag() } },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ connected: false, secrets: [] });
+          expect(await db('B').integrationSecret.count()).toBe(1);
+        },
+      };
+    },
+  },
+  'GET /api/v1/messaging/identity': ownRead(() => '/api/v1/messaging/identity', '/api/v1/messaging/identity', () => ({ canManage: true })),
+  'PUT /api/v1/messaging/identity': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PUT', host: A, url: '/api/v1/messaging/identity', ...(cookie ? { cookie } : {}), body: { emailName: 'LEGAL' }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => ({
+      req: { method: 'PUT', host: A, url: '/api/v1/messaging/identity', cookie: await intSession(), body: { senderId: 'SWEEPA' }, headers: { 'if-match': `"v${String((await db('A').messagingIdentity.findFirst())?.version ?? 0)}"` } },
+      verify: async (r) => {
+        expectStatus(r, 200);
+        expect(json(r)).toMatchObject({ sms: { senderId: 'SWEEPA', status: 'REQUESTED' } });
+        expect((await db('B').messagingIdentity.findFirstOrThrow()).senderId).toBe('SWEEPB');
+      },
+    }),
+  },
+  'POST /api/v1/messaging/identity/reply-to/confirm': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/messaging/identity/reply-to/confirm', ...(cookie ? { cookie } : {}), body: { code: '123456' } }),
+    prepare: async () => {
+      const cookie = await intSession();
+      const address = `reply-${randomBytes(4).toString('hex')}@sweep.test`;
+      const pendingCodeHash = hashOneTimeCode(app.get<AppConfig>(APP_CONFIG).SESSION_PEPPER, tenant.A, `reply-to:${address}`, '424242');
+      const pending = { pendingReplyTo: address, pendingCodeHash, pendingExpiresAt: new Date(Date.now() + 600_000), pendingAttempts: 0 };
+      await db('A').messagingIdentity.upsert({ where: { tenantId: tenant.A }, create: { tenantId: tenant.A, updatedById: regA.id, ...pending }, update: pending });
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/messaging/identity/reply-to/confirm', cookie, body: { code: '424242' } },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ replyTo: { address }, pendingReplyTo: null });
         },
       };
     },
@@ -2863,6 +2981,8 @@ beforeAll(async () => {
   tenantMigrator = createTenantShardClient(process.env.TENANT_POOL_01_MIGRATOR_URL!);
   exporterA = await mfaPerson('A', 'INSTITUTION_ADMIN');
   exportB = (await readyExport('B')).id;
+  intA = await mfaPerson('A', 'INSTITUTION_ADMIN');
+  await integrationsAtB();
   // Spec 0042: the seed's units (A's Faculty of Science, B's school), and two faculties of the sweep's own.
   org.sci = (await db('A').orgUnit.findFirstOrThrow({ where: { code: 'SCI' }, select: { id: true } })).id;
   org.unitB = (await db('B').orgUnit.findFirstOrThrow({ where: { code: 'SICT' }, select: { id: true } })).id;
@@ -2985,6 +3105,7 @@ afterAll(async () => {
     h.platform.tenantProduct.update({ where: { tenantId_product: { tenantId, product } }, data: { enabled } });
   await step(() => setProduct(tenant.B, 'admissions', false));
   await step(() => db('B').setting.deleteMany({ where: { key: 'registration.unitLimits' } }));
+  await step(() => clearIntegrationsAtB());
   // Spec 0047: the sweep's programmes, with their records and history, and its list entries: the app deletes none of them.
   for (const [t, name] of [['B', cat.nameB]] as const) {
     await step(async () => {
@@ -3102,6 +3223,8 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'PUT /api/v1/settings/:key': { role: 'REGISTRAR', body: { value: SETTING_A }, headers: { 'if-match': '"v0"' } },
     'DELETE /api/v1/settings/:key': { role: 'REGISTRAR', headers: { 'if-match': '"v0"' } },
     'PUT /api/v1/admin/products/:product': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { enabled: true } },
+    'PUT /api/v1/integrations/:provider': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { publicValues: {}, secrets: {} }, headers: { 'if-match': '"v0"' } },
+    'POST /api/v1/integrations/:provider/remove': { role: 'INSTITUTION_ADMIN', stepUp: true, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/users/:id/email': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { email: 'x@sweep.test', oldAddressWrong: false } },
     'POST /api/v1/notices/:id/dismiss': { role: 'STUDENT' },
     'GET /api/v1/exports/:id/content': { role: 'INSTITUTION_ADMIN', stepUp: true },

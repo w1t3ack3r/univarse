@@ -12,6 +12,7 @@ import { ProductService } from '../../modules/products/product.service.js';
 import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../db/db.module.js';
 import { MAILER, type Mailer } from '../infra/mailer.js';
 import { backoffMs, errorSummary, MAX_ATTEMPTS } from './delivery-policy.js';
+import { emailIdentity, type EmailIdentity } from '../../modules/integrations/email-identity.js';
 import { EMAIL_EVENT, outboxAad } from './outbox.js';
 
 const BATCH = 10;
@@ -44,6 +45,7 @@ interface ClaimedRow {
   payload_enc: string | null;
   attempts: number;
   traceparent: string | null;
+  notice_id: string | null;
 }
 
 @Injectable()
@@ -106,7 +108,7 @@ export class OutboxWorker {
       tenant.id,
       async (tx) => {
         const rows = await tx.$queryRaw<ClaimedRow[]>`
-          SELECT id, type, payload_enc, attempts, traceparent FROM outbox_event
+          SELECT id, type, payload_enc, attempts, traceparent, notice_id FROM outbox_event
           WHERE tenant_id = ${tenant.id}::uuid AND status = 'PENDING' AND next_attempt_at <= now()
             AND product = ANY(${active}::text[])
             AND (${tenant.noticesOnly === true} = false OR notice_id IS NOT NULL)
@@ -114,7 +116,10 @@ export class OutboxWorker {
           LIMIT ${BATCH}
           FOR UPDATE SKIP LOCKED`;
         const c: BatchCounts = { claimed: rows.length, sent: 0, retried: 0, dead: 0 };
-        for (const row of rows) c[await this.deliverTraced(tx, tenant.id, row)]++;
+        // Spec 0050 B12: read once for the batch, as it's sent. UniVarse's own messages (a notice id) are never signed as the
+        // institution, and a pass with nothing else to send doesn't ask.
+        const identity = rows.some((r) => r.notice_id === null) ? await emailIdentity(tx, this.platform, tenant.id) : {};
+        for (const row of rows) c[await this.deliverTraced(tx, tenant.id, row, row.notice_id === null ? identity : {})]++;
         return c;
       },
       { timeoutMs: TX_TIMEOUT_MS },
@@ -128,7 +133,7 @@ export class OutboxWorker {
    * Spec 0012 OB10: the delivery is a CHILD of the request that wrote the row (one trace, and the request's
    * sampling decision); a row without a valid context (older rows, tracing off, malformed) gets a fresh root.
    */
-  private deliverTraced(tx: TenantTx, tenantId: string, row: ClaimedRow): Promise<'sent' | 'retried' | 'dead'> {
+  private deliverTraced(tx: TenantTx, tenantId: string, row: ClaimedRow, identity: EmailIdentity): Promise<'sent' | 'retried' | 'dead'> {
     const stored = storedContext(row.traceparent);
     if (stored.kind === 'malformed' && this.malformed.first(row.id)) {
       this.logger.warn({ event: 'outbox.traceparent_malformed', tenantId, eventId: row.id }, 'Stored trace context is malformed; delivering under a new trace');
@@ -137,21 +142,21 @@ export class OutboxWorker {
     const attributes = { 'univarse.outbox.event_id': row.id, 'univarse.outbox.type': row.type };
     return withSpan('outbox.deliver', { kind: SpanKind.CONSUMER, attributes }, parent, (span) =>
       withLogContext({ tenantId }, async () => {
-        const outcome = await this.deliver(tx, tenantId, row);
+        const outcome = await this.deliver(tx, tenantId, row, identity);
         span.setAttribute('univarse.outbox.outcome', outcome);
         return outcome;
       }),
     );
   }
 
-  private async deliver(tx: TenantTx, tenantId: string, row: ClaimedRow): Promise<'sent' | 'retried' | 'dead'> {
+  private async deliver(tx: TenantTx, tenantId: string, row: ClaimedRow, identity: EmailIdentity): Promise<'sent' | 'retried' | 'dead'> {
     const attempts = row.attempts + 1;
     try {
       if (row.type !== EMAIL_EVENT) throw Object.assign(new Error('unsupported'), { name: 'UnsupportedEventType' });
       if (!row.payload_enc) throw Object.assign(new Error('missing'), { name: 'MissingPayload' });
       const mail = EmailPayload.parse(JSON.parse((await this.fieldCrypto.decrypt(tenantId, row.payload_enc, outboxAad(tenantId, row.id))).toString('utf8')));
       // B6: stable Message-ID, so a re-send after a crash can be de-duplicated by the receiver.
-      await this.mailer.send({ ...mail, messageId: `<${row.id}@${this.mailDomain}>` });
+      await this.mailer.send({ ...mail, ...identity, messageId: `<${row.id}@${this.mailDomain}>` });
     } catch (err) {
       const dead = attempts >= MAX_ATTEMPTS;
       await tx.outboxEvent.update({
