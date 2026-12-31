@@ -6,8 +6,12 @@
 import { createPlatformClient, createTenantShardClient, withTenantTx } from '@univarse/db';
 
 /** Children before parents, as the tenant database's foreign keys need. */
-const TENANT_TABLES = [
+export const TENANT_TABLES = [
   'data_export',
+  // Spec 0050: the payment connections, their secrets first, and how messages are signed.
+  'integration_secret',
+  'integration_connection',
+  'messaging_identity',
   // Spec 0043: an import's staged rows, the imports (before their files) and saved mappings.
   'import_row',
   'import_job',
@@ -96,7 +100,7 @@ const TENANT_TABLES = [
 ] as const;
 
 /** Spec 0042: after the units (leaves first; their code reservations go with them), the types they used. */
-const AFTER_UNITS = ['org_unit_type_rule', 'org_unit_type'] as const;
+export const AFTER_UNITS = ['org_unit_type_rule', 'org_unit_type'] as const;
 
 /** A large import's institution holds 50,000 staff, which take longer to delete than a use case's 10 seconds. */
 const CLEANUP_TX_MS = 120_000;
