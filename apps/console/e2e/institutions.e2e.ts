@@ -122,11 +122,28 @@ test('an OWNER finds an institution, edits it, brands it, and revokes and grants
     await expect(page.getByText(/Admissions is granted/)).toBeVisible();
   });
 
+  await test.step('the storage limit is changed with a reason, within its bounds (spec 0050 Q7)', async () => {
+    const section = page.getByRole('region', { name: 'Storage' });
+    await expect(section.getByText('1 GB', { exact: true })).toBeVisible();
+    await section.getByText('Change the limit').first().click();
+    await section.getByLabel('Why?').fill('Signed for 50 GB');
+    await section.getByLabel('New limit, in GB').fill('0');
+    await section.getByRole('button', { name: 'Change the limit' }).click();
+    await expect(section.getByText('Enter a whole number from 1 to 10,240.')).toBeVisible();
+    await expect(section.getByLabel('New limit, in GB')).toBeFocused();
+    await expectAccessible(page);
+    await section.getByLabel('New limit, in GB').fill('50');
+    await section.getByRole('button', { name: 'Change the limit' }).click();
+    await expect(page.getByText(/can now store 50 GB\./)).toBeVisible();
+    await expect(section.getByText('50 GB', { exact: true })).toBeVisible();
+  });
+
   await test.step('the audit log, for this institution alone', async () => {
     await page.getByRole('link', { name: 'This institution in the audit log' }).click();
     const log = page.getByRole('list', { name: 'Audit entries, newest first' });
     await expect(log.getByText('Granted a product')).toBeVisible();
     await expect(log.getByText('Revoked a product')).toBeVisible();
+    await expect(log.getByText('Changed an institution\'s storage limit')).toBeVisible();
     await expect(log.getByText('Signed in', { exact: true })).toHaveCount(0);
   });
 });
@@ -142,6 +159,8 @@ test('READ_ONLY sees an institution and no way to change it', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible();
   for (const name of ['Save the profile', 'Save the regulatory details', 'Save the colour']) await expect(page.getByRole('button', { name })).toHaveCount(0);
   await expect(page.getByText('Revoke', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Storage' }).getByText('1 GB', { exact: true })).toBeVisible();
+  await expect(page.getByText('Change the limit')).toHaveCount(0);
   await expectAccessible(page);
 });
 

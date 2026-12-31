@@ -1,0 +1,198 @@
+/* Settings (spec 0007 ST13, spec 0050 Q3, Q4): each group is one card of settings to scan, the value first. A setting's
+   form opens in its own row. */
+.settings-section {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.setting-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setting {
+  display: grid;
+  gap: var(--uv-space-3);
+  padding: var(--uv-space-6) 0;
+}
+.setting:first-child {
+  padding-top: 0;
+}
+.setting:last-child {
+  padding-bottom: 0;
+}
+.setting + .setting {
+  border-top: 1px solid var(--uv-border);
+}
+.setting--none {
+  color: var(--uv-text-muted);
+}
+.setting__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uv-space-2) var(--uv-space-3);
+  min-height: var(--uv-tap);
+}
+.setting__title {
+  margin: 0;
+  font-size: var(--uv-text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.setting__change {
+  margin-left: auto;
+}
+.setting__about {
+  margin: 0;
+  max-width: 40rem;
+  font-size: var(--uv-text-sm);
+  line-height: 1.55;
+}
+.setting__value {
+  display: grid;
+  gap: var(--uv-space-3);
+}
+.setting__summary {
+  margin: 0;
+  color: var(--uv-text-muted);
+}
+.setting__figure {
+  color: var(--uv-deep);
+  font-size: var(--uv-text-xl);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+/* Part of a scale: same 6px language as the expiry bar. Deep fill, never lime. */
+.setting-band {
+  display: grid;
+  gap: 6px;
+}
+.setting-band__track {
+  position: relative;
+  height: 6px;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep-soft);
+}
+.setting-band__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep);
+  transition:
+    left 280ms var(--uv-ease-out),
+    width 280ms var(--uv-ease-out);
+}
+.setting-band__scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .setting-band__fill {
+    transition: none;
+  }
+}
+/* A table of limits. The row's name is its header; the numbers line up. */
+.setting__table {
+  max-width: 40rem;
+}
+.setting__table th,
+.setting__table td {
+  padding: var(--uv-space-3) var(--uv-space-3) var(--uv-space-3) 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+.setting__table thead th {
+  padding-top: 0;
+}
+.setting__table tbody th {
+  color: inherit;
+  font-size: inherit;
+}
+.setting__table tbody tr {
+  border-top: 1px solid var(--uv-border);
+}
+.setting__table td {
+  font-variant-numeric: tabular-nums;
+}
+.setting__form {
+  display: grid;
+  gap: var(--uv-space-5);
+  margin-top: var(--uv-space-2);
+}
+.setting__fields {
+  display: grid;
+  gap: var(--uv-space-4);
+}
+@media (min-width: 480px) {
+  .setting__fields {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 18rem));
+    align-items: start;
+  }
+}
+.setting__fields .uv-field__input {
+  font-variant-numeric: tabular-nums;
+}
+.setting__group,
+.setting__choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.setting__group > legend {
+  padding: 0;
+  margin-bottom: var(--uv-space-2);
+  font-weight: 600;
+}
+.setting__choice {
+  display: grid;
+  gap: var(--uv-space-1);
+}
+.setting__option {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-3);
+  min-height: var(--uv-tap);
+  cursor: pointer;
+}
+.setting__option input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--uv-deep);
+}
+.setting__standard {
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+}
+.setting__actions,
+.setting__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uv-space-3);
+}
+.setting__confirm {
+  padding: var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+}
+.setting__confirm p {
+  margin: 0;
+  flex: 1 1 16rem;
+  font-weight: 500;
+}
+.setting__meta {
+  margin: 0;
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+  line-height: 1.5;
+}

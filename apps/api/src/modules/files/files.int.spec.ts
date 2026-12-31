@@ -9,13 +9,13 @@ import { createServer, type Server } from 'node:net';
 import { deflateSync } from 'node:zlib';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { forTenant, withTenantTx } from '@univarse/db';
+import { createPlatformClient, forTenant, withTenantTx } from '@univarse/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../../config/config.js';
-import { createHarness, HOSTS, PASSWORD, type Harness, type InjectResult } from '../../testing/int-harness.js';
-import { resetReplayGuard, totpCode } from '../../testing/mfa-helpers.js';
+import { createHarness, HOSTS, type Harness, type InjectResult } from '../../testing/int-harness.js';
+import { TenantResolver } from '../../shared/tenancy/tenant-resolver.service.js';
+import { enrolTestTotp, totpCode } from '../../testing/mfa-helpers.js';
 import { WorkerModule } from '../../worker.module.js';
-import { base32Decode } from '../identity/totp.js';
 import { ClamdScanner } from './clamd-scanner.js';
 import { FileScanWorker, MAX_ATTEMPTS } from './file-scan.worker.js';
 import { FileStorage } from './file-storage.js';
@@ -45,6 +45,8 @@ const sessionOf = (res: InjectResult): string => {
   const all = (Array.isArray(raw) ? raw : raw ? [String(raw)] : []).map((c) => c.split(';')[0]!);
   return all.find((c) => c.startsWith('__Host-uv_sid=') && c.length > 20)!;
 };
+const cookieNamed = (res: InjectResult, name: string): string =>
+  [res.headers['set-cookie']].flat().map((c) => String(c).split(';')[0]!).find((c) => c.startsWith(`${name}=`))!;
 async function student(tenant: 'demo' | 'poly' = 'demo') {
   const u = await h.makeUser(tenant, { role: 'STUDENT' });
   return { ...u, session: sessionOf(await h.login(HOSTS[tenant], u.username)) };
@@ -318,23 +320,51 @@ describe('[FU15] deletion wins against an in-flight scan', () => {
   });
 });
 
+/** Sets the demo institution's limit as the console does, and waits for the API to hear of it. */
+async function storageLimit(bytes: bigint): Promise<void> {
+  const migrator = createPlatformClient(process.env.PLATFORM_MIGRATOR_URL!);
+  try {
+    await migrator.tenant.update({ where: { id: demo.id }, data: { storageLimitBytes: bytes } });
+  } finally {
+    await migrator.$disconnect();
+  }
+  h.app.get(TenantResolver).invalidate();
+}
+
+describe('[spec 0050 Q7] the storage limit is UniVarse’s', () => {
+  it('uploads are held to it, a limit below what’s stored deletes nothing, and the institution sees both', async () => {
+    const me = await student();
+    const kept = await upload(me.session, pdf('kept'));
+    await worker.scanTenant(demo);
+    expect((await fileRow(kept.file.id)).state).toBe('CLEAN');
+    const used = await withTenantTx(h.shard, demo.id, (tx) => reservedTotal(tx, demo.id));
+    const viewer = await h.makeUser('demo', { role: 'REGISTRAR' });
+    const secret = await enrolTestTotp(h.shard, demo.id, viewer.id);
+    const challenge = cookieNamed(await h.login(D, viewer.username), '__Host-uv_mfa');
+    const cookie = sessionOf(await h.call('POST', D, '/api/v1/auth/mfa/verify', { cookie: challenge, body: { code: totpCode(secret) } }));
+    try {
+      await storageLimit(used - 1n);
+      const refused = await slot(me.session, 'more.pdf', 'application/pdf', 100);
+      expect([refused.statusCode, refused.json().code]).toEqual([409, 'file.quota_exceeded']);
+      expect((await fileRow(kept.file.id)).state).toBe('CLEAN');
+      expect((await download(me.session, kept.file.id)).statusCode).toBe(200);
+      const seen = await h.call('GET', D, '/api/v1/storage', { cookie });
+      expect([seen.statusCode, seen.json()]).toEqual([200, { limitBytes: Number(used) - 1, usedBytes: Number(used) }]);
+      await storageLimit(used + 100n);
+      expect((await slot(me.session, 'more.pdf', 'application/pdf', 100)).statusCode).toBe(201);
+      expect((await h.call('GET', D, '/api/v1/storage', { cookie: me.session })).statusCode).toBe(403);
+      expect((await h.call('GET', D, '/api/v1/storage')).statusCode).toBe(401);
+    } finally {
+      await storageLimit(1024n ** 3n);
+    }
+  });
+});
+
 describe('[FU13] quota cannot be bypassed by concurrency, and releases happen exactly once', () => {
   it('[FU13] parallel slots that together exceed the quota: exactly the ones that fit succeed', async () => {
-    // A stepped-up institution admin sets this tenant's quota to (current reservations + 10 000).
-    const admin = await h.makeUser('demo', { role: 'INSTITUTION_ADMIN' });
-    const restricted = sessionOf(await h.login(D, admin.username));
-    const begin = await h.call('POST', D, '/api/v1/auth/mfa/totp/enrol', { cookie: restricted, body: { password: PASSWORD } });
-    const secret = base32Decode(begin.json().secret);
-    const confirm = await h.call('POST', D, '/api/v1/auth/mfa/totp/confirm', { cookie: restricted, body: { code: totpCode(secret) } });
-    await resetReplayGuard(h.shard, demo.id, admin.id);
-    const up = sessionOf(await h.call('POST', D, '/api/v1/auth/step-up', { cookie: sessionOf(confirm), body: { password: PASSWORD, code: totpCode(secret) } }));
-    await resetReplayGuard(h.shard, demo.id, admin.id);
-    const quotaKey = '/api/v1/settings/files.storageQuotaBytes';
-    const current = await h.call('GET', D, quotaKey, { cookie: up });
+    // Spec 0050 Q7: the limit is UniVarse's (the migrator here, as the console): current reservations + 10 000.
     const base = await withTenantTx(h.shard, demo.id, (tx) => reservedTotal(tx, demo.id));
-    const set = (value: number, etag: string) => h.call('PUT', D, quotaKey, { cookie: up, body: { value }, headers: { 'if-match': etag } });
-    const put = await set(Number(base) + 10_000, String(current.headers.etag));
-    expect(put.statusCode).toBe(200);
+    await storageLimit(base + 10_000n);
 
     try {
       const me = await student();
@@ -372,8 +402,7 @@ describe('[FU13] quota cannot be bypassed by concurrency, and releases happen ex
       expect(after - base).toBe(3_000n);
       expect((await fileRow(a!)).state).toBe('ABANDONED');
     } finally {
-      const latest = await h.call('GET', D, quotaKey, { cookie: up });
-      await h.call('DELETE', D, quotaKey, { cookie: up, headers: { 'if-match': String(latest.headers.etag) } });
+      await storageLimit(1024n ** 3n);
     }
   }, 60_000);
 });

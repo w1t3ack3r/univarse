@@ -317,6 +317,16 @@ export const SettingsOps = defineOperations({
   },
 });
 
+export const StorageOps = defineOperations({
+  getStorage: {
+    operationId: 'getStorage',
+    summary: 'The institution’s storage limit, set by UniVarse, and how much is used',
+    tag: 'files',
+    success: 200,
+    response: R.StorageUse,
+  },
+});
+
 export const FilesOps = defineOperations({
   requestUpload: {
     operationId: 'requestUpload',

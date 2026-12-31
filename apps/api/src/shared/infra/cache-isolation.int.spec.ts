@@ -119,12 +119,14 @@ beforeAll(async () => {
     logoSha256: null,
     closesAt: null,
     shardStatus: 'ACTIVE',
+    storageLimitBytes: 1024 ** 3,
   };
   await h.app.get(InvalidationBus).ready();
   await h.workerCtx.get(InvalidationBus).ready();
+  // The seed grants it; the tenant API's role only switches it (spec 0050 A13).
   await h.platform.tenantProduct.updateMany({
-    where: { tenantId: h.tenants.demo, product: PRODUCT },
-    data: { entitled: true, enabled: false },
+    where: { tenantId: h.tenants.demo, product: PRODUCT, entitled: true },
+    data: { enabled: false },
   });
 }, 60_000);
 

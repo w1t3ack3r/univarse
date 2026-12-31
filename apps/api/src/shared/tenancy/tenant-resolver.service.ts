@@ -21,6 +21,8 @@ export interface TenantContext {
   readonly closesAt: Date | null;
   /** Spec 0039 Q10: its shard's status; MAINTENANCE closes it with a 503 until a migration run succeeds. */
   readonly shardStatus: string;
+  /** Spec 0050 Q7: how many bytes of documents it may hold, set by UniVarse in the console. */
+  readonly storageLimitBytes: number;
 }
 
 interface CacheEntry {
@@ -89,6 +91,7 @@ export class TenantResolver implements OnModuleInit {
             logoSha256: domain.tenant.branding?.logoSha256 ?? null,
             closesAt: domain.tenant.status === 'OFFBOARDING' ? domain.tenant.purgeAfter : null,
             shardStatus: domain.tenant.shard.status,
+            storageLimitBytes: Number(domain.tenant.storageLimitBytes),
           }
         : null;
 

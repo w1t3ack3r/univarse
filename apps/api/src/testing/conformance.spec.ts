@@ -26,10 +26,13 @@ const pdf = (bytes: Buffer, headers: Record<string, string> = {}): WireResponse 
   rawPayload: bytes,
 });
 const setting = {
-  key: 'files.storageQuotaBytes',
-  label: 'Storage',
-  value: 1024,
-  default: 1024,
+  key: 'imports.retentionDays',
+  label: 'Keep imported files for',
+  group: 'records',
+  help: 'x',
+  kind: { type: 'number', unit: 'days', min: 7, max: 30 },
+  value: 14,
+  default: 30,
   source: 'tenant',
   version: 3,
   updatedAt: now,
@@ -45,7 +48,7 @@ describe('[OA10] correct responses pass', () => {
     ['DELETE', `/api/v1/files/${id}`, { statusCode: 204, headers: SECURITY, rawPayload: Buffer.alloc(0) }],
     ['POST', '/api/v1/files/uploads', problem(409, 'file.quota_exceeded')],
     ['POST', '/api/v1/files/uploads', problem(400, 'request.invalid', { errors: [{ path: 'name', code: 'too_small', message: 'x' }] })],
-    ['GET', '/api/v1/settings/files.storageQuotaBytes', json(200, setting, { etag: '"v3"' })],
+    ['GET', '/api/v1/settings/imports.retentionDays', json(200, setting, { etag: '"v3"' })],
     ['POST', '/api/v1/auth/step-up', json(200, { stepUp: true }, { 'set-cookie': cookie })],
     ['POST', '/api/v1/auth/login', json(429, { type: problemType('request.rate_limited'), title: 'x', status: 429, code: 'request.rate_limited', requestId: 'r' }, { 'retry-after': '60' }, 'application/problem+json')],
   ] as const)('[OA10] %s %s', (method, url, res) => {
@@ -95,8 +98,8 @@ describe('[OA11] each kind of drift is caught', () => {
   });
 
   it('[OA11] a settings read without its ETag, or a value that does not fit its key', () => {
-    fails('GET', '/api/v1/settings/files.storageQuotaBytes', json(200, setting), /header ETag missing/);
-    fails('GET', '/api/v1/settings/files.storageQuotaBytes', json(200, { ...setting, value: { min: 1, max: 2 } }, { etag: '"v3"' }), /body does not match/);
+    fails('GET', '/api/v1/settings/imports.retentionDays', json(200, setting), /header ETag missing/);
+    fails('GET', '/api/v1/settings/imports.retentionDays', json(200, { ...setting, value: { min: 1, max: 2 } }, { etag: '"v3"' }), /body does not match/);
   });
 
   it('[OA11] a session cookie without HttpOnly, or an undocumented cookie', () => {

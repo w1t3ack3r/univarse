@@ -59,6 +59,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = Object.free
   'platform.tenant.purge_step': "Finished a step of an institution's purge",
   'platform.tenant.purged': "Purged an institution: its certificate of deletion written",
   'platform.tenant.ring_changed': "Changed an institution's release ring",
+  'platform.tenant.storage_limit_changed': "Changed an institution's storage limit",
   'platform.shard.readied': 'Made a dedicated database ready (host command)',
   'platform.shard.migration_resolved': "Settled a shard's failed migration (host command)",
   'platform.shard.retired': 'Retired a dedicated database and dropped it (host command)',

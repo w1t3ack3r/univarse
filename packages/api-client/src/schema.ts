@@ -2653,6 +2653,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The institution’s storage limit, set by UniVarse, and how much is used */
+        get: operations["getStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenant/incidents": {
         parameters: {
             query?: never;
@@ -2816,8 +2833,8 @@ export interface components {
                 textColor: string | null;
             };
         };
-        /** files.storageQuotaBytes */
-        "SettingValue.files.storageQuotaBytes": number;
+        /** imports.retentionDays */
+        "SettingValue.imports.retentionDays": number;
         /**
          * registration.unitLimits
          * @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value.
@@ -2825,6 +2842,21 @@ export interface components {
         "SettingValue.registration.unitLimits": {
             min: number;
             max: number;
+        };
+        /** security.sessionLimits */
+        "SettingValue.security.sessionLimits": {
+            student: {
+                idleMinutes: number;
+                totalHours: number;
+            };
+            staff: {
+                idleMinutes: number;
+                totalHours: number;
+            };
+            privileged: {
+                idleMinutes: number;
+                totalHours: number;
+            };
         };
     };
     responses: never;
@@ -45014,17 +45046,55 @@ export interface operations {
                     "application/json": {
                         data: ({
                             /** @constant */
-                            key: "registration.unitLimits";
+                            key: "security.sessionLimits";
                             label: string;
-                            /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
-                            value: {
-                                min: number;
-                                max: number;
+                            /** @constant */
+                            group: "security";
+                            help: string;
+                            kind: {
+                                /** @constant */
+                                type: "limits";
+                                columns: {
+                                    key: string;
+                                    label: string;
+                                    unit: string;
+                                    min: number;
+                                }[];
+                                rows: {
+                                    key: string;
+                                    label: string;
+                                    max: {
+                                        [key: string]: number;
+                                    };
+                                }[];
                             };
-                            /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                            value: {
+                                student: {
+                                    idleMinutes: number;
+                                    totalHours: number;
+                                };
+                                staff: {
+                                    idleMinutes: number;
+                                    totalHours: number;
+                                };
+                                privileged: {
+                                    idleMinutes: number;
+                                    totalHours: number;
+                                };
+                            };
                             default: {
-                                min: number;
-                                max: number;
+                                student: {
+                                    idleMinutes: number;
+                                    totalHours: number;
+                                };
+                                staff: {
+                                    idleMinutes: number;
+                                    totalHours: number;
+                                };
+                                privileged: {
+                                    idleMinutes: number;
+                                    totalHours: number;
+                                };
                             };
                             /** @enum {string} */
                             source: "default" | "tenant";
@@ -45038,10 +45108,54 @@ export interface operations {
                             canManage: boolean;
                         } | {
                             /** @constant */
-                            key: "files.storageQuotaBytes";
+                            key: "imports.retentionDays";
                             label: string;
+                            /** @constant */
+                            group: "records";
+                            help: string;
+                            kind: {
+                                /** @constant */
+                                type: "number";
+                                unit: string;
+                                min: number;
+                                max: number;
+                            };
                             value: number;
                             default: number;
+                            /** @enum {string} */
+                            source: "default" | "tenant";
+                            version: number;
+                            updatedAt: string | null;
+                            updatedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            canManage: boolean;
+                        } | {
+                            /** @constant */
+                            key: "registration.unitLimits";
+                            label: string;
+                            /** @constant */
+                            group: "registration";
+                            help: string;
+                            kind: {
+                                /** @constant */
+                                type: "range";
+                                unit: string;
+                                min: number;
+                                max: number;
+                            };
+                            /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                            value: {
+                                min: number;
+                                max: number;
+                            };
+                            /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                            default: {
+                                min: number;
+                                max: number;
+                            };
                             /** @enum {string} */
                             source: "default" | "tenant";
                             version: number;
@@ -45164,7 +45278,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A setting key from the registry. An unknown key, or one whose product is off, is 404 settings.unknown_key. Writing needs the key’s own manage permission (x-permission-by-key). */
-                key: "registration.unitLimits" | "files.storageQuotaBytes";
+                key: "security.sessionLimits" | "imports.retentionDays" | "registration.unitLimits";
             };
             cookie?: never;
         };
@@ -45180,17 +45294,55 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @constant */
-                        key: "registration.unitLimits";
+                        key: "security.sessionLimits";
                         label: string;
-                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
-                        value: {
-                            min: number;
-                            max: number;
+                        /** @constant */
+                        group: "security";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "limits";
+                            columns: {
+                                key: string;
+                                label: string;
+                                unit: string;
+                                min: number;
+                            }[];
+                            rows: {
+                                key: string;
+                                label: string;
+                                max: {
+                                    [key: string]: number;
+                                };
+                            }[];
                         };
-                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        value: {
+                            student: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            staff: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            privileged: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                        };
                         default: {
-                            min: number;
-                            max: number;
+                            student: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            staff: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            privileged: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
                         };
                         /** @enum {string} */
                         source: "default" | "tenant";
@@ -45204,10 +45356,54 @@ export interface operations {
                         canManage: boolean;
                     } | {
                         /** @constant */
-                        key: "files.storageQuotaBytes";
+                        key: "imports.retentionDays";
                         label: string;
+                        /** @constant */
+                        group: "records";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "number";
+                            unit: string;
+                            min: number;
+                            max: number;
+                        };
                         value: number;
                         default: number;
+                        /** @enum {string} */
+                        source: "default" | "tenant";
+                        version: number;
+                        updatedAt: string | null;
+                        updatedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        canManage: boolean;
+                    } | {
+                        /** @constant */
+                        key: "registration.unitLimits";
+                        label: string;
+                        /** @constant */
+                        group: "registration";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "range";
+                            unit: string;
+                            min: number;
+                            max: number;
+                        };
+                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        value: {
+                            min: number;
+                            max: number;
+                        };
+                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        default: {
+                            min: number;
+                            max: number;
+                        };
                         /** @enum {string} */
                         source: "default" | "tenant";
                         version: number;
@@ -45332,14 +45528,14 @@ export interface operations {
             };
             path: {
                 /** @description A setting key from the registry. An unknown key, or one whose product is off, is 404 settings.unknown_key. Writing needs the key’s own manage permission (x-permission-by-key). */
-                key: "registration.unitLimits" | "files.storageQuotaBytes";
+                key: "security.sessionLimits" | "imports.retentionDays" | "registration.unitLimits";
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    value: components["schemas"]["SettingValue.registration.unitLimits"] | components["schemas"]["SettingValue.files.storageQuotaBytes"];
+                    value: components["schemas"]["SettingValue.security.sessionLimits"] | components["schemas"]["SettingValue.imports.retentionDays"] | components["schemas"]["SettingValue.registration.unitLimits"];
                 };
             };
         };
@@ -45354,17 +45550,55 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @constant */
-                        key: "registration.unitLimits";
+                        key: "security.sessionLimits";
                         label: string;
-                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
-                        value: {
-                            min: number;
-                            max: number;
+                        /** @constant */
+                        group: "security";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "limits";
+                            columns: {
+                                key: string;
+                                label: string;
+                                unit: string;
+                                min: number;
+                            }[];
+                            rows: {
+                                key: string;
+                                label: string;
+                                max: {
+                                    [key: string]: number;
+                                };
+                            }[];
                         };
-                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        value: {
+                            student: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            staff: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            privileged: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                        };
                         default: {
-                            min: number;
-                            max: number;
+                            student: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            staff: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            privileged: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
                         };
                         /** @enum {string} */
                         source: "default" | "tenant";
@@ -45378,10 +45612,54 @@ export interface operations {
                         canManage: boolean;
                     } | {
                         /** @constant */
-                        key: "files.storageQuotaBytes";
+                        key: "imports.retentionDays";
                         label: string;
+                        /** @constant */
+                        group: "records";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "number";
+                            unit: string;
+                            min: number;
+                            max: number;
+                        };
                         value: number;
                         default: number;
+                        /** @enum {string} */
+                        source: "default" | "tenant";
+                        version: number;
+                        updatedAt: string | null;
+                        updatedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        canManage: boolean;
+                    } | {
+                        /** @constant */
+                        key: "registration.unitLimits";
+                        label: string;
+                        /** @constant */
+                        group: "registration";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "range";
+                            unit: string;
+                            min: number;
+                            max: number;
+                        };
+                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        value: {
+                            min: number;
+                            max: number;
+                        };
+                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        default: {
+                            min: number;
+                            max: number;
+                        };
                         /** @enum {string} */
                         source: "default" | "tenant";
                         version: number;
@@ -45562,7 +45840,7 @@ export interface operations {
             };
             path: {
                 /** @description A setting key from the registry. An unknown key, or one whose product is off, is 404 settings.unknown_key. Writing needs the key’s own manage permission (x-permission-by-key). */
-                key: "registration.unitLimits" | "files.storageQuotaBytes";
+                key: "security.sessionLimits" | "imports.retentionDays" | "registration.unitLimits";
             };
             cookie?: never;
         };
@@ -45578,17 +45856,55 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @constant */
-                        key: "registration.unitLimits";
+                        key: "security.sessionLimits";
                         label: string;
-                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
-                        value: {
-                            min: number;
-                            max: number;
+                        /** @constant */
+                        group: "security";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "limits";
+                            columns: {
+                                key: string;
+                                label: string;
+                                unit: string;
+                                min: number;
+                            }[];
+                            rows: {
+                                key: string;
+                                label: string;
+                                max: {
+                                    [key: string]: number;
+                                };
+                            }[];
                         };
-                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        value: {
+                            student: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            staff: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            privileged: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                        };
                         default: {
-                            min: number;
-                            max: number;
+                            student: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            staff: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
+                            privileged: {
+                                idleMinutes: number;
+                                totalHours: number;
+                            };
                         };
                         /** @enum {string} */
                         source: "default" | "tenant";
@@ -45602,10 +45918,54 @@ export interface operations {
                         canManage: boolean;
                     } | {
                         /** @constant */
-                        key: "files.storageQuotaBytes";
+                        key: "imports.retentionDays";
                         label: string;
+                        /** @constant */
+                        group: "records";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "number";
+                            unit: string;
+                            min: number;
+                            max: number;
+                        };
                         value: number;
                         default: number;
+                        /** @enum {string} */
+                        source: "default" | "tenant";
+                        version: number;
+                        updatedAt: string | null;
+                        updatedBy: {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                        } | null;
+                        canManage: boolean;
+                    } | {
+                        /** @constant */
+                        key: "registration.unitLimits";
+                        label: string;
+                        /** @constant */
+                        group: "registration";
+                        help: string;
+                        kind: {
+                            /** @constant */
+                            type: "range";
+                            unit: string;
+                            min: number;
+                            max: number;
+                        };
+                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        value: {
+                            min: number;
+                            max: number;
+                        };
+                        /** @description Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value. */
+                        default: {
+                            min: number;
+                            max: number;
+                        };
                         /** @enum {string} */
                         source: "default" | "tenant";
                         version: number;
@@ -49683,6 +50043,129 @@ export interface operations {
                             directGrant: boolean;
                             grantsGrants: boolean;
                         }[];
+                    };
+                };
+            };
+            /** @description auth.unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 401;
+                        /** @enum {unknown} */
+                        code?: "auth.unauthenticated";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description auth.forbidden, auth.mfa_enrolment_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 403;
+                        /** @enum {unknown} */
+                        code?: "auth.forbidden" | "auth.mfa_enrolment_required";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 404;
+                        /** @enum {unknown} */
+                        code?: "tenant.not_found";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.archived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 410;
+                        /** @enum {unknown} */
+                        code?: "tenant.archived";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description tenant.suspended */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 423;
+                        /** @enum {unknown} */
+                        code?: "tenant.suspended";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.internal */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 500;
+                        /** @enum {unknown} */
+                        code?: "server.internal";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+            /** @description server.busy, tenant.maintenance */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @constant */
+                        status?: 503;
+                        /** @enum {unknown} */
+                        code?: "server.busy" | "tenant.maintenance";
+                    } & components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        limitBytes: number;
+                        usedBytes: number;
                     };
                 };
             };

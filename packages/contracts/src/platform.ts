@@ -153,6 +153,9 @@ const approvalKind = z.enum(['staff.make_owner', 'tenant.purge']);
 const noticeKind = z.enum(['ANNOUNCEMENT', 'MAINTENANCE', 'RELEASE_NOTE']);
 const noticeAudience = z.enum(['ALL', 'TENANTS', 'RING']);
 const releaseRing = z.enum(['PILOT', 'GENERAL']);
+/** Spec 0050 A9: what the console may set, in GB (1 GB = 1024³ bytes). */
+export const STORAGE_LIMIT_GB = { min: 1, max: 10_240 } as const;
+export const BYTES_PER_GB = 1024 ** 3;
 const noticeStatus = z.enum(['DRAFT', 'PUBLISHED', 'WITHDRAWN']);
 const who = z.strictObject({ id: z.uuid(), name: z.string().nullable() });
 const institutionRef = z.strictObject({ id: z.uuid(), slug: z.string(), name: z.string() });
@@ -509,6 +512,8 @@ export const PlatformOps = {
       shard: z.strictObject({ id: z.uuid(), name: z.string(), kind: shardKind, status: shardStatus, region: z.string() }),
       domains: z.array(z.strictObject({ hostname: z.string(), kind: z.enum(['SUBDOMAIN', 'CUSTOM']), verifiedAt: z.iso.datetime().nullable() })),
       products: z.array(z.strictObject({ product: z.string(), alwaysOn: z.boolean(), entitled: z.boolean(), enabled: z.boolean() })),
+      /** Spec 0050 Q7: how much it may store. What it uses is in its own database, which the console can't read. */
+      storageLimitBytes: z.number().int().min(0),
       keys: z.array(z.strictObject({ version: z.number().int(), status: z.enum(['ACTIVE', 'RETIRED', 'DESTROYED']), createdAt: z.iso.datetime(), retiredAt: z.iso.datetime().nullable(), destroyedAt: z.iso.datetime().nullable() })),
       regulatory: z.strictObject({
         regulator: z.enum(['NUC', 'NBTE', 'NCCE']),
@@ -655,6 +660,10 @@ export const PlatformOps = {
       /** Revoking only: the institution's slug, typed (Q14). */
       confirmSlug: z.string().trim().max(63).optional(),
     }),
+  },
+  /** Spec 0050 Q7: whole GB, with a reason as a product has. */
+  tenantStorage: {
+    body: z.strictObject({ limitGb: z.number().int().min(STORAGE_LIMIT_GB.min).max(STORAGE_LIMIT_GB.max), reason: z.string().trim().min(5).max(500) }),
   },
   audit: { query: auditQuery, response: z.strictObject({ data: z.array(auditRow), page: Page }) },
   auditVerification: {

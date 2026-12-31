@@ -97,6 +97,14 @@ export class PlatformTenantsController {
     await this.registry.setEntitlement(actor, id, product, parse(PlatformOps.tenantProduct.body, body), requestMeta(req));
   }
 
+  /** Spec 0050 Q7: how much it may store: part of its plan, so the products' permission, with its step-up and a reason. */
+  @Put(':id/storage')
+  @RequirePlatformPermission('platform.tenant.entitlements')
+  @HttpCode(204)
+  async storage(@CurrentPlatformActor() actor: PlatformActor, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown, @Req() req: FastifyRequest) {
+    await this.registry.setStorageLimit(actor, id, parse(PlatformOps.tenantStorage.body, body), requestMeta(req));
+  }
+
   /** Spec 0037 Q6: one person, with a step-up (the permission's catalogue entry) and a reason from the fixed list. */
   @Post(':id/suspend')
   @RequirePlatformPermission('platform.tenant.suspend')

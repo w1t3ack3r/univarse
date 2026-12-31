@@ -1,13 +1,6 @@
-// Tenant settings (spec 0007). Core's published contract for every product: `get(tenant, key)`
-// returns the typed effective value (ST12). Nothing else reads the `setting` table.
+// Tenant settings (spec 0007): what the settings API lists, shows and changes. Reading one value is SettingsReader's.
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  SETTINGS,
-  type SettingDef,
-  type SettingKey,
-  type SettingValue,
-  type SettingView,
-} from '@univarse/contracts';
+import type { SettingDef, SettingKey, SettingView } from '@univarse/contracts';
 import { TenantModels } from '@univarse/db';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
@@ -19,28 +12,16 @@ import type { Actor } from '../identity/actor.js';
 import { INSTITUTION, PolicyService } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { ProductService } from '../products/product.service.js';
-import { cacheKey, SettingsCache, type CachedSetting } from './settings-cache.js';
+import { SettingsCache } from './settings-cache.js';
+import { SCOPE, SETTINGS_REGISTRY, SettingsReader, unknownKey, type SettingsRegistry, type TenantRef } from './settings-reader.js';
 
-/** The registry in use. Production: `SETTINGS`. Tests add keys to prove scoping rules. */
-export const SETTINGS_REGISTRY = Symbol('SETTINGS_REGISTRY');
-export type SettingsRegistry = Readonly<Record<string, SettingDef>>;
-
-/** First slice: institution scope only (faculty/programme overrides: Phase 4). */
-const SCOPE = 'INSTITUTION';
 const REDACTED = '[redacted]';
-
-export interface TenantRef {
-  readonly tenantId: string;
-  readonly shardId: string;
-}
 
 class InvalidSettingValue extends ProblemError {
   constructor(readonly errors: { path: string; code: string; message: string }[]) {
     super(422, 'settings.invalid_value', 'Invalid setting value');
   }
 }
-
-const unknownKey = () => new ProblemError(404, 'settings.unknown_key', 'Unknown setting');
 
 @Injectable()
 export class SettingsService {
@@ -54,21 +35,15 @@ export class SettingsService {
     private readonly cache: SettingsCache,
     @Inject(SETTINGS_REGISTRY) private readonly registry: SettingsRegistry,
     private readonly policy: PolicyService,
+    private readonly reader: SettingsReader,
   ) {}
-
-  /** ST12: the typed effective value. Callers are already inside their own product's guard. */
-  async get<K extends SettingKey>(tenant: TenantRef, key: K): Promise<SettingValue<K>> {
-    const def = this.def(key);
-    const e = await this.entry(tenant, key, def);
-    return (e.value ?? def.default) as SettingValue<K>;
-  }
 
   /** ST5: the keys this user may see (view permission is checked by the route), of active products. */
   async list(tenant: TenantContext, actor: Actor): Promise<SettingView[]> {
     void this.reportOrphans(tenant);
     const views: SettingView[] = [];
     for (const key of Object.keys(this.registry)) {
-      const def = this.def(key);
+      const def = this.reader.def(key);
       if (await this.products.isActive(tenant.tenantId, def.product)) views.push(await this.toView(tenant, actor, key, def));
     }
     return views;
@@ -141,32 +116,8 @@ export class SettingsService {
     return this.toView(tenant, actor, key, def);
   }
 
-  /** Cached or loaded. A load only caches if no invalidation arrived while it ran (ST11c). */
-  private async entry(tenant: TenantRef, key: string, def: SettingDef): Promise<CachedSetting> {
-    const id = cacheKey(tenant.tenantId, SCOPE, key);
-    const hit = this.cache.get(id);
-    if (hit) return hit;
-    const generation = this.cache.generation(id);
-    const loaded = await this.load(tenant, key, def);
-    this.cache.setIfUnchanged(id, generation, loaded);
-    return loaded;
-  }
-
-  /** ST3: a stored value that no longer validates fails closed; it is never swapped for the default. */
-  protected async load(tenant: TenantRef, key: string, def: SettingDef): Promise<CachedSetting> {
-    const row = await (await this.shards.forTenant(tenant.shardId, tenant.tenantId)).setting.findUnique({
-      where: { tenantId_key_scopeKey: { tenantId: tenant.tenantId, key, scopeKey: SCOPE } },
-    });
-    const value = row?.value ?? null;
-    if (value !== null && !def.schema.safeParse(value).success) {
-      this.logger.error({ event: 'settings.stored_value_invalid', tenantId: tenant.tenantId, key }, 'Stored setting value fails its schema');
-      throw new ProblemError(500, 'settings.stored_value_invalid', 'Stored setting value is invalid');
-    }
-    return { value, version: row?.version ?? 0, updatedAt: row?.updatedAt ?? null, updatedById: row?.updatedBy ?? null };
-  }
-
   private async toView(tenant: TenantContext, actor: Actor, key: string, def: SettingDef): Promise<SettingView> {
-    const e = await this.entry(tenant, key, def);
+    const e = await this.reader.entry(tenant, key);
     const user = e.updatedById
       ? await (await this.shards.forTenant(tenant.shardId, tenant.tenantId)).userAccount.findUnique({
           where: { id: e.updatedById },
@@ -176,6 +127,9 @@ export class SettingsService {
     return {
       key: key as SettingKey,
       label: def.label,
+      group: def.group,
+      help: def.help,
+      kind: def.kind,
       value: (e.value ?? def.default) as SettingView['value'],
       default: def.default as SettingView['default'],
       source: e.value === null ? 'default' : 'tenant',
@@ -187,15 +141,9 @@ export class SettingsService {
     };
   }
 
-  private def(key: string): SettingDef {
-    const def = Object.hasOwn(this.registry, key) ? this.registry[key] : undefined;
-    if (!def) throw unknownKey();
-    return def;
-  }
-
   /** ST1 + spec 0003: unknown keys and keys of inactive products are both 404. */
   private async visibleDef(tenant: TenantContext, key: string): Promise<SettingDef> {
-    const def = this.def(key);
+    const def = this.reader.def(key);
     if (!(await this.products.isActive(tenant.tenantId, def.product))) throw unknownKey();
     return def;
   }
@@ -227,6 +175,3 @@ export class SettingsService {
     }
   }
 }
-
-/** The production registry provider. */
-export const settingsRegistryProvider = { provide: SETTINGS_REGISTRY, useValue: SETTINGS satisfies SettingsRegistry };

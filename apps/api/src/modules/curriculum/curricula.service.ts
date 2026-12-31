@@ -40,7 +40,7 @@ import type { Actor } from '../identity/actor.js';
 import { holds } from '../identity/policy.js';
 import { SessionService, type SessionMeta } from '../identity/session.service.js';
 import { ReviewReader, type ReviewContext } from './review-reader.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { SettingsReader } from '../settings/settings-reader.js';
 import { insertVersion, labelFor, labelTaken, writeContents } from './curriculum-store.js';
 import { badCursor, brokenIndex, notFound, PREPARE, problem, refuse, UUID } from './curriculum-support.js';
 
@@ -184,7 +184,7 @@ export class CurriculaService {
     private readonly shards: ShardRegistry,
     private readonly audit: AuditWriter,
     private readonly catalogue: CatalogueDirectory,
-    private readonly settings: SettingsService,
+    private readonly settings: SettingsReader,
     private readonly reviews: ReviewReader,
     private readonly calendar: CalendarDirectory,
   ) {}

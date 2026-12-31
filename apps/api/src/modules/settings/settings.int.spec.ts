@@ -18,7 +18,8 @@ import type { TenantContext } from '../../shared/tenancy/tenant-resolver.service
 import type { Actor } from '../identity/actor.js';
 import { base32Decode } from '../identity/totp.js';
 import { SettingsCache } from './settings-cache.js';
-import { SettingsService, type SettingsRegistry } from './settings.service.js';
+import { SettingsReader, type SettingsRegistry } from './settings-reader.js';
+import { SettingsService } from './settings.service.js';
 
 const KEY = 'registration.unitLimits';
 /** A key outside registration, managed by `settings.tenant.manage` (proves D3 scoping). */
@@ -34,6 +35,9 @@ const REGISTRY: SettingsRegistry = {
     effectiveDated: false,
     sensitive: true,
     label: 'Test',
+    group: 'records',
+    help: 'Test',
+    kind: { type: 'switch', on: 'On', off: 'Off' },
   } satisfies SettingDef,
 };
 
@@ -165,7 +169,7 @@ describe('[ST1][ST2] typed registry and defaults', () => {
     expect(await settingRow()).toEqual(before);
 
     const app2 = await instance();
-    const svc = app2.get(SettingsService);
+    const svc = app2.get(SettingsReader);
     expect(await svc.get(demoRef(), KEY)).toEqual({ min: 15, max: 24 }); // ST12 consumer contract
   });
 });
@@ -195,7 +199,7 @@ describe('[ST3][ST4][ST5] validation and authorisation', () => {
     const good = row?.value ?? null;
     await db.setting.update({ where: { id: row!.id }, data: { value: { min: 30, max: 10 } } });
     try {
-      await expect(app2.get(SettingsService).get(demoRef(), KEY)).rejects.toMatchObject({ code: 'settings.stored_value_invalid', status: 500 });
+      await expect(app2.get(SettingsReader).get(demoRef(), KEY)).rejects.toMatchObject({ code: 'settings.stored_value_invalid', status: 500 });
     } finally {
       await db.setting.update({ where: { id: row!.id }, data: { value: good ?? { min: 15, max: 24 } } });
     }
@@ -325,7 +329,7 @@ describe('[ST9][ST10] tenant isolation, including the cache', () => {
   it('[ST10] cache keys are tenant-scoped: same key, different tenants, never cross', async () => {
     // test-poly can't use the Academics key, so prove it on the core test key with two tenants' overrides.
     const app2 = await instance();
-    const svc = app2.get(SettingsService);
+    const svc = app2.get(SettingsReader);
     const polyRef = { tenantId: h.tenants.poly, shardId };
     const polyRow = await forTenant(h.shard, h.tenants.poly).setting.upsert({
       where: { tenantId_key_scopeKey: { tenantId: h.tenants.poly, key: OTHER, scopeKey: 'INSTITUTION' } },
@@ -357,7 +361,7 @@ describe('[ST11] cross-instance freshness', () => {
 
   it('[ST11a] an update through instance 1 is served by instance 2 within 2 s', async () => {
     const app2 = await instance();
-    const svc = app2.get(SettingsService);
+    const svc = app2.get(SettingsReader);
     const cached = await svc.get(demoRef(), KEY); // instance 2 caches the current value
     const next = { min: cached.min === 15 ? 14 : 15, max: 24 };
     expect((await put(registrarUp, next, await etag())).statusCode).toBe(200);
@@ -367,7 +371,7 @@ describe('[ST11] cross-instance freshness', () => {
 
   it('[ST11b] with instance 2’s subscription lost, it is served within the TTL', async () => {
     const app2 = await instance({ SETTINGS_CACHE_TTL_MS: '1500' });
-    const svc = app2.get(SettingsService);
+    const svc = app2.get(SettingsReader);
     const cached = await svc.get(demoRef(), KEY);
     await app2.get(SettingsCache).stopListening(); // the message never arrives
     const next = { min: cached.min === 15 ? 13 : 15, max: 24 };
@@ -379,7 +383,7 @@ describe('[ST11] cross-instance freshness', () => {
 
   it('[ST11c] a read that began before the change does not re-cache the old value', async () => {
     const app2 = await instance();
-    const svc = app2.get(SettingsService);
+    const svc = app2.get(SettingsReader);
     const cache = app2.get(SettingsCache);
     cache.evict(`settings:${h.tenants.demo}:INSTITUTION:${KEY}`); // start uncached
     // Hold instance 2's load after it has read the DB, until the invalidation has arrived.
@@ -408,7 +412,8 @@ describe('[ST11] cross-instance freshness', () => {
   it('[ST11d] with Valkey down, reads come from the DB and writes still commit', async () => {
     const app2 = await instance({ VALKEY_URL: 'redis://127.0.0.1:9' });
     const svc = app2.get(SettingsService);
-    expect(await svc.get(demoRef(), KEY)).toEqual((await get(registrarUp)).json().value);
+    const reader = app2.get(SettingsReader);
+    expect(await reader.get(demoRef(), KEY)).toEqual((await get(registrarUp)).json().value);
     // A write on the Valkey-less instance (service level: sign-in itself rate-limits through Valkey).
     const actor: Actor = {
       tenantId: h.tenants.demo,
@@ -421,7 +426,7 @@ describe('[ST11] cross-instance freshness', () => {
       stepUpAt: new Date(),
       grants: [{ permission: 'settings.registration.manage', scopeType: 'INSTITUTION', scopeId: null, roleKey: 'REGISTRAR' }],
     };
-    const tenant: TenantContext = { tenantId: h.tenants.demo, shardId, slug: 'demo-uni', shortName: 'DEMO', legalName: 'Demo', type: 'UNIVERSITY', status: 'ACTIVE', primaryColor: null, logoSha256: null, closesAt: null, shardStatus: 'ACTIVE' };
+    const tenant: TenantContext = { tenantId: h.tenants.demo, shardId, slug: 'demo-uni', shortName: 'DEMO', legalName: 'Demo', type: 'UNIVERSITY', status: 'ACTIVE', primaryColor: null, logoSha256: null, closesAt: null, shardStatus: 'ACTIVE', storageLimitBytes: 1024 ** 3 };
     const current = (await get(registrarUp)).json();
     const next = { min: current.value.min === 15 ? 11 : 15, max: 24 };
     const view = await svc.update(tenant, actor, KEY, next, `"v${String(current.version)}"`, { ip: '203.0.113.11', userAgent: 'test', requestId: 'req-st11d-test' });
@@ -429,6 +434,6 @@ describe('[ST11] cross-instance freshness', () => {
     // Committed: the row has it, and this instance serves it. (Instance 1 converges within its TTL,
     // since this instance could not publish the invalidation; that is the D2 worst case.)
     expect((await settingRow())?.value).toEqual(next);
-    expect(await svc.get(demoRef(), KEY)).toEqual(next);
+    expect(await reader.get(demoRef(), KEY)).toEqual(next);
   });
 });

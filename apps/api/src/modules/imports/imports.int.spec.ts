@@ -20,6 +20,7 @@ import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
 import { ShardRegistry } from '../../shared/db/db.module.js';
 import { FileStorage } from '../files/file-storage.js';
+import { cacheKey, SettingsCache } from '../settings/settings-cache.js';
 import { XLSX_MIME } from '../files/file-types.js';
 import { hashPassword } from '../identity/password.js';
 import { ImportRunner } from './import-runner.js';
@@ -625,5 +626,48 @@ describe('[Q14, Q15] what’s kept, and where values never go', () => {
     expect(await db.importRow.count({ where: { importId: id } })).toBe(0);
     expect((await db.fileObject.findUniqueOrThrow({ where: { id: purged.fileId } })).state).toBe('DELETED');
     expect((await call(i.host, 'GET', `/api/v1/imports/${id}`, { cookie: sid })).body).toMatchObject({ id, state: 'EXPIRED' });
+  });
+
+  it('[spec 0050 Q6] a finished import’s rows and file go at the institution’s own time, never after the 30 days', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg);
+    const db = forTenant(shard, i.id);
+    const days = (n: number) => new Date(Date.now() + n * 86_400_000);
+    /** As the setting's route would leave it, and heard by the worker. */
+    const keepFor = async (value: number) => {
+      const where = { tenantId_key_scopeKey: { tenantId: i.id, key: 'imports.retentionDays', scopeKey: 'INSTITUTION' } };
+      await db.setting.upsert({ where, create: { tenantId: i.id, key: 'imports.retentionDays', value, version: 1 }, update: { value } });
+      worker.get(SettingsCache).evict(cacheKey(i.id, 'INSTITUTION', 'imports.retentionDays'));
+    };
+    const cancelled = async () => {
+      const id = await started(i, reg, sid, 'Name,Code,Type\nKept,KPT,Faculty');
+      expect((await call(i.host, 'POST', `/api/v1/imports/${id}/cancel`, { cookie: sid })).status).toBe(200);
+      const j = await job(i, id);
+      expect(Math.round((j.purgeAfter!.getTime() - j.endedAt!.getTime()) / 86_400_000)).toBe(30);
+      return id;
+    };
+    // This institution's clean-up alone, at a later date: a whole pass then would end other institutions' imports too.
+    const cleanUp = (at: number) => (runner as unknown as { purge(t: { id: string; shardId: string }, now: Date): Promise<number> }).purge(tref(i), days(at));
+    const purged = async (id: string) => (await job(i, id)).rowsPurgedAt !== null;
+
+    const first = await cancelled();
+    expect([await cleanUp(10), await purged(first)]).toEqual([0, false]);
+    // A shorter time covers what's already held.
+    await keepFor(7);
+    expect([await cleanUp(6.9), await purged(first)]).toEqual([0, false]);
+    expect([await cleanUp(7.1), await purged(first)]).toEqual([1, true]);
+    expect((await db.fileObject.findUniqueOrThrow({ where: { id: (await job(i, first)).fileId } })).state).toBe('DELETED');
+    // One that can't be read as valid (90 days) stops no clean-up, and keeps nothing past the import's own date.
+    await keepFor(90);
+    const second = await cancelled();
+    expect([await cleanUp(29.9), await purged(second)]).toEqual([0, false]);
+    expect([await cleanUp(30.1), await purged(second)]).toEqual([1, true]);
+    // The import's own date still counts when it's the earlier of the two.
+    await keepFor(30);
+    const third = await cancelled();
+    await db.importJob.update({ where: { id: third }, data: { purgeAfter: days(10) } });
+    expect([await cleanUp(9.9), await purged(third)]).toEqual([0, false]);
+    expect([await cleanUp(10.1), await purged(third)]).toEqual([1, true]);
   });
 });

@@ -331,8 +331,8 @@ Every `[CONFIG]` rule above has a home here ([spec 0050](specs/0050-settings-int
 | Rule | Where it lives | Built with |
 |------|----------------|------------|
 | Units per semester (§5) | Setting `registration.unitLimits` | Built (spec 0007) |
-| Session limits, only stricter than [08 §3.3](08-security.md) | Setting `security.sessionLimits` | P2-S7 |
-| How long an import's file is kept, 7 to 30 days | Setting `imports.retentionDays` | P2-S7 |
+| Session limits, only stricter than [08 §3.3](08-security.md) | Setting `security.sessionLimits` | Built (spec 0050) |
+| How long an import's file is kept, 7 to 30 days | Setting `imports.retentionDays` | Built (spec 0050) |
 | Curriculum approval chain (§16) | Record, in Academic settings | Built (spec 0048) |
 | Level labels, qualifications, entry modes, course tags | Records, in Academic settings | Built (spec 0047) |
 | Maximum duration (§6) | Recorded on each programme | Built (spec 0047) |

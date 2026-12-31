@@ -15,7 +15,7 @@ import { createHarness, HOSTS, PASSWORD, type Harness } from '../../testing/int-
 import { resetReplayGuard, totpCode } from '../../testing/mfa-helpers.js';
 
 const RESOURCE_SCOPES = ['ORG_UNIT', 'PROGRAMME', 'COHORT', 'COURSE_OFFERING', 'HOSTEL'] as const;
-const SETTING = 'files.storageQuotaBytes'; // core (always on), managed by settings.tenant.manage
+const SETTING = 'imports.retentionDays'; // core (always on), managed by settings.tenant.manage
 
 let h: Harness;
 const run = randomBytes(3).toString('hex');

@@ -19,6 +19,7 @@ import { GoLiveSection } from './go-live';
 import { ProvisioningSection } from './provisioning';
 import { OffboardingSection } from './offboarding';
 import { ReleaseSection } from './release';
+import { StorageSection } from './storage';
 import { SuspensionSection } from './suspension';
 
 export type Tenant = PlatformTenantDetail;
@@ -172,6 +173,7 @@ export function InstitutionView() {
       {t.status === 'ONBOARDING' ? <GoLiveSection tenant={t} canGoLive={canGoLive} changing={changing} /> : null}
 
       <ProductsSection tenant={t} canEntitle={canEntitle} changing={changing} />
+      <StorageSection key={`s${String(t.storageLimitBytes)}`} tenant={t} canEntitle={canEntitle} changing={changing} />
       <ReleaseSection tenant={t} canRing={canRing} changing={changing} />
 
       {canEdit ? (

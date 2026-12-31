@@ -137508,52 +137508,241 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "registration.unitLimits"
+                                "const": "security.sessionLimits"
                               },
                               "label": {
                                 "type": "string"
                               },
-                              "value": {
+                              "group": {
+                                "type": "string",
+                                "const": "security"
+                              },
+                              "help": {
+                                "type": "string"
+                              },
+                              "kind": {
                                 "type": "object",
                                 "properties": {
-                                  "min": {
-                                    "type": "integer",
-                                    "minimum": 1,
-                                    "maximum": 60
+                                  "type": {
+                                    "type": "string",
+                                    "const": "limits"
                                   },
-                                  "max": {
-                                    "type": "integer",
-                                    "minimum": 1,
-                                    "maximum": 60
+                                  "columns": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "min": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "label",
+                                        "unit",
+                                        "min"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "rows": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "max": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "label",
+                                        "max"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
-                                  "min",
-                                  "max"
+                                  "type",
+                                  "columns",
+                                  "rows"
                                 ],
-                                "additionalProperties": false,
-                                "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                                "additionalProperties": false
+                              },
+                              "value": {
+                                "type": "object",
+                                "properties": {
+                                  "student": {
+                                    "type": "object",
+                                    "properties": {
+                                      "idleMinutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 60
+                                      },
+                                      "totalHours": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 12
+                                      }
+                                    },
+                                    "required": [
+                                      "idleMinutes",
+                                      "totalHours"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "staff": {
+                                    "type": "object",
+                                    "properties": {
+                                      "idleMinutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 30
+                                      },
+                                      "totalHours": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10
+                                      }
+                                    },
+                                    "required": [
+                                      "idleMinutes",
+                                      "totalHours"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "privileged": {
+                                    "type": "object",
+                                    "properties": {
+                                      "idleMinutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 15
+                                      },
+                                      "totalHours": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 8
+                                      }
+                                    },
+                                    "required": [
+                                      "idleMinutes",
+                                      "totalHours"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "student",
+                                  "staff",
+                                  "privileged"
+                                ],
+                                "additionalProperties": false
                               },
                               "default": {
                                 "type": "object",
                                 "properties": {
-                                  "min": {
-                                    "type": "integer",
-                                    "minimum": 1,
-                                    "maximum": 60
+                                  "student": {
+                                    "type": "object",
+                                    "properties": {
+                                      "idleMinutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 60
+                                      },
+                                      "totalHours": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 12
+                                      }
+                                    },
+                                    "required": [
+                                      "idleMinutes",
+                                      "totalHours"
+                                    ],
+                                    "additionalProperties": false
                                   },
-                                  "max": {
-                                    "type": "integer",
-                                    "minimum": 1,
-                                    "maximum": 60
+                                  "staff": {
+                                    "type": "object",
+                                    "properties": {
+                                      "idleMinutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 30
+                                      },
+                                      "totalHours": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10
+                                      }
+                                    },
+                                    "required": [
+                                      "idleMinutes",
+                                      "totalHours"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "privileged": {
+                                    "type": "object",
+                                    "properties": {
+                                      "idleMinutes": {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 15
+                                      },
+                                      "totalHours": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 8
+                                      }
+                                    },
+                                    "required": [
+                                      "idleMinutes",
+                                      "totalHours"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
-                                  "min",
-                                  "max"
+                                  "student",
+                                  "staff",
+                                  "privileged"
                                 ],
-                                "additionalProperties": false,
-                                "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                                "additionalProperties": false
                               },
                               "source": {
                                 "type": "string",
@@ -137609,6 +137798,9 @@
                             "required": [
                               "key",
                               "label",
+                              "group",
+                              "help",
+                              "kind",
                               "value",
                               "default",
                               "source",
@@ -137624,20 +137816,57 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "files.storageQuotaBytes"
+                                "const": "imports.retentionDays"
                               },
                               "label": {
                                 "type": "string"
                               },
+                              "group": {
+                                "type": "string",
+                                "const": "records"
+                              },
+                              "help": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "number"
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "unit",
+                                  "min",
+                                  "max"
+                                ],
+                                "additionalProperties": false
+                              },
                               "value": {
                                 "type": "integer",
-                                "minimum": 0,
-                                "maximum": 10995116277760
+                                "minimum": 7,
+                                "maximum": 30
                               },
                               "default": {
                                 "type": "integer",
-                                "minimum": 0,
-                                "maximum": 10995116277760
+                                "minimum": 7,
+                                "maximum": 30
                               },
                               "source": {
                                 "type": "string",
@@ -137693,6 +137922,165 @@
                             "required": [
                               "key",
                               "label",
+                              "group",
+                              "help",
+                              "kind",
+                              "value",
+                              "default",
+                              "source",
+                              "version",
+                              "updatedAt",
+                              "updatedBy",
+                              "canManage"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "registration.unitLimits"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "group": {
+                                "type": "string",
+                                "const": "registration"
+                              },
+                              "help": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "range"
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "unit",
+                                  "min",
+                                  "max"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "value": {
+                                "type": "object",
+                                "properties": {
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 60
+                                  },
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 60
+                                  }
+                                },
+                                "required": [
+                                  "min",
+                                  "max"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                              },
+                              "default": {
+                                "type": "object",
+                                "properties": {
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 60
+                                  },
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 60
+                                  }
+                                },
+                                "required": [
+                                  "min",
+                                  "max"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "default",
+                                  "tenant"
+                                ]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "updatedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "updatedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "displayName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "displayName"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "canManage": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "group",
+                              "help",
+                              "kind",
                               "value",
                               "default",
                               "source",
@@ -137930,8 +138318,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "registration.unitLimits",
-                "files.storageQuotaBytes"
+                "security.sessionLimits",
+                "imports.retentionDays",
+                "registration.unitLimits"
               ]
             },
             "x-invalid": {
@@ -137952,52 +138341,241 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "const": "registration.unitLimits"
+                          "const": "security.sessionLimits"
                         },
                         "label": {
                           "type": "string"
                         },
-                        "value": {
+                        "group": {
+                          "type": "string",
+                          "const": "security"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
                           "type": "object",
                           "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "type": {
+                              "type": "string",
+                              "const": "limits"
                             },
-                            "max": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "columns": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "unit",
+                                  "min"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "rows": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "max": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "max"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
-                            "min",
-                            "max"
+                            "type",
+                            "columns",
+                            "rows"
                           ],
-                          "additionalProperties": false,
-                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                          "additionalProperties": false
+                        },
+                        "value": {
+                          "type": "object",
+                          "properties": {
+                            "student": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 60
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 30
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 10
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "privileged": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 15
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "student",
+                            "staff",
+                            "privileged"
+                          ],
+                          "additionalProperties": false
                         },
                         "default": {
                           "type": "object",
                           "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "student": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 60
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
                             },
-                            "max": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 30
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 10
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "privileged": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 15
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
-                            "min",
-                            "max"
+                            "student",
+                            "staff",
+                            "privileged"
                           ],
-                          "additionalProperties": false,
-                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                          "additionalProperties": false
                         },
                         "source": {
                           "type": "string",
@@ -138053,6 +138631,9 @@
                       "required": [
                         "key",
                         "label",
+                        "group",
+                        "help",
+                        "kind",
                         "value",
                         "default",
                         "source",
@@ -138068,20 +138649,57 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "const": "files.storageQuotaBytes"
+                          "const": "imports.retentionDays"
                         },
                         "label": {
                           "type": "string"
                         },
+                        "group": {
+                          "type": "string",
+                          "const": "records"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "number"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "unit",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
                         "value": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10995116277760
+                          "minimum": 7,
+                          "maximum": 30
                         },
                         "default": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10995116277760
+                          "minimum": 7,
+                          "maximum": 30
                         },
                         "source": {
                           "type": "string",
@@ -138137,6 +138755,165 @@
                       "required": [
                         "key",
                         "label",
+                        "group",
+                        "help",
+                        "kind",
+                        "value",
+                        "default",
+                        "source",
+                        "version",
+                        "updatedAt",
+                        "updatedBy",
+                        "canManage"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "const": "registration.unitLimits"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "string",
+                          "const": "registration"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "range"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "unit",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "value": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                        },
+                        "default": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "tenant"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedBy": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "displayName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "displayName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canManage": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "group",
+                        "help",
+                        "kind",
                         "value",
                         "default",
                         "source",
@@ -138376,8 +139153,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "registration.unitLimits",
-                "files.storageQuotaBytes"
+                "security.sessionLimits",
+                "imports.retentionDays",
+                "registration.unitLimits"
               ]
             },
             "x-invalid": {
@@ -138406,10 +139184,13 @@
                   "value": {
                     "anyOf": [
                       {
-                        "$ref": "#/components/schemas/SettingValue.registration.unitLimits"
+                        "$ref": "#/components/schemas/SettingValue.security.sessionLimits"
                       },
                       {
-                        "$ref": "#/components/schemas/SettingValue.files.storageQuotaBytes"
+                        "$ref": "#/components/schemas/SettingValue.imports.retentionDays"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SettingValue.registration.unitLimits"
                       }
                     ]
                   }
@@ -138421,8 +139202,9 @@
                 "x-value-by-key": {
                   "parameter": "key",
                   "values": {
-                    "registration.unitLimits": "#/components/schemas/SettingValue.registration.unitLimits",
-                    "files.storageQuotaBytes": "#/components/schemas/SettingValue.files.storageQuotaBytes"
+                    "security.sessionLimits": "#/components/schemas/SettingValue.security.sessionLimits",
+                    "imports.retentionDays": "#/components/schemas/SettingValue.imports.retentionDays",
+                    "registration.unitLimits": "#/components/schemas/SettingValue.registration.unitLimits"
                   }
                 }
               }
@@ -138441,52 +139223,241 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "const": "registration.unitLimits"
+                          "const": "security.sessionLimits"
                         },
                         "label": {
                           "type": "string"
                         },
-                        "value": {
+                        "group": {
+                          "type": "string",
+                          "const": "security"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
                           "type": "object",
                           "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "type": {
+                              "type": "string",
+                              "const": "limits"
                             },
-                            "max": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "columns": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "unit",
+                                  "min"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "rows": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "max": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "max"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
-                            "min",
-                            "max"
+                            "type",
+                            "columns",
+                            "rows"
                           ],
-                          "additionalProperties": false,
-                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                          "additionalProperties": false
+                        },
+                        "value": {
+                          "type": "object",
+                          "properties": {
+                            "student": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 60
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 30
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 10
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "privileged": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 15
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "student",
+                            "staff",
+                            "privileged"
+                          ],
+                          "additionalProperties": false
                         },
                         "default": {
                           "type": "object",
                           "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "student": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 60
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
                             },
-                            "max": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 30
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 10
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "privileged": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 15
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
-                            "min",
-                            "max"
+                            "student",
+                            "staff",
+                            "privileged"
                           ],
-                          "additionalProperties": false,
-                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                          "additionalProperties": false
                         },
                         "source": {
                           "type": "string",
@@ -138542,6 +139513,9 @@
                       "required": [
                         "key",
                         "label",
+                        "group",
+                        "help",
+                        "kind",
                         "value",
                         "default",
                         "source",
@@ -138557,20 +139531,57 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "const": "files.storageQuotaBytes"
+                          "const": "imports.retentionDays"
                         },
                         "label": {
                           "type": "string"
                         },
+                        "group": {
+                          "type": "string",
+                          "const": "records"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "number"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "unit",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
                         "value": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10995116277760
+                          "minimum": 7,
+                          "maximum": 30
                         },
                         "default": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10995116277760
+                          "minimum": 7,
+                          "maximum": 30
                         },
                         "source": {
                           "type": "string",
@@ -138626,6 +139637,165 @@
                       "required": [
                         "key",
                         "label",
+                        "group",
+                        "help",
+                        "kind",
+                        "value",
+                        "default",
+                        "source",
+                        "version",
+                        "updatedAt",
+                        "updatedBy",
+                        "canManage"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "const": "registration.unitLimits"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "string",
+                          "const": "registration"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "range"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "unit",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "value": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                        },
+                        "default": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "tenant"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedBy": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "displayName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "displayName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canManage": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "group",
+                        "help",
+                        "kind",
                         "value",
                         "default",
                         "source",
@@ -138952,12 +140122,16 @@
         "x-product": "core",
         "x-permission": "settings.tenant.view",
         "x-permission-by-key": {
-          "registration.unitLimits": {
-            "permission": "settings.registration.manage",
+          "security.sessionLimits": {
+            "permission": "settings.tenant.manage",
             "stepUp": true
           },
-          "files.storageQuotaBytes": {
+          "imports.retentionDays": {
             "permission": "settings.tenant.manage",
+            "stepUp": true
+          },
+          "registration.unitLimits": {
+            "permission": "settings.registration.manage",
             "stepUp": true
           }
         },
@@ -138979,8 +140153,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "registration.unitLimits",
-                "files.storageQuotaBytes"
+                "security.sessionLimits",
+                "imports.retentionDays",
+                "registration.unitLimits"
               ]
             },
             "x-invalid": {
@@ -139011,52 +140186,241 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "const": "registration.unitLimits"
+                          "const": "security.sessionLimits"
                         },
                         "label": {
                           "type": "string"
                         },
-                        "value": {
+                        "group": {
+                          "type": "string",
+                          "const": "security"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
                           "type": "object",
                           "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "type": {
+                              "type": "string",
+                              "const": "limits"
                             },
-                            "max": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "columns": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "min": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "unit",
+                                  "min"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "rows": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "max": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "max"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
-                            "min",
-                            "max"
+                            "type",
+                            "columns",
+                            "rows"
                           ],
-                          "additionalProperties": false,
-                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                          "additionalProperties": false
+                        },
+                        "value": {
+                          "type": "object",
+                          "properties": {
+                            "student": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 60
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 30
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 10
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "privileged": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 15
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "student",
+                            "staff",
+                            "privileged"
+                          ],
+                          "additionalProperties": false
                         },
                         "default": {
                           "type": "object",
                           "properties": {
-                            "min": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "student": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 60
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 12
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
                             },
-                            "max": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 60
+                            "staff": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 30
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 10
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "privileged": {
+                              "type": "object",
+                              "properties": {
+                                "idleMinutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 15
+                                },
+                                "totalHours": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "idleMinutes",
+                                "totalHours"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
-                            "min",
-                            "max"
+                            "student",
+                            "staff",
+                            "privileged"
                           ],
-                          "additionalProperties": false,
-                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                          "additionalProperties": false
                         },
                         "source": {
                           "type": "string",
@@ -139112,6 +140476,9 @@
                       "required": [
                         "key",
                         "label",
+                        "group",
+                        "help",
+                        "kind",
                         "value",
                         "default",
                         "source",
@@ -139127,20 +140494,57 @@
                       "properties": {
                         "key": {
                           "type": "string",
-                          "const": "files.storageQuotaBytes"
+                          "const": "imports.retentionDays"
                         },
                         "label": {
                           "type": "string"
                         },
+                        "group": {
+                          "type": "string",
+                          "const": "records"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "number"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "unit",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
                         "value": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10995116277760
+                          "minimum": 7,
+                          "maximum": 30
                         },
                         "default": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10995116277760
+                          "minimum": 7,
+                          "maximum": 30
                         },
                         "source": {
                           "type": "string",
@@ -139196,6 +140600,165 @@
                       "required": [
                         "key",
                         "label",
+                        "group",
+                        "help",
+                        "kind",
+                        "value",
+                        "default",
+                        "source",
+                        "version",
+                        "updatedAt",
+                        "updatedBy",
+                        "canManage"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "const": "registration.unitLimits"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "string",
+                          "const": "registration"
+                        },
+                        "help": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "range"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "unit",
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "value": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                        },
+                        "default": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 60
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "tenant"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedBy": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "displayName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "displayName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canManage": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "group",
+                        "help",
+                        "kind",
                         "value",
                         "default",
                         "source",
@@ -139472,12 +141035,16 @@
         "x-product": "core",
         "x-permission": "settings.tenant.view",
         "x-permission-by-key": {
-          "registration.unitLimits": {
-            "permission": "settings.registration.manage",
+          "security.sessionLimits": {
+            "permission": "settings.tenant.manage",
             "stepUp": true
           },
-          "files.storageQuotaBytes": {
+          "imports.retentionDays": {
             "permission": "settings.tenant.manage",
+            "stepUp": true
+          },
+          "registration.unitLimits": {
+            "permission": "settings.registration.manage",
             "stepUp": true
           }
         },
@@ -150440,6 +152007,239 @@
         "x-step-up": false
       }
     },
+    "/api/v1/storage": {
+      "get": {
+        "operationId": "getStorage",
+        "summary": "The institution’s storage limit, set by UniVarse, and how much is used",
+        "tags": [
+          "files"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "limitBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "usedBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "limitBytes",
+                    "usedBytes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth.unauthenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 401
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.unauthenticated"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "auth.forbidden, auth.mfa_enrolment_required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 403
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.forbidden",
+                        "auth.mfa_enrolment_required"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "tenant.not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 404
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.not_found"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "tenant.archived",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 410
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.archived"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "tenant.suspended",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 423
+                    },
+                    "code": {
+                      "enum": [
+                        "tenant.suspended"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "server.internal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 500
+                    },
+                    "code": {
+                      "enum": [
+                        "server.internal"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "server.busy, tenant.maintenance",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 503
+                    },
+                    "code": {
+                      "enum": [
+                        "server.busy",
+                        "tenant.maintenance"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-product": "core",
+        "x-permission": "settings.tenant.view",
+        "x-step-up": false
+      }
+    },
     "/api/v1/tenant/incidents": {
       "get": {
         "operationId": "publicIncidents",
@@ -152423,11 +154223,11 @@
           }
         }
       },
-      "SettingValue.files.storageQuotaBytes": {
-        "title": "files.storageQuotaBytes",
+      "SettingValue.imports.retentionDays": {
+        "title": "imports.retentionDays",
         "type": "integer",
-        "minimum": 0,
-        "maximum": 10995116277760
+        "minimum": 7,
+        "maximum": 30
       },
       "SettingValue.registration.unitLimits": {
         "title": "registration.unitLimits",
@@ -152450,6 +154250,78 @@
         ],
         "additionalProperties": false,
         "description": "Runtime rule (not expressible in JSON Schema): min ≤ max, otherwise 422 settings.invalid_value."
+      },
+      "SettingValue.security.sessionLimits": {
+        "title": "security.sessionLimits",
+        "type": "object",
+        "properties": {
+          "student": {
+            "type": "object",
+            "properties": {
+              "idleMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 60
+              },
+              "totalHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              }
+            },
+            "required": [
+              "idleMinutes",
+              "totalHours"
+            ],
+            "additionalProperties": false
+          },
+          "staff": {
+            "type": "object",
+            "properties": {
+              "idleMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 30
+              },
+              "totalHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              }
+            },
+            "required": [
+              "idleMinutes",
+              "totalHours"
+            ],
+            "additionalProperties": false
+          },
+          "privileged": {
+            "type": "object",
+            "properties": {
+              "idleMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 15
+              },
+              "totalHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              }
+            },
+            "required": [
+              "idleMinutes",
+              "totalHours"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "student",
+          "staff",
+          "privileged"
+        ],
+        "additionalProperties": false
       }
     }
   }

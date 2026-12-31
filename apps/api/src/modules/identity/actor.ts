@@ -1,4 +1,4 @@
-import { PERMISSIONS, type Permission } from '@univarse/contracts';
+import { PERMISSIONS, type Permission, type SessionLimits } from '@univarse/contracts';
 
 export interface Grant {
   readonly permission: Permission;
@@ -40,12 +40,8 @@ export const hasFreshStepUp = (actor: Pick<Actor, 'stepUpAt'>, now: Date): boole
 
 export type SessionClass = 'STUDENT' | 'STAFF' | 'PRIVILEGED';
 
-/** docs/08 §3.3 session lifetimes by user type. */
-export const SESSION_LIFETIMES: Record<SessionClass, { idleMin: number; absoluteHours: number }> = {
-  STUDENT: { idleMin: 60, absoluteHours: 12 },
-  STAFF: { idleMin: 30, absoluteHours: 10 },
-  PRIVILEGED: { idleMin: 15, absoluteHours: 8 },
-};
+/** docs/08 §3.3 session lifetimes by user type: each class's row of `security.sessionLimits` (spec 0050 Q5). */
+export const SESSION_LIMIT_ROW = { STUDENT: 'student', STAFF: 'staff', PRIVILEGED: 'privileged' } as const satisfies Record<SessionClass, keyof SessionLimits>;
 
 export function sessionClassFor(roleKeys: readonly string[], grants: readonly Grant[]): SessionClass {
   if (grants.some((g) => isPrivileged(g.permission))) return 'PRIVILEGED';

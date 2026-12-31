@@ -43,13 +43,13 @@ export const NAV: readonly NavItem[] = [
  * page whose routes are scoped, on a unit (`unitPermissions`, spec 0044 Q14), and for a page that reads programmes, on
  * a programme (`programmePermissions`, spec 0047 PR D1).
  */
-export function buildNav(
-  items: readonly NavItem[],
+export function buildNav<T extends NavItem>(
+  items: readonly T[],
   permissions: readonly string[],
   activeProducts: readonly string[],
   unitPermissions: readonly string[] = [],
   programmePermissions: readonly string[] = [],
-): NavItem[] {
+): T[] {
   const perms = new Set(permissions);
   const onUnits = new Set(unitPermissions);
   const onProgrammes = new Set(programmePermissions);
