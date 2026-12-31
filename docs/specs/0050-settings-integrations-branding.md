@@ -203,7 +203,7 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 | A14 | **The Settings page shows every value first; a form opens only on "Change",** in place, one at a time. A form with unsaved changes isn't closed for another: it says to save or cancel first. | The page now holds several settings. Every form open at once would mean several main buttons and long scrolling, and swapping silently would lose what was typed. |
 | A15 | **"Who can change it" is worked out from the system roles' own permissions,** not written by hand. | It can't go out of date when a role changes. No screen edits a system role's permissions today; the slice that adds one reads them from the institution instead. |
 
-**PR B (written before the code, for the owner's approval):**
+**PR B (approved by the owner on 2026-12-31):**
 
 | # | Decision | Why |
 | --- | --- | --- |
