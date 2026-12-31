@@ -163,7 +163,7 @@ PR A was split, with the owner's approval, into **A1** (this part: the database'
   - the op is not a UUID;
   - in production, the op is not the one the destruction job was started with (`UNIVARSE_DESTRUCTION_OP`).
 - **The CLI:** `destroy-retired` is replaced by:
-  - `keys destroy <slug> --op <uuid> [--version <n>]`: without a version, the whole tenant; with one, a retired version. It prints one JSON line (`op`, `kind`, `destroyed`, `committed`, and the forget report), for A2's job to read;
+  - `keys destroy <slug> --op <uuid> [--version <n>]`: without a version, the whole tenant; with one, a retired version. It prints one JSON line (`op`, `kind`, `destroyed`, `committed`, and the forget report), for A2's job to read. Every `keys` command's logs go to stderr, so nothing logged while it closes can follow the answer; a failed run's reason is the last line there;
   - `keys destroy-check <slug> --version <n>`: the read-only precheck, as JSON, exit 1 when not eligible;
   - `keys resweep <slug>`.
 - **Tests:**
