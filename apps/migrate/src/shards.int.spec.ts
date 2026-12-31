@@ -17,6 +17,7 @@ import { rlsCheck } from '@univarse/db-ops';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appliedMigrations, realShardSteps } from './real-shards.js';
 import { migrateShards } from './shards.js';
+import { dropDatabases } from './testing/drop-databases.js';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -94,8 +95,8 @@ afterAll(async () => {
       await c.end();
     }
   }
-  for (const m of made) await sql(POOL_MIGRATOR, `DROP DATABASE IF EXISTS ${m.database} WITH (FORCE)`);
   rmSync(dir, { recursive: true, force: true });
+  await dropDatabases(POOL_MIGRATOR, made.map((m) => m.database));
 });
 
 const runsOf = (shardId: string) =>
