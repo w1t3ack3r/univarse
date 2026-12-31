@@ -158,7 +158,7 @@ export class MessagingService {
       subject: `${tenant.shortName}: where email replies go has changed`,
       text: `${actor.displayName} changed ${tenant.legalName}’s email on UniVarse: ${what}.\n\nIf you didn’t expect this, open Settings, Email and SMS in UniVarse and check with them. If you think someone else used their account, end their access under Users.`,
     };
-    for (const to of await itAdminAddresses(tx, now)) await this.outbox.enqueueEmail(tx, tenant.tenantId, { to, ...mail });
+    for (const to of await itAdminAddresses(tx, now)) await this.outbox.enqueueEmail(tx, tenant.tenantId, { to, ...mail }, 'core', { alert: true });
   }
 
   private async read(tx: TenantTx, tenant: TenantContext, actor: Actor): Promise<View> {

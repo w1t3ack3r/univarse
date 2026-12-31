@@ -17,10 +17,13 @@ export const outboxAad = (tenantId: string, eventId: string) => `${tenantId}:out
 export class Outbox {
   constructor(private readonly fieldCrypto: FieldCrypto) {}
 
-  /** Enqueues an email in `tx`. If the transaction rolls back, the email never exists (B1). */
-  async enqueueEmail(tx: TenantTx, tenantId: string, mail: OutboundEmail, product: ProductKey = 'core', opts: { noticeId?: string } = {}): Promise<string> {
+  /**
+   * Enqueues an email in `tx`. If the transaction rolls back, the email never exists (B1). An `alert` warns administrators
+   * of a change someone may have made in their name, so it never carries the institution's reply address (spec 0050 B15).
+   */
+  async enqueueEmail(tx: TenantTx, tenantId: string, mail: OutboundEmail, product: ProductKey = 'core', opts: { noticeId?: string; alert?: true } = {}): Promise<string> {
     const id = randomUUID();
-    const plaintext = Buffer.from(JSON.stringify({ to: mail.to, subject: mail.subject, text: mail.text }), 'utf8');
+    const plaintext = Buffer.from(JSON.stringify({ to: mail.to, subject: mail.subject, text: mail.text, ...(opts.alert ? { alert: true } : {}) }), 'utf8');
     await tx.outboxEvent.create({
       data: {
         id,

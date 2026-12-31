@@ -23,7 +23,7 @@ const SERVABLE = ['ACTIVE', 'ONBOARDING', 'OFFBOARDING'] as const; // spec 0038 
 /** Spec 0037 Q8: a suspended institution's work stays held, except the platform's notices to its IT Admins. */
 const NOTICES_ONLY = 'SUSPENDED';
 
-const EmailPayload = z.object({ to: z.string().min(3), subject: z.string(), text: z.string() });
+const EmailPayload = z.object({ to: z.string().min(3), subject: z.string(), text: z.string(), alert: z.literal(true).optional() });
 
 export interface TenantRef {
   readonly id: string;
@@ -154,9 +154,12 @@ export class OutboxWorker {
     try {
       if (row.type !== EMAIL_EVENT) throw Object.assign(new Error('unsupported'), { name: 'UnsupportedEventType' });
       if (!row.payload_enc) throw Object.assign(new Error('missing'), { name: 'MissingPayload' });
-      const mail = EmailPayload.parse(JSON.parse((await this.fieldCrypto.decrypt(tenantId, row.payload_enc, outboxAad(tenantId, row.id))).toString('utf8')));
+      const { alert, ...mail } = EmailPayload.parse(JSON.parse((await this.fieldCrypto.decrypt(tenantId, row.payload_enc, outboxAad(tenantId, row.id))).toString('utf8')));
+      // Spec 0050 B15: a reply to an alert mustn't reach whoever just changed where replies go.
+      const { replyTo, ...named } = identity;
+      const signed = alert || replyTo === undefined ? named : { ...named, replyTo };
       // B6: stable Message-ID, so a re-send after a crash can be de-duplicated by the receiver.
-      await this.mailer.send({ ...mail, ...identity, messageId: `<${row.id}@${this.mailDomain}>` });
+      await this.mailer.send({ ...mail, ...signed, messageId: `<${row.id}@${this.mailDomain}>` });
     } catch (err) {
       const dead = attempts >= MAX_ATTEMPTS;
       await tx.outboxEvent.update({

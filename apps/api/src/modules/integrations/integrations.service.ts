@@ -139,7 +139,7 @@ export class IntegrationsService {
       'If you didn’t expect this, open Settings, Payment connections in UniVarse and check with them. If you think someone else used their account, end their access under Users.',
     ].join('\n');
     const subject = `${tenant.shortName}: ${name} was ${c.change}`;
-    for (const to of await itAdminAddresses(tx, c.now)) await this.outbox.enqueueEmail(tx, tenant.tenantId, { to, subject, text });
+    for (const to of await itAdminAddresses(tx, c.now)) await this.outbox.enqueueEmail(tx, tenant.tenantId, { to, subject, text }, 'core', { alert: true });
   }
 
   private async view(tx: TenantTx, provider: PaymentProvider): Promise<View> {

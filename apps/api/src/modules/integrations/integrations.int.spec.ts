@@ -6,7 +6,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { SYSTEM_ROLE_PERMISSIONS } from '@univarse/contracts';
 import { destroyTenantKeys, FieldCrypto, keyProviderFrom, legacyKeyringFromEnv, rotateTenantKey, TenantKeyring } from '@univarse/crypto';
-import { createPlatformClient, forTenant, withTenantTx, type PlatformClient } from '@univarse/db';
+import { createPlatformClient, forTenant, withTenantTx, type PlatformClient, type TenantTx } from '@univarse/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../../config/config.js';
 import { codeIn, createHarness, PASSWORD, type Harness, type InjectResult } from '../../testing/int-harness.js';
@@ -90,6 +90,34 @@ afterAll(async () => {
   await removeSweepInstitutions();
 }, 60_000);
 
+describe('two first writes at once', () => {
+  /** `request` starts while `insert`'s row is written but not committed, so it has seen no row and waits on that one. */
+  const against = async (insert: (tx: TenantTx) => Promise<unknown>, request: () => Promise<InjectResult>) => {
+    const { answer } = await withTenantTx(h.shard, A.id, async (tx) => {
+      await insert(tx);
+      const answer = request();
+      for (let i = 0; i < 160; i++) {
+        const [w] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND locktype = 'transactionid' AND transactionid = pg_current_xact_id()::xid`;
+        if (w?.n) return { answer };
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      throw new Error('the request never met the row being written');
+    });
+    return answer;
+  };
+
+  it('the second is told to look again', async () => {
+    const mine = { tenantId: A.id, updatedById: randomUUID(), version: 1 };
+    const connection = await against(
+      (tx) => tx.integrationConnection.create({ data: { ...mine, provider: 'flutterwave', publicValues: {}, removedAt: new Date() } }),
+      () => put('flutterwave', { publicValues: { publicKey: `${key('FLWPUBK_TEST-')}-X` }, secrets: { secretKey: `${key('FLWSECK_TEST-')}-X`, secretHash: 'a-hash' } }, 0),
+    );
+    expect([connection.statusCode, connection.json().code]).toEqual([412, 'precondition.failed']);
+    const signing = await against((tx) => tx.messagingIdentity.create({ data: mine }), () => setIdentity({ emailName: 'LEGAL' }, 0));
+    expect([signing.statusCode, signing.json().code]).toEqual([412, 'precondition.failed']);
+  });
+});
+
 describe('who may', () => {
   it('the seeded roles: the IT Admin holds both permissions, the Registrar branding only, nobody else either', async () => {
     const holds = (p: string) => Object.entries(SYSTEM_ROLE_PERMISSIONS).filter(([, ps]) => (ps as readonly string[]).includes(p)).map(([r]) => r).sort();
@@ -99,16 +127,18 @@ describe('who may', () => {
   });
 
   it('[9] every write needs a fresh step-up, and nothing is saved without it', async () => {
+    const held = async () => [await db().integrationConnection.findMany(), await db().messagingIdentity.findMany()];
+    const before = await held();
     for (const res of [await put('credo', { publicValues: {}, secrets: {} }, 0, second), await remove('credo', 0, second), await setIdentity({ emailName: 'LEGAL' }, 0, second), await confirm('123456', second)])
       expect([res.statusCode, res.json().code]).toEqual([428, 'auth.step_up_required']);
-    expect([await db().integrationConnection.count(), await db().messagingIdentity.count()]).toEqual([0, 0]);
+    expect(await held()).toEqual(before);
   });
 
   it('the Registrar sees the connections but can’t change one, and can change how messages are signed', async () => {
     expect((await list(registrar)).canManage).toBe(false);
     expect((await put('paystack', paystack(), 0, registrar)).statusCode).toBe(403);
     expect((await remove('paystack', 0, registrar)).statusCode).toBe(403);
-    expect((await setIdentity({ emailName: 'SHORT' }, 0, registrar)).statusCode).toBe(200);
+    expect((await setIdentity({ emailName: 'SHORT' }, undefined, registrar)).statusCode).toBe(200);
   });
 
   it('a lecturer and a student can’t even see them, nor can someone signed out', async () => {
@@ -261,6 +291,14 @@ describe('[10] how the institution’s messages are signed', () => {
     expect((await setIdentity({ emailName: 'LEGAL' })).json()).toMatchObject({ emailName: 'LEGAL', names: { SHORT: shortName, LEGAL: legalName } });
     expect(await sent()).toEqual({ fromName: legalName, replyTo: undefined });
     expect(await sent({ noticeId: randomUUID() })).toEqual({ fromName: undefined, replyTo: undefined });
+    // Nor when the two go out together.
+    const [ours, theirs] = [`${randomUUID()}@test.local`, `${randomUUID()}@test.local`];
+    await h.app.get(ShardRegistry).tx(shardId, A.id, async (tx) => {
+      await h.app.get(Outbox).enqueueEmail(tx, A.id, { to: ours, subject: 's', text: 't' });
+      await h.app.get(Outbox).enqueueEmail(tx, A.id, { to: theirs, subject: 's', text: 't' }, 'core', { noticeId: randomUUID() });
+    });
+    await h.deliver();
+    expect([h.mailsTo(ours)[0]?.fromName, h.mailsTo(theirs).map((m) => m.fromName)]).toEqual([legalName, [undefined]]);
     // B hasn't chosen: its email says UniVarse (B13).
     expect(await sent({}, B)).toEqual({ fromName: undefined, replyTo: undefined });
   });
@@ -276,6 +314,14 @@ describe('[10] how the institution’s messages are signed', () => {
     expect(done.json()).toMatchObject({ replyTo: { address: first }, pendingReplyTo: null });
     expect((await sent()).replyTo).toBe(first);
     for (const p of [admin, second]) expect(h.mailsTo(p.email!).filter((m) => /where email replies go/.test(m.subject) && m.text.includes(first))).toHaveLength(1);
+    // [B15] Whoever changed it may be a thief: a reply to a warning never goes to the new address, whatever it warns of.
+    expect((await put('paystack', paystack())).statusCode).toBe(200);
+    await h.deliver();
+    for (const p of [admin, second]) {
+      const warnings = h.mailsTo(p.email!).filter((m) => /where email replies go/.test(m.subject) || /Paystack was/.test(m.subject));
+      expect(warnings.map((m) => m.subject)).toEqual(expect.arrayContaining([expect.stringMatching(/replies go/), expect.stringMatching(/Paystack/)]));
+      expect(warnings.filter((m) => m.replyTo !== undefined)).toEqual([]);
+    }
     // Used once.
     expect((await confirm(code)).statusCode).toBe(400);
 
@@ -316,7 +362,10 @@ describe('[10] how the institution’s messages are signed', () => {
     const [old, other] = [await ask(to), await ask(`other-${to}`)];
     if (old !== other) expect((await confirm(old)).statusCode).toBe(400);
     // The fifth code of the hour is this one; the sixth is refused, and nothing else in that request is saved.
-    await ask(to);
+    const last = await ask(to);
+    // The code proves one address: with another in its place, it opens nothing.
+    await db().messagingIdentity.updateMany({ data: { pendingReplyTo: `swapped-${to}` } });
+    expect((await confirm(last)).statusCode).toBe(400);
     const version = (await identity()).version;
     const sixth = await setIdentity({ replyTo: `sixth-${to}`, senderId: 'OTHER' });
     expect([sixth.statusCode, sixth.json().code, Number(sixth.headers['retry-after']) > 0]).toEqual([429, 'messaging.too_many_codes', true]);
@@ -340,6 +389,12 @@ describe('[10] how the institution’s messages are signed', () => {
 });
 
 describe('what the database holds by itself', () => {
+  // Rows of A's own for the rules to refuse a change to: a rule with nothing to refuse would look broken, or kept.
+  beforeAll(async () => {
+    expect((await put('paystack', paystack())).statusCode).toBe(200);
+    expect((await setIdentity({ emailName: 'LEGAL' })).statusCode).toBe(200);
+  });
+
   class Undo extends Error {}
   /** `sql` as the API's own role inside A. Always rolled back. */
   const attempt = (sql: string) =>

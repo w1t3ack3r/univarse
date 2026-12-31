@@ -221,6 +221,7 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 | B12 | **The name and reply address are applied when an email is sent, not when it's queued,** in the one place that sends. UniVarse's own notices and offboarding warnings always go out as UniVarse. | An email waiting to be retried then follows the current choice, and no feature can forget it. A notice from UniVarse mustn't look like the institution's own. |
 | B13 | **Until an institution chooses, its email still says "UniVarse",** as today. | A release shouldn't change how people's mail looks without anyone deciding it. |
 | B14 | **Two pages under Settings: Payment connections and Email and SMS.** The Settings page links to both. | They have their own permissions and their own warnings, and the Settings page is already long. |
+| B15 | **An email warning administrators of a change never carries the institution's reply address:** not the one about reply addresses, nor the ones about payment connections. | Added after the code review. The person warned might press Reply to ask about it, and that would reach whoever made the change. |
 
 ## Out of scope
 
