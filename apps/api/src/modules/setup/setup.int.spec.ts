@@ -134,9 +134,9 @@ describe('the setup checklist (acceptance 13)', () => {
   });
 
   it('is for those who see Settings', async () => {
-    const [registrar, lecturer] = [await person(a, 'REGISTRAR', undefined, false), await person(a, 'LECTURER', a.units.csc)];
+    const [registrar, management] = [await person(a, 'REGISTRAR', undefined, false), await person(a, 'MANAGEMENT_VIEWER')];
     expect((await setup(a, registrar.session)).data).toHaveLength(11);
-    refused(await call(a.host, 'GET', '/api/v1/setup', { cookie: lecturer.session }), 403, 'auth.forbidden');
+    refused(await call(a.host, 'GET', '/api/v1/setup', { cookie: management.session }), 403, 'auth.forbidden');
     refused(await call(a.host, 'GET', '/api/v1/setup'), 401, 'auth.unauthenticated');
     refused(await call(b.host, 'GET', '/api/v1/setup', { cookie: registrar.session }), 401, 'auth.unauthenticated');
   });

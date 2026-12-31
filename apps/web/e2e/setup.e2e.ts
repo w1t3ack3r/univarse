@@ -96,6 +96,9 @@ test('[0050 Q17, Q18, Q22] from the checklist to a colour, a logo and a publishe
   await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
   await expect(logo.getByRole('alert')).toContainText('isn’t a PNG or WebP image');
   await expect(logo.getByRole('button', { name: 'Save the logo' })).toBeDisabled();
+  await expect(file).toHaveValue(''); // so the same file, saved again smaller, can be picked again
+  await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.alloc(300_000) });
+  await expect(logo.getByRole('alert')).toContainText('over 256 KB');
   await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: solidPng(120, 90, [11, 61, 145]) });
   await expect(logo.getByText('PNG, 120 × 90. Save it to see it here.')).toBeVisible();
   expect(await seriousA11y(page)).toEqual([]);

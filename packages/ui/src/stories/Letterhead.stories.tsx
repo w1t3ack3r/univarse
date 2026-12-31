@@ -42,10 +42,17 @@ export const LongNames: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const [big, small] = [840, 420].map((w) => canvasElement.querySelector<HTMLElement>(`[data-testid=w${String(w)}] .lh__page`)!);
-    await expect(big!.scrollWidth).toBe(big!.clientWidth);
-    await expect(small!.scrollWidth).toBe(small!.clientWidth);
-    const share = (page: HTMLElement) => page.querySelector('.lh__name')!.getBoundingClientRect().height / page.getBoundingClientRect().width;
-    await expect(Math.abs(share(big!) - share(small!))).toBeLessThan(0.01);
+    const find = (from: HTMLElement, what: string) => {
+      const el = from.querySelector<HTMLElement>(what);
+      if (!el) throw new Error(`not drawn: ${what}`);
+      return el;
+    };
+    const share: number[] = [];
+    for (const w of [840, 420]) {
+      const page = find(canvasElement, `[data-testid=w${String(w)}] .lh__page`);
+      await expect(page.scrollWidth).toBe(page.clientWidth);
+      share.push(find(page, '.lh__name').getBoundingClientRect().height / page.getBoundingClientRect().width);
+    }
+    await expect(Math.max(...share) - Math.min(...share)).toBeLessThan(0.01);
   },
 };

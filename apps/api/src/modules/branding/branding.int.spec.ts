@@ -17,7 +17,8 @@ let a: Inst;
 let b: Inst;
 let registrar: Person;
 let unstepped: Person;
-let lecturer: Person;
+/** Holds what every role holds, across the whole institution, and doesn't see Settings. */
+let management: Person;
 let platform: PlatformClient;
 /** The tenant API's own role on the platform database. */
 let appPlatform: PlatformClient;
@@ -55,7 +56,7 @@ beforeAll(async () => {
   platform = createPlatformClient(process.env.PLATFORM_MIGRATOR_URL!);
   appPlatform = createPlatformClient(process.env.PLATFORM_DATABASE_URL!);
   [a, b] = [await institution('university'), await institution('university')];
-  [registrar, unstepped, lecturer] = [await person(a, 'REGISTRAR'), await person(a, 'REGISTRAR', undefined, false), await person(a, 'LECTURER', a.units.csc)];
+  [registrar, unstepped, management] = [await person(a, 'REGISTRAR'), await person(a, 'REGISTRAR', undefined, false), await person(a, 'MANAGEMENT_VIEWER')];
 }, 120_000);
 afterEach(() => {
   vi.restoreAllMocks();
@@ -126,10 +127,23 @@ describe('the colour and logo (acceptance 11)', () => {
     ok(await colour('#0B3D91'));
   });
 
+  it('the undo still puts the colour back when someone changed the logo meanwhile, and leaves their logo and name', async () => {
+    const console_ = randomUUID();
+    const theirs = png(5);
+    const was = await row(a);
+    vi.spyOn(app.get(AuditWriter), 'write').mockImplementationOnce(async () => {
+      await platform.tenantBranding.update({ where: { tenantId: a.id }, data: { logo: new Uint8Array(theirs), logoMime: 'image/png', logoSha256: sha(theirs), updatedBy: console_ } });
+      throw new Error('shard unavailable');
+    });
+    expect((await colour('#5A1E5A')).status).toBe(500);
+    expect(await row(a)).toMatchObject({ primaryColor: was!.primaryColor, logoSha256: sha(theirs), updatedBy: console_ });
+    ok(await logo(png(1)));
+  });
+
   it('needs the permission and a fresh code, and only reaches the web address’s own institution', async () => {
     refused(await colour('#5A1E5A', a, unstepped.session), 428, 'auth.step_up_required');
     refused(await logo(png(3), a, unstepped.session), 428, 'auth.step_up_required');
-    refused(await colour('#5A1E5A', a, lecturer.session), 403, 'auth.forbidden');
+    refused(await colour('#5A1E5A', a, management.session), 403, 'auth.forbidden');
     refused(await colour('#5A1E5A', b), 401, 'auth.unauthenticated'); // A's session means nothing at B
     refused(await call(a.host, 'PUT', '/api/v1/branding/colour', { cookie: registrar.session, body: { primaryColor: '#5A1E5A', tenantId: b.id } }), 400, 'request.invalid');
     expect(await row(b)).toBeNull();
@@ -237,8 +251,8 @@ describe('the letterhead (acceptance 12)', () => {
   it('needs the permission and a fresh code; another institution’s letterhead is never seen or touched', async () => {
     refused(await saveDraft({ motto: 'No' }, undefined, unstepped.session), 428, 'auth.step_up_required');
     refused(await publish({ cookie: unstepped.session }), 428, 'auth.step_up_required');
-    refused(await call(a.host, 'GET', '/api/v1/letterhead', { cookie: lecturer.session }), 403, 'auth.forbidden');
-    refused(await call(a.host, 'GET', '/api/v1/letterhead/versions/1/logo', { cookie: lecturer.session }), 403, 'auth.forbidden');
+    refused(await call(a.host, 'GET', '/api/v1/letterhead', { cookie: management.session }), 403, 'auth.forbidden');
+    refused(await call(a.host, 'GET', '/api/v1/letterhead/versions/1/logo', { cookie: management.session }), 403, 'auth.forbidden');
     expect(await letterhead(b, b.admin)).toMatchObject({ draft: null, versions: [], preview: { motto: null, colour: null } });
     expect((await call(b.host, 'GET', '/api/v1/letterhead/versions/1/logo', { cookie: b.admin })).status).toBe(404);
     expect(await withTenantTx(appShard, b.id, (tx) => tx.letterheadVersion.count())).toBe(0);

@@ -1,7 +1,7 @@
 'use client';
 
 import { messageFor } from '@univarse/contracts';
-import { checkLogo, type LogoProblem } from '@univarse/domain';
+import { checkLogo, LOGO_MAX_BYTES, type LogoProblem } from '@univarse/domain';
 import { ArrowRight, Button, Card, Letterhead, Notice, Upload } from '@univarse/ui';
 import { TextAreaField, TextField } from '@univarse/ui/client';
 import { useRouter } from 'next/navigation';
@@ -247,7 +247,18 @@ function Logo(part: Look) {
   };
   const choose = async (file: File) => {
     setPicked(null);
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (file.size > LOGO_MAX_BYTES) {
+      setError(WHY.too_large); // before reading it: it could be any size
+      return;
+    }
+    const bytes = await file.arrayBuffer().then(
+      (b) => new Uint8Array(b),
+      () => null, // moved or changed since it was picked, or in a cloud folder that's offline
+    );
+    if (!bytes) {
+      setError('That file couldn’t be read. Check that it’s on this device, then choose it again.');
+      return;
+    }
     const check = checkLogo(bytes);
     setError(check.ok ? undefined : WHY[check.problem]);
     if (check.ok) setPicked({ base64: base64Of(bytes), says: `${check.mime === 'image/png' ? 'PNG' : 'WebP'}, ${String(check.width)} × ${String(check.height)}` });
@@ -286,6 +297,7 @@ function Logo(part: Look) {
               disabled={busy}
               onChange={(e) => {
                 const f = e.currentTarget.files?.[0];
+                e.currentTarget.value = ''; // so a smaller copy saved over the same file can be picked again
                 if (f) void choose(f);
               }}
             />

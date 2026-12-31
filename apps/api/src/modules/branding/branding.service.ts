@@ -81,7 +81,7 @@ export class BrandingService {
     return (await this.platform.tenantBranding.findUnique({ where: { tenantId: tenant.tenantId }, select: EVERYTHING })) ?? NOTHING;
   }
 
-  /** `mine` finds the row only while it still holds this change (C2). */
+  /** `mine` finds the row only while it still holds this change (C2): a newer colour or logo is never undone. */
   private async change(tenant: TenantContext, actor: Actor, old: Row, to: Colour | Logo, mine: Partial<Pick<Row, 'primaryColor' | 'logoSha256'>>, what: string, values: { before: object; after: object }, meta: SessionMeta): Promise<View> {
     const { tenantId } = tenant;
     const data = { ...to, updatedBy: actor.userId };
@@ -93,7 +93,9 @@ export class BrandingService {
     } catch (err) {
       const back = 'primaryColor' in to ? { primaryColor: old.primaryColor } : { logo: old.logo, logoMime: old.logoMime, logoSha256: old.logoSha256 };
       try {
-        await this.platform.tenantBranding.updateMany({ where: { tenantId, updatedBy: actor.userId, ...mine }, data: { ...back, updatedBy: old.updatedBy } });
+        const { count } = await this.platform.tenantBranding.updateMany({ where: { tenantId, updatedBy: actor.userId, ...mine }, data: { ...back, updatedBy: old.updatedBy } });
+        // Someone changed the row's other half meanwhile: this half is still put back, and the row keeps their name.
+        if (count === 0) await this.platform.tenantBranding.updateMany({ where: { tenantId, ...mine }, data: back });
       } catch (undo) {
         // Both databases failing one after the other. Loud, so operations can reconcile.
         this.logger.error({ event: 'branding.compensation_failed', tenantId, err: undo }, 'Compensation failed: a branding change is unaudited');
