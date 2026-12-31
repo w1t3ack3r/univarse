@@ -1,0 +1,43 @@
+/* The setup checklist (spec 0050 Q22), and its card on Home. */
+.setup__sum {
+  display: grid;
+  gap: var(--uv-space-3);
+  padding-bottom: var(--uv-space-4);
+}
+.setup__bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--uv-radius-pill);
+  background: var(--uv-deep-soft);
+}
+.setup__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--uv-deep);
+}
+.setup__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--uv-input-border);
+}
+.setup__mark[data-state='DONE'] {
+  background: var(--uv-deep);
+  color: var(--uv-white);
+  box-shadow: none;
+}
+.setup__mark[data-state='UNKNOWN'] {
+  box-shadow: none;
+  border: 1.5px dashed var(--uv-input-border);
+}
+/* On a phone the arrow goes: the row is the link, and its words need the width. */
+@media (max-width: 479px) {
+  .setup__mark ~ svg {
+    display: none;
+  }
+}

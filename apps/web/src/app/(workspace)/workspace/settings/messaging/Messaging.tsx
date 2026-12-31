@@ -3,11 +3,12 @@
 import { messageFor, ReplyAddress, SmsSenderId } from '@univarse/contracts';
 import { Button, Card, Mail, Notice } from '@univarse/ui';
 import { CodeField, TextField } from '@univarse/ui/client';
-import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { asError } from '../../task';
 import { useStepUp } from '@/components/StepUp';
 import { client, unwrap, type ApiError, type ResponseBody } from '@/lib/client-api';
 import { byWhom, useOneOpen, useRowForm, type OpenRow } from '../one-open';
+import { RowActions, SettingRow } from '../SettingRow';
 
 type View = ResponseBody<'/api/v1/messaging/identity', 'get'>;
 type Change = NonNullable<Parameters<typeof put>[0]>;
@@ -112,40 +113,14 @@ export function Messaging({ initial, who }: { initial: View; who: string }) {
 
 type Part = Shared & OpenRow & { readonly messages: ReactNode; readonly onNudge: () => void; readonly clear: () => void };
 
-/** A row: its name, state and "Change", then its value, or its form in its place. */
-function Row({ title, status, change, part, opener, children }: { title: string; status?: ReactNode; change: string; part: Part; opener: React.Ref<HTMLButtonElement>; children: ReactNode }) {
-  const id = useId();
-  return (
-    <li className="setting" aria-labelledby={id}>
-      <div className="setting__head">
-        <h3 className="setting__title" id={id}>
-          {title}
-        </h3>
-        {status}
-        {part.view.canManage && !part.open ? (
-          <Button ref={opener} type="button" variant="quiet" className="setting__change" aria-label={`${change}: ${title}`} onClick={() => { part.clear(); part.onOpen(); }}>
-            {change}
-          </Button>
-        ) : null}
-      </div>
-      {children}
-    </li>
-  );
-}
-
-function Actions({ save, busy, disabled, onCancel, children }: { save: string; busy: boolean; disabled: boolean; onCancel: () => void; children?: ReactNode }) {
-  return (
-    <div className="setting__actions">
-      <Button type="submit" pending={busy} disabled={disabled || busy}>
-        {save}
-      </Button>
-      <Button type="button" variant="plain" disabled={busy} onClick={onCancel}>
-        Cancel
-      </Button>
-      {children}
-    </div>
-  );
-}
+/** What "Change" does, or null when there's no such button: the form is open, or they may only look. */
+const opens = (part: Part) =>
+  part.view.canManage && !part.open
+    ? () => {
+        part.clear();
+        part.onOpen();
+      }
+    : null;
 
 function EmailName(part: Part) {
   const { view, open, busy, save, messages } = part;
@@ -162,7 +137,7 @@ function EmailName(part: Part) {
     if (choice && (await save({ emailName: choice })) === true) close();
   };
   return (
-    <Row title="Name on your emails" change="Change" part={part} opener={opener}>
+    <SettingRow title="Name on your emails" change="Change" onChange={opens(part)} opener={opener}>
       {/* What it changes, as people meet it: the line in their inbox. */}
       <figure className="inbox">
         <figcaption className="inbox__caption">In someone’s inbox</figcaption>
@@ -190,10 +165,10 @@ function EmailName(part: Part) {
               </label>
             ))}
           </fieldset>
-          <Actions save="Save changes" busy={busy} disabled={choice === null || choice === view.emailName} onCancel={cancel} />
+          <RowActions save="Save changes" busy={busy} disabled={choice === null || choice === view.emailName} onCancel={cancel} />
         </form>
       ) : null}
-    </Row>
+    </SettingRow>
   );
 }
 
@@ -238,7 +213,7 @@ function ReplyTo({ confirm, othersOpen, ...part }: Part & { confirm: (code: stri
     if ((await save({ replyTo: replyTo?.address ?? null })) === true) opener.current?.focus();
   };
   return (
-    <Row title="Where replies go" status={waiting ? <span className="status status--wait">Waiting for its code</span> : null} change={replyTo || waiting ? 'Change' : 'Add an address'} part={part} opener={opener}>
+    <SettingRow title="Where replies go" status={waiting ? <span className="status status--wait">Waiting for its code</span> : null} change={replyTo || waiting ? 'Change' : 'Add an address'} onChange={opens(part)} opener={opener}>
       <p className="setting__summary">{replyTo ? <span className="setting__figure setting__figure--text">{replyTo.address}</span> : 'No reply address. A reply to your emails reaches nobody.'}</p>
       {replyTo ? <p className="setting__about">Confirmed on {byWhom(replyTo.confirmedAt, null)}.</p> : null}
       {messages}
@@ -291,16 +266,16 @@ function ReplyTo({ confirm, othersOpen, ...part }: Part & { confirm: (code: stri
               setError(undefined);
             }}
           />
-          <Actions save="Send the code" busy={busy} disabled={address.trim() === ''} onCancel={() => { part.clear(); done(); }}>
+          <RowActions save="Send the code" busy={busy} disabled={address.trim() === ''} onCancel={() => { part.clear(); done(); }}>
             {replyTo ? (
               <Button type="button" variant="plain" disabled={busy} onClick={() => void save({ replyTo: null }).then((ok) => { if (ok === true) done(); })}>
                 Use no reply address
               </Button>
             ) : null}
-          </Actions>
+          </RowActions>
         </form>
       ) : null}
-    </Row>
+    </SettingRow>
   );
 }
 
@@ -327,7 +302,7 @@ function SenderId(part: Part) {
     else if (saved) setError(saved);
   };
   return (
-    <Row title="Sender ID" status={view.sms ? <span className="status status--wait">Requested</span> : null} change={view.sms ? 'Change' : 'Request one'} part={part} opener={opener}>
+    <SettingRow title="Sender ID" status={view.sms ? <span className="status status--wait">Requested</span> : null} change={view.sms ? 'Change' : 'Request one'} onChange={opens(part)} opener={opener}>
       <p className="setting__summary">{view.sms ? <span className="setting__figure setting__figure--text">{view.sms.senderId}</span> : 'None requested yet.'}</p>
       <p className="setting__about">The name on your text messages, in place of a phone number. UniVarse registers it with the networks before your first text goes out.</p>
       {messages}
@@ -347,15 +322,15 @@ function SenderId(part: Part) {
               setError(undefined);
             }}
           />
-          <Actions save="Request it" busy={busy} disabled={draft.trim() === (view.sms?.senderId ?? '')} onCancel={() => { part.clear(); finish(view.sms?.senderId ?? ''); }}>
+          <RowActions save="Request it" busy={busy} disabled={draft.trim() === (view.sms?.senderId ?? '')} onCancel={() => { part.clear(); finish(view.sms?.senderId ?? ''); }}>
             {view.sms ? (
               <Button type="button" variant="plain" disabled={busy} onClick={() => void save({ senderId: null }).then((ok) => { if (ok === true) finish(''); })}>
                 Withdraw the request
               </Button>
             ) : null}
-          </Actions>
+          </RowActions>
         </form>
       ) : null}
-    </Row>
+    </SettingRow>
   );
 }

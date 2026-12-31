@@ -164,3 +164,8 @@ const LOGO: keyof paths = '/api/v1/tenant/logo';
  */
 export const logoUrl = (sha256: string): string => (/^[0-9a-f]{64}$/.test(sha256) ? `${LOGO}?v=${sha256}` : LOGO);
 
+const LETTERHEAD_LOGO: keyof paths = '/api/v1/letterhead/versions/{number}/logo';
+
+/** Spec 0050 C5: a published letterhead version's own copy of the logo, for an `<img>`. */
+export const letterheadLogoUrl = (number: number): string => LETTERHEAD_LOGO.replace('{number}', String(number));
+

@@ -101,7 +101,8 @@ Two parts carry real risk. **Gateway keys decide where students' fees go,** so w
 | `PUT /integrations/:provider`, `POST /integrations/:provider/remove` | `settings.integration.manage` | Step-up; `If-Match`; a secret left out keeps its value |
 | `GET`/`PUT /messaging/identity`, `POST …/reply-to/confirm` | `settings.tenant.view` / `settings.branding.manage` | The sender ID request, the email name, and the reply address with its code (Q15, Q16) |
 | `PUT /branding/colour`, `PUT`/`DELETE /branding/logo` | `settings.branding.manage` | Step-up (Q17) |
-| `GET /letterhead`, `PUT /letterhead/draft`, `POST /letterhead/publish` | `settings.tenant.view` / `settings.branding.manage` | Publishing needs step-up and `If-Match` (Q18) |
+| `GET /letterhead`, `PUT /letterhead/draft`, `POST /letterhead/publish` | `settings.tenant.view` / `settings.branding.manage` | Saving and publishing need step-up and `If-Match` (Q18, C9) |
+| `GET /letterhead/versions/:number/logo` | `settings.tenant.view` | A published version's own copy of the logo (C5) |
 | `GET /setup` | `settings.tenant.view` | The checklist (Q22) |
 
 The console's API gains one route for the storage limit (Q7).
@@ -222,6 +223,25 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 | B13 | **Until an institution chooses, its email still says "UniVarse",** as today. | A release shouldn't change how people's mail looks without anyone deciding it. |
 | B14 | **Two pages under Settings: Payment connections and Email and SMS.** The Settings page links to both. | They have their own permissions and their own warnings, and the Settings page is already long. |
 | B15 | **An email warning administrators of a change never carries the institution's reply address:** not the one about reply addresses, nor the ones about payment connections. | Added after the code review. The person warned might press Reply to ask about it, and that would reach whoever made the change. |
+
+**PR C (written before the code, for the owner's approval):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| C1 | **A new Core module, `branding`,** holds the colour and logo changes and the letterhead. | They are one job, for the same people, under one permission. |
+| C2 | **The undo after a failed audit only undoes its own change.** If someone changed the colour or logo again meanwhile, theirs stays. As in the console, the last save wins, and both sides' audit logs show it. | Q17's pattern. An undo that put back an older value could wipe out a colleague's or UniVarse staff's change. |
+| C3 | **The institution's side may add or change its branding row, by named columns, and never delete it.** It can't move a row to another institution, and the institution always comes from the web address. | Q17's narrow grant. The database holds which columns can change. It can't tell one institution from another there (one role, no RLS), so which row is changed rests on the API, as for everything else on the platform database. |
+| C4 | **What a letterhead holds:** a motto (up to 120 characters), an address (1 to 4 lines), up to 3 phone numbers, an email address and a website. **Only the address is needed to publish.** Line breaks and invisible characters are refused. | Q18's list, with limits that fit the page. Institutions differ on the rest. |
+| C5 | **A published version also keeps the registered name, the colour and the template's number,** beside its copy of the logo. | Any of them can change later, and an old document must still come out the same. |
+| C6 | **Publishing sends back a fingerprint of the preview.** If the name, colour, logo or wording changed since the page was opened, it's refused and the new preview is shown. | Acceptance 12: what's published is what the person saw. |
+| C7 | **One draft at a time. A version gets its number when it's published:** 1, 2, 3, with no gaps. Publishing something identical to the latest version is refused. | Numbers that never skip are easy to check. A copy would add a version that means nothing. |
+| C8 | **A new logo, colour or registered name doesn't change the letterhead by itself.** The page says the latest version is out of date, and offers to publish a new one. | Q18: versions never change. Nobody should find a new letterhead they didn't publish. |
+| C9 | **Saving a draft asks for the password and code too,** at most once in 5 minutes. | The permission is a sensitive one everywhere else, and an exception would need its own rules. |
+| C10 | **One template, in the shared UI package, drawn to the page's own scale.** The institution's colour is used for lines and never for text. | Phase 3 prints the same template, so the preview can't differ from it. Some colours are unreadable as text on white paper. |
+| C11 | **When each item on the checklist passes:**<ul><li>structure, staff and programmes: at least one that's active;</li><li>heads: every active unit that can have a Head of Department has one in office today, acting or not;</li><li>curricula, only while Academics is on: every active programme has a published one;</li><li>the calendar: an active session, and at least one window in it;</li><li>the colour, the logo, a published letterhead, and a confirmed reply address.</li></ul>With no departments or no active programmes yet, the heads and curricula items stay open. | Q22, made exact. "All 0 of 0 done" would tick something nobody has started. |
+| C12 | **A check that fails to run says so, and the rest still show.** It never counts as done. | A fault in one part mustn't hide the others (ADR-020), or claim something is finished. |
+| C13 | **The checklist has its own page under Settings. Home shows a short card** with what's left, for the people who can see Settings, until everything passes. | Q22, without pushing the rest of Home down the page. |
+| C14 | **Branding and letterhead changes are audited, with no email to administrators.** | Q14's emails are for where money and replies go. An email for every colour change would teach people to ignore them. |
 
 ## Out of scope
 

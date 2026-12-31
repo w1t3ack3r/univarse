@@ -330,3 +330,9 @@ export const Swap = (p: IconProps) => (
     <path d="M20 15.5H5.5M9 12l-3.5 3.5L9 19" />
   </Icon>
 );
+export const Palette = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.9-.9 1.9-1.9 0-1.2-.9-1.6-.9-2.6s.8-1.7 1.9-1.7h1.8c2.2 0 3.8-1.5 3.8-3.6C20.5 6.7 16.7 3.5 12 3.5Z" />
+    <path d="M8 11.5h.01M10.5 7.8h.01M15 7.8h.01" />
+  </Icon>
+);

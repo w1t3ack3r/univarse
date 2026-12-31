@@ -723,6 +723,19 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
         pending_expires_at, pending_attempts, updated_by_id::text, created_at, updated_at, version
       FROM messaging_identity WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
+  // Every version with its own logo, so an old document's letterhead can be drawn again from the export.
+  {
+    table: 'letterhead_version',
+    columns: [
+      'id', 'tenant_id', 'status', 'number', 'motto', 'address', 'phones', 'email', 'website', 'registered_name', 'colour', 'logo', 'logo_mime', 'logo_sha256', 'template',
+      'updated_by_id', 'published_by_id', 'published_at', 'created_at', 'updated_at', 'version',
+    ],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, status::text, number, motto, address, phones, email, website, registered_name, colour, logo, logo_mime, logo_sha256, template,
+        updated_by_id::text, published_by_id::text, published_at, created_at, updated_at, version
+      FROM letterhead_version WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
 ];
 
 /** A row as one JSON line: dates as ISO 8601, binary as hex, large integers as strings; encrypted values decrypted. */

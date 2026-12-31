@@ -109,6 +109,12 @@ export class TenantResolver implements OnModuleInit {
     this.generation++;
   }
 
+  /** Spec 0050 Q17: this API changed the tenant's row. Here at once; every other instance by the bus, as after a capture. */
+  async changed(tenantId: string): Promise<void> {
+    this.evict(tenantId);
+    await this.bus.publish(CHANNELS.tenants, tenantId);
+  }
+
   /** D5: the tenant's entries and every negative entry; bumps the global generation. */
   private evict(tenantId: string): void {
     this.generation++;

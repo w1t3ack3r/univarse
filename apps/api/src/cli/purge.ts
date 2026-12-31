@@ -44,6 +44,7 @@ export const PURGE_TABLE_ORDER = [
   'integration_secret',
   'integration_connection',
   'messaging_identity',
+  'letterhead_version',
   // Spec 0043: an import's staged rows go with it (a cascade, so their own step may find none), and the imports
   // before their files; the saved mappings stand alone.
   'import_row',
@@ -149,6 +150,7 @@ const DELETERS: Readonly<Record<Exclude<(typeof PURGE_TABLE_ORDER)[number], 'org
   integration_secret: (tx, tenantId) => tx.integrationSecret.deleteMany({ where: { tenantId } }),
   integration_connection: (tx, tenantId) => tx.integrationConnection.deleteMany({ where: { tenantId } }),
   messaging_identity: (tx, tenantId) => tx.messagingIdentity.deleteMany({ where: { tenantId } }),
+  letterhead_version: (tx, tenantId) => tx.letterheadVersion.deleteMany({ where: { tenantId } }),
   import_row: (tx, tenantId) => tx.importRow.deleteMany({ where: { tenantId } }),
   import_job: (tx, tenantId) => tx.importJob.deleteMany({ where: { tenantId } }),
   import_mapping: (tx, tenantId) => tx.importMapping.deleteMany({ where: { tenantId } }),

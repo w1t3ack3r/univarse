@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { buildNav, NAV } from '@/lib/nav';
 import { serverGet } from '@/lib/server-api';
 import { requireSession } from '@/lib/session';
+import { SetupCard } from './SetupCard';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -51,6 +52,8 @@ export default async function WorkspaceHome() {
           )}
         </div>
       </Card>
+
+      <SetupCard me={me} products={products.data?.data ?? ['core']} />
 
       {destinations.length > 0 ? (
         <Card>

@@ -504,6 +504,9 @@ export const ERROR_MESSAGES = {
   'integration.invalid_value': 'Some of those details aren’t right. Check each one.',
   'messaging.code_invalid': 'That code isn’t right, or it has expired. Ask for a new one.',
   'messaging.too_many_codes': 'Too many codes sent. Try again in an hour.',
+  // Spec 0050 PR C: the letterhead.
+  'letterhead.incomplete': 'Add your address before you publish.',
+  'letterhead.unchanged': 'This is the same as your latest version, so there’s nothing to publish.',
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

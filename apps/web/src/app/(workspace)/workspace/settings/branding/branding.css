@@ -1,0 +1,149 @@
+/* Branding (spec 0050 Q17, Q18): the institution's colour as people meet it, and its letterhead to scale. */
+.sample {
+  display: grid;
+  gap: var(--uv-space-2);
+  max-width: 32rem;
+  margin: 0;
+}
+.sample__band {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-3);
+  min-height: 72px;
+  padding: var(--uv-space-3) var(--uv-space-5);
+  border-radius: var(--uv-radius);
+  transition:
+    background-color 200ms var(--uv-ease-out),
+    color 200ms var(--uv-ease-out);
+}
+.sample__logo {
+  max-width: 96px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--uv-white); /* as in the menu, so a logo in the same colour still shows */
+  object-fit: contain;
+}
+.sample__name {
+  font-size: var(--uv-text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.colour {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--uv-space-4);
+}
+.colour > .uv-field {
+  flex: 1 1 14rem;
+  max-width: 20rem;
+}
+.colour__pick {
+  display: grid;
+  align-content: start;
+  gap: var(--uv-space-2);
+}
+.colour__pick input {
+  width: 72px;
+  height: 52px;
+  padding: 5px;
+  border: 1.5px solid var(--uv-input-border);
+  border-radius: var(--uv-radius);
+  background: var(--uv-surface);
+  cursor: pointer;
+}
+.logo-shown {
+  max-width: min(100%, 220px);
+  height: 88px;
+  object-fit: contain;
+  object-position: left center;
+}
+.logo-pick {
+  display: grid;
+  justify-items: start;
+  gap: var(--uv-space-3);
+}
+.logo-pick .setting__about,
+.logo-pick__wrong {
+  margin: 0;
+  max-width: 40rem;
+  font-size: var(--uv-text-sm);
+}
+.logo-pick__wrong {
+  color: var(--uv-danger);
+  font-weight: 500;
+}
+/* A sheet on a desk: the page's own white needs a ground to be seen on. Its foot is cut off, as only the top is shown. */
+.paper {
+  overflow-x: auto;
+  padding: var(--uv-space-5) var(--uv-space-5) 0;
+  border-radius: var(--uv-radius);
+  background: var(--uv-deep-soft);
+}
+.paper:focus-visible {
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 3px;
+}
+.paper__sheet {
+  min-width: 36rem;
+  max-width: 46rem;
+  margin: 0 auto;
+  box-shadow: 0 -1px 2px rgb(72 85 80 / 0.06), 0 -6px 24px -8px rgb(72 85 80 / 0.22);
+}
+.words {
+  max-width: 32rem;
+}
+.versions > li {
+  min-width: 0; /* the sheet scrolls in its own frame, never the page */
+}
+.versions > li + li {
+  border-top: 1px solid var(--uv-border);
+}
+.versions summary {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-3);
+  min-height: 56px;
+  padding: var(--uv-space-2) 0;
+  cursor: pointer;
+}
+.versions__words {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--uv-space-3);
+  min-width: 0;
+}
+.versions summary > svg {
+  flex: none;
+  transition: transform 180ms var(--uv-ease-out);
+}
+.versions details[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.versions summary:focus-visible {
+  border-radius: var(--uv-radius);
+  outline: 3px solid var(--uv-focus);
+  outline-offset: 3px;
+}
+.versions__name {
+  font-weight: 600;
+}
+.versions details[open] {
+  padding-bottom: var(--uv-space-5);
+}
+.paper__hint {
+  display: none;
+}
+@media (max-width: 719px) {
+  .paper__hint {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .versions summary > svg,
+  .sample__band {
+    transition: none;
+  }
+}

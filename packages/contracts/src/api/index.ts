@@ -12,3 +12,4 @@ export * from './courses.js';
 export * from './curricula.js';
 export * from './calendar.js';
 export * from './integrations.js';
+export * from './branding.js';
