@@ -183,7 +183,7 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 
 ## Decisions made while building
 
-**PR A (written before the code, for the owner's approval):**
+**PR A (approved by the owner on 2026-12-31):**
 
 | # | Decision | Why |
 | --- | --- | --- |
