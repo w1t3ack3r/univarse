@@ -203,7 +203,7 @@ function ReplyTo({ confirm, othersOpen, ...part }: Part & { confirm: (code: stri
   const [error, setError] = useState<string>();
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string>();
-  const { form, opener, close, focusFirst } = useRowForm(part, open && address.trim() !== '', part.onNudge);
+  const { form, opener, close, focusWrong } = useRowForm(part, open && address.trim() !== '', part.onNudge);
   const { replyTo, pendingReplyTo: waiting } = view;
   const done = () => {
     setAddress('');
@@ -217,7 +217,10 @@ function ReplyTo({ confirm, othersOpen, ...part }: Part & { confirm: (code: stri
     const r = ReplyAddress.safeParse(address);
     const wrong = !r.success ? r.error.issues[0]?.message : r.data === replyTo?.address ? 'Replies already go to this address.' : undefined;
     setError(wrong);
-    if (wrong !== undefined || !r.success) return requestAnimationFrame(focusFirst);
+    if (wrong !== undefined || !r.success) {
+      focusWrong();
+      return;
+    }
     const saved = await save({ replyTo: r.data });
     if (saved === true) done();
     else if (saved) setError(saved);
@@ -225,8 +228,14 @@ function ReplyTo({ confirm, othersOpen, ...part }: Part & { confirm: (code: stri
   const enter = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const ok = await confirm(code);
-    if (ok === true) setCode('');
-    else if (ok) setCodeError(ok);
+    if (ok === true) {
+      setCode('');
+      opener.current?.focus();
+    } else if (ok) setCodeError(ok);
+  };
+  // As above: this form goes too, and the row's button is what stays.
+  const forget = async () => {
+    if ((await save({ replyTo: replyTo?.address ?? null })) === true) opener.current?.focus();
   };
   return (
     <Row title="Where replies go" status={waiting ? <span className="status status--wait">Waiting for its code</span> : null} change={replyTo || waiting ? 'Change' : 'Add an address'} part={part} opener={opener}>
@@ -256,7 +265,7 @@ function ReplyTo({ confirm, othersOpen, ...part }: Part & { confirm: (code: stri
                 <Button type="button" variant="plain" disabled={busy} onClick={() => void save({ replyTo: waiting.address })}>
                   Send a new code
                 </Button>
-                <Button type="button" variant="plain" disabled={busy} onClick={() => void save({ replyTo: replyTo?.address ?? null })}>
+                <Button type="button" variant="plain" disabled={busy} onClick={() => void forget()}>
                   Don’t use it
                 </Button>
               </div>
@@ -299,7 +308,7 @@ function SenderId(part: Part) {
   const { view, open, busy, save, messages } = part;
   const [draft, setDraft] = useState(view.sms?.senderId ?? '');
   const [error, setError] = useState<string>();
-  const { form, opener, close, focusFirst } = useRowForm(part, open && draft.trim() !== (view.sms?.senderId ?? ''), part.onNudge);
+  const { form, opener, close, focusWrong } = useRowForm(part, open && draft.trim() !== (view.sms?.senderId ?? ''), part.onNudge);
   const finish = (to: string) => {
     setDraft(to);
     setError(undefined);
@@ -309,7 +318,10 @@ function SenderId(part: Part) {
     e.preventDefault();
     const r = SmsSenderId.safeParse(draft);
     setError(r.success ? undefined : r.error.issues[0]?.message);
-    if (!r.success) return requestAnimationFrame(focusFirst);
+    if (!r.success) {
+      focusWrong();
+      return;
+    }
     const saved = await save({ senderId: r.data });
     if (saved === true) finish(r.data);
     else if (saved) setError(saved);

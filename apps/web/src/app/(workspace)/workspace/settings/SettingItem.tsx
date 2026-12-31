@@ -4,6 +4,7 @@ import { messageFor, SETTINGS, type SettingKey, type SettingValue as ValueOf } f
 import { Button, Notice } from '@univarse/ui';
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { asError } from '../task';
+import { useFocusBack } from './one-open';
 import { useStepUp } from '@/components/StepUp';
 import { client, getSetting, putSetting, resetSetting, type ApiError, type SettingViewOf } from '@/lib/client-api';
 import { SettingFields, SettingValue } from './SettingFields';
@@ -50,6 +51,7 @@ export function SettingItem({
   const form = useRef<HTMLFormElement>(null);
   const change = useRef<HTMLButtonElement>(null);
   const showing = useRef(open);
+  const focusBack = useFocusBack(open, change);
   const [view, setView] = useState(initial);
   const [etag, setEtag] = useState(() => etagOf(initial));
   const [draft, setDraft] = useState(() => toDraft(initial.kind, initial.value));
@@ -92,9 +94,8 @@ export function SettingItem({
   const close = () => {
     // Another setting's form may have been opened while a reset was on its way: that one stays, and keeps the focus.
     if (!showing.current) return;
+    focusBack();
     onClose();
-    // The button is back once the form has gone.
-    requestAnimationFrame(() => change.current?.focus());
   };
   const cancel = () => {
     show({ view, etag });

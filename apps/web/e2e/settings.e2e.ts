@@ -67,6 +67,17 @@ test('[ST13] Registrar edits course registration limits; admin sees them read-on
   await navTo(reg.page, 'Settings'); // under "More" on a Registrar's phone since spec 0043 added Imports
   await expect(reg.page).toHaveTitle('Settings · UniVarse');
   const change = (page: Page) => page.getByRole('button', { name: 'Change: Units per semester' });
+  const units = reg.page.getByRole('listitem', { name: 'Units per semester' });
+  await expect(units).toBeVisible();
+  // A run that stopped halfway leaves it changed.
+  const leftChanged = await units.getByText('Custom', { exact: true }).isVisible();
+  if (leftChanged) {
+    await change(reg.page).click();
+    await reg.page.getByRole('button', { name: 'Reset to default' }).click();
+    await reg.page.getByRole('button', { name: 'Yes, reset' }).click();
+    await confirmItsMe(reg.page, reg.u);
+    await expect(units.getByText('Default', { exact: true })).toBeVisible();
+  }
   await expect(reg.page.getByLabel('Minimum units')).toHaveCount(0); // the value first; the form opens on asking
   await change(reg.page).click();
   await expect(reg.page.getByLabel('Minimum units')).toBeFocused();
@@ -88,10 +99,9 @@ test('[ST13] Registrar edits course registration limits; admin sees them read-on
   await min.fill('16');
   await max.fill('26');
   await save.click();
-  await confirmItsMe(reg.page, reg.u);
+  if (!leftChanged) await confirmItsMe(reg.page, reg.u);
   await expect(reg.page.getByText('Saved: 16 to 26 units per semester.')).toBeVisible();
   await expect(change(reg.page)).toBeFocused(); // the form has closed, and focus is back where it began
-  const units = reg.page.getByRole('listitem', { name: 'Units per semester' });
   await expect(units.getByText('Custom', { exact: true })).toBeVisible();
   await expect(reg.page.getByText(new RegExp(`Set by ${reg.u.displayName} on `))).toBeVisible();
   await reg.page.screenshot({ path: info.outputPath('settings-registrar.png'), fullPage: true });

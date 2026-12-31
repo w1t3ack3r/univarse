@@ -49,7 +49,7 @@ function Provider({ initial, canManage, ...row }: { initial: Connection; canMana
   const kept = view.secrets.map((s) => s.field);
   const asSaved = toDraft(provider, view.publicValues);
   const dirty = open && fields.some((f) => draft[pathOf(f)] !== asSaved[pathOf(f)]);
-  const { form, opener, close, focusFirst } = useRowForm(row, dirty, () => setNotice({ tone: 'info', text: `Save or cancel your changes to ${name} first.` }));
+  const { form, opener, close, focusWrong } = useRowForm(row, dirty, () => setNotice({ tone: 'info', text: `Save or cancel your changes to ${name} first.` }));
 
   // Whatever was typed goes with the form: a secret isn't kept on the page.
   const show = (next: Connection) => {
@@ -97,7 +97,7 @@ function Provider({ initial, canManage, ...row }: { initial: Connection; canMana
       } else if (e.status === 422 && e.fieldErrors.length > 0) {
         setErrors(Object.fromEntries(e.fieldErrors.map((f) => [f.path, f.message])));
         setTried(true);
-        requestAnimationFrame(focusFirst);
+        focusWrong();
       } else setFailure(e);
     } finally {
       setBusy(null);
@@ -110,7 +110,7 @@ function Provider({ initial, canManage, ...row }: { initial: Connection; canMana
     setTried(true);
     const found = problemsIn(provider, draft, kept);
     setErrors(found);
-    if (Object.keys(found).length > 0) requestAnimationFrame(focusFirst);
+    if (Object.keys(found).length > 0) focusWrong();
     else void run('save', () => unwrap(client.PUT('/api/v1/integrations/{provider}', { params, body: toInput(provider, draft) })));
   };
 

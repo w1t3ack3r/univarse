@@ -136,6 +136,7 @@ test('[0050 Q9–Q14] an administrator connects Paystack, changes it and removes
   await paystack.getByRole('button', { name: 'Yes, remove' }).click();
   await expect(paystack.getByText('Paystack is removed, and its keys are erased.')).toBeVisible();
   await expect(paystack.getByText('Not connected')).toBeVisible();
+  await expect(paystack.getByRole('button', { name: 'Connect Paystack' })).toBeFocused();
 });
 
 test('[0050 Q15, Q16] the Registrar sets the name, the reply address by its code, and asks for a sender ID', async ({ browser, viewport }, info) => {
@@ -163,6 +164,7 @@ test('[0050 Q15, Q16] the Registrar sets the name, the reply address by its code
   await name.getByRole('button', { name: 'Save changes' }).click();
   await confirmItsMe(page, u);
   await expect(name.getByText(`Saved. Your next email is from ${chosen}.`)).toBeVisible();
+  await expect(name.getByRole('button', { name: 'Change: Name on your emails' })).toBeFocused();
 
   // The reply address is used only once its code is entered.
   const address = `records-${randomBytes(4).toString('hex')}@demo-uni.test`;
@@ -186,6 +188,7 @@ test('[0050 Q15, Q16] the Registrar sets the name, the reply address by its code
   await box.fill(code);
   await reply.getByRole('button', { name: 'Confirm this address' }).click();
   await expect(reply.getByText(`Confirmed. Replies now go to ${address}.`)).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Change: Where replies go' })).toBeFocused();
   await expect(reply.getByText('Waiting for its code')).toHaveCount(0);
 
   // A general word is refused; the institution's own is requested, not promised.
