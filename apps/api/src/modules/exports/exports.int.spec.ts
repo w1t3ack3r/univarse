@@ -25,6 +25,7 @@ import { enrolTestTotp, resetReplayGuard, totpCode } from '../../testing/mfa-hel
 import { testTree } from '../../testing/org-units.js';
 import { pruneTestTenants } from '../../testing/tenant-cleanup.js';
 import { WorkerModule } from '../../worker.module.js';
+import { integrationSecretAad } from '../integrations/secret-aad.js';
 import { contactAad } from '../identity/contact.service.js';
 import { hashPassword } from '../identity/password.js';
 import { FileStorage } from '../files/file-storage.js';
@@ -105,6 +106,8 @@ interface Inst {
   fileBytes: Buffer;
   address: string;
   totpSecretHex: string;
+  /** Spec 0050 Q11: a payment provider's key, and what it's stored as. */
+  providerKey: string[];
 }
 
 /**
@@ -161,8 +164,12 @@ async function institution(): Promise<Inst> {
   const cc = await db.contactChange.create({ data: { tenantId: t.id, userId: student.id, kind: 'SELF', expiresAt: new Date(Date.now() + DAY), codeHash: randomBytes(32), newAddressHash: randomBytes(32) }, select: { id: true } });
   await db.contactChange.update({ where: { id: cc.id }, data: { newAddressEnc: await crypto.encrypt(t.id, Buffer.from(address), contactAad(t.id, cc.id, 'new')) } });
   await db.recoveryCode.create({ data: { tenantId: t.id, userId: admin.id, codeHash: randomBytes(32) } });
+  const connection = await db.integrationConnection.create({ data: { tenantId: t.id, provider: 'paystack', publicValues: { publicKey: 'pk_test_shown' }, updatedById: admin.id }, select: { id: true } });
+  const key = `sk_test_${randomBytes(16).toString('hex')}`;
+  const valueEnc = await crypto.encrypt(t.id, Buffer.from(key), integrationSecretAad(t.id, connection.id, 'secretKey'));
+  await db.integrationSecret.create({ data: { tenantId: t.id, connectionId: connection.id, field: 'secretKey', valueEnc, setById: admin.id, setAt: new Date() } });
   await db.oneTimeToken.create({ data: { tenantId: t.id, userId: plainAdmin.id, purpose: 'PASSWORD_RESET', tokenHash: randomBytes(32), channel: 'email', expiresAt: new Date(Date.now() + DAY) } });
-  return { id: t.id, host, admin, student, scoped, plainAdmin, fileId: file.id, fileBytes, address, totpSecretHex: (admin.secret ?? Buffer.alloc(0)).toString('hex') };
+  return { id: t.id, host, admin, student, scoped, plainAdmin, fileId: file.id, fileBytes, address, totpSecretHex: (admin.secret ?? Buffer.alloc(0)).toString('hex'), providerKey: [key, valueEnc] };
 }
 
 /** Signs a person in (with their TOTP if they have one), stepped up unless asked not to. */
@@ -342,6 +349,8 @@ describe('[Q7, Q8, Q-B2 to Q-B7] the request, the build and the archive', () => 
     const factors = await forTenant(shard, i.id).mfaFactor.findMany({ select: { secretEnc: true } });
     for (const f of factors) expect(everything).not.toContain(f.secretEnc);
     expect(everything).not.toContain(i.totpSecretHex);
+    expect(i.providerKey.filter((k) => everything.includes(k))).toEqual([]);
+    expect(everything).toContain('pk_test_shown');
     const hashes = [
       ...(await forTenant(shard, i.id).recoveryCode.findMany({ select: { codeHash: true } })).map((r) => r.codeHash),
       ...(await forTenant(shard, i.id).oneTimeToken.findMany({ select: { tokenHash: true } })).map((r) => r.tokenHash),

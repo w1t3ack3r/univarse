@@ -336,3 +336,16 @@ export async function navTo(page: Page, name: string): Promise<void> {
   if (!(await link.isVisible())) await nav.getByRole('button', { name: 'More' }).click();
   await link.click();
 }
+
+/**
+ * Spec 0050 PR B: how the institution's messages are signed, back to "not chosen yet". Nothing in the app does that once
+ * a name is chosen, and the row is never deleted.
+ */
+export async function clearMessagingIdentity(slug: Slug): Promise<void> {
+  await forTenant(shard, await tenantId(slug)).messagingIdentity.updateMany({
+    data: {
+      senderId: null, senderStatus: null, senderRequestedAt: null, emailName: null, replyTo: null, replyToConfirmedAt: null,
+      pendingReplyTo: null, pendingCodeHash: null, pendingExpiresAt: null, pendingAttempts: 0,
+    },
+  });
+}

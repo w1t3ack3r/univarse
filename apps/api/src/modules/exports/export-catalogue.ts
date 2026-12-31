@@ -28,6 +28,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, Exclusion>> = {
   session: 'session',
   mfa_challenge: 'session',
   recovery_code: 'secret',
+  // Spec 0050 Q11: a payment provider's keys. Which are set shows on the page; their values never leave.
+  integration_secret: 'secret',
   one_time_token: 'secret',
   // Delivery bookkeeping; a pending payload may hold a code (spec 0002 B2).
   outbox_event: 'plumbing',
@@ -702,6 +704,24 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
       SELECT id::text, tenant_id::text, importer, name, signature, mapping, saved_by::text, saved_at, version
       FROM import_mapping WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  // Spec 0050: the payment connections' public values, and how the institution's messages are signed.
+  {
+    table: 'integration_connection',
+    columns: ['id', 'tenant_id', 'provider', 'mode', 'public_values', 'removed_at', 'updated_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: {},
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, provider, mode::text, public_values, removed_at, updated_by_id::text, created_at, updated_at, version
+      FROM integration_connection WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
+  },
+  {
+    table: 'messaging_identity',
+    columns: ['id', 'tenant_id', 'sender_id', 'sender_status', 'sender_requested_at', 'email_name', 'reply_to', 'reply_to_confirmed_at', 'pending_reply_to', 'pending_expires_at', 'pending_attempts', 'updated_by_id', 'created_at', 'updated_at', 'version'],
+    excluded: { pending_code_hash: 'secret' },
+    page: (tx, tenantId, afterId, limit) => tx.$queryRaw`
+      SELECT id::text, tenant_id::text, sender_id, sender_status::text, sender_requested_at, email_name::text, reply_to, reply_to_confirmed_at, pending_reply_to,
+        pending_expires_at, pending_attempts, updated_by_id::text, created_at, updated_at, version
+      FROM messaging_identity WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid ORDER BY id LIMIT ${limit}`,
   },
 ];
 

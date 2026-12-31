@@ -1,5 +1,5 @@
 import { SETTING_GROUPS, SETTING_KEYS, SETTINGS, type SettingGroup } from '@univarse/contracts';
-import { ArrowRight, Calendar, Card, Grid, IdCard, Mortarboard, Notice, OrgChart } from '@univarse/ui';
+import { ArrowRight, BankCard, Calendar, Card, Grid, IdCard, Mail, Mortarboard, Notice, OrgChart } from '@univarse/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: 'Settings' };
 const TITLE: Record<SettingGroup, string> = { security: 'Signing in', records: 'Files', registration: 'Course registration' };
 /** A group whose settings all belong to a product that's switched off. */
 const OFF: Partial<Record<SettingGroup, string>> = { registration: 'Course registration settings appear here once Academics is switched on for your institution.' };
-const ICON = { '/workspace/products': Grid, '/workspace/structure/types': OrgChart, '/workspace/staff/settings': IdCard, '/workspace/academic-settings': Mortarboard } as Record<string, typeof Grid>;
+const ICON = { '/workspace/settings/payments': BankCard, '/workspace/settings/messaging': Mail, '/workspace/products': Grid, '/workspace/structure/types': OrgChart, '/workspace/staff/settings': IdCard, '/workspace/academic-settings': Mortarboard } as Record<string, typeof Grid>;
 
 /**
  * Spec 0007 ST13, spec 0050 Q3, Q4: the home of everything the institution configures: its settings, drawn from the

@@ -55,8 +55,8 @@ export function TextField({ label, hint, error, className, ...input }: FieldProp
   );
 }
 
-/** Password with a show/hide toggle (fewer typos on phones, no copy-paste trap). */
-export function PasswordField({ label, hint, error, ...input }: Omit<FieldProps, 'type'>) {
+/** Password with a show/hide toggle (fewer typos on phones, no copy-paste trap). `what` names another kind of secret. */
+export function PasswordField({ label, hint, error, what = 'password', ...input }: Omit<FieldProps, 'type'> & { what?: string }) {
   const { id, hintId, errorId, describedBy } = useDescribedBy(hint, error);
   const [shown, setShown] = useState(false);
   return (
@@ -78,7 +78,7 @@ export function PasswordField({ label, hint, error, ...input }: Omit<FieldProps,
         <button
           type="button"
           className="uv-field__toggle"
-          aria-label={shown ? 'Hide password' : 'Show password'}
+          aria-label={`${shown ? 'Hide' : 'Show'} ${what}`}
           aria-pressed={shown}
           onClick={() => setShown((s) => !s)}
         >

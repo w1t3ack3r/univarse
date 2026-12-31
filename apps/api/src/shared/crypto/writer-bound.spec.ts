@@ -64,6 +64,7 @@ describe('[D15][BK15] the writer bound', { timeout: 60_000 }, () => {
       'modules/identity/contact.service.ts ContactService.complete → encrypt B',
       'modules/identity/contact.service.ts ContactService.open → encrypt B',
       'modules/identity/mfa.service.ts MfaService.beginEnrolment → encrypt B',
+      'modules/integrations/integrations.service.ts IntegrationsService.put → encrypt A', // spec 0050 Q11: a provider's keys
       'shared/crypto/key-maintenance.ts KeyMaintenance.sweepBatch → activeVersion A',
       'shared/crypto/key-maintenance.ts KeyMaintenance.sweepBatch → reencrypt A',
       'shared/outbox/outbox.ts Outbox.enqueueEmail → encrypt B',

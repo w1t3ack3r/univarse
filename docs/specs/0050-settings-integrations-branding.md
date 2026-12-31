@@ -203,6 +203,26 @@ The rules (the settings register, ADR-043, the webhook rule, Credo, the threat r
 | A14 | **The Settings page shows every value first; a form opens only on "Change",** in place, one at a time. A form with unsaved changes isn't closed for another: it says to save or cancel first. | The page now holds several settings. Every form open at once would mean several main buttons and long scrolling, and swapping silently would lose what was typed. |
 | A15 | **"Who can change it" is worked out from the system roles' own permissions,** not written by hand. | It can't go out of date when a role changes. No screen edits a system role's permissions today; the slice that adds one reads them from the institution instead. |
 
+**PR B (approved by the owner on 2026-12-31):**
+
+| # | Decision | Why |
+| --- | --- | --- |
+| B1 | **Removing a connection deletes its secrets and clears its public values, but keeps its row,** marked removed. Its version keeps counting. | If the count started again, a page left open from before the removal could overwrite a new connection. The audit log keeps who connected what, and when. |
+| B2 | **The database holds two of the rules itself:** it refuses a connection in live mode, and a secret that isn't encrypted. | Q10 and Q11 then don't rest on the API's code alone. Phase 3 lifts the first with its first adapter. |
+| B3 | **A secret typed into a public field is refused:** one that looks like any provider's secret, or that matches a secret in the same form. No message repeats what was typed. | Public values are shown in full, so this mistake is the likeliest way a secret would leak. |
+| B4 | **What a format can prove is checked, and nothing more is claimed.** Paystack's and Flutterwave's keys show their mode, so live ones are refused. Credo's public key must start `0PUB`. Remita's IDs are digits. Remita's API key and Credo's secret key show nothing, so the form asks for test ones in words. | Q10. A check that guesses would refuse a good key or give false comfort. |
+| B5 | **Paystack's webhook signing secret is optional.** | It belongs to the newer scheme, which a person still has to confirm. The adapter that needs it can require it. |
+| B6 | **The audit entry and the administrators' email name the fields that changed, never a value,** public ones included. Saving with nothing changed writes nothing and emails nobody. | Acceptance 9. A notice that goes out when nothing happened teaches people to ignore it. |
+| B7 | **No service reads a secret yet,** not even one for later. A test lists every place in the API that decrypts anything and fails on a new one. | Q11. The reader comes with the first adapter, and is reviewed with it. |
+| B8 | **"Every administrator" means active accounts, with an address, holding the IT Admin's permission:** the rule the platform's notices already use, now in one shared function. The person who made the change gets it too. | If their session was stolen, they are the first who should know. |
+| B9 | **Each part of the messaging identity is saved on its own:** the sender ID, the email name, the reply address. A part left out of the request stays as it is. | Saving the sender ID mustn't send another code to a reply address that is waiting. |
+| B10 | **A reply address follows the rules for changing your own address:** a 6-digit code, 15 minutes, 5 tries, and at most 5 codes an hour for the institution. The old address keeps working until the new one is confirmed. | The same proof, already reviewed. The limit stops the form from being used to flood a stranger's inbox. |
+| B11 | **A new or removed reply address also emails every administrator.** | A thief's own address would pass the code. Replies from students would then go to them, so it deserves Q14's notice. |
+| B12 | **The name and reply address are applied when an email is sent, not when it's queued,** in the one place that sends. UniVarse's own notices and offboarding warnings always go out as UniVarse. | An email waiting to be retried then follows the current choice, and no feature can forget it. A notice from UniVarse mustn't look like the institution's own. |
+| B13 | **Until an institution chooses, its email still says "UniVarse",** as today. | A release shouldn't change how people's mail looks without anyone deciding it. |
+| B14 | **Two pages under Settings: Payment connections and Email and SMS.** The Settings page links to both. | They have their own permissions and their own warnings, and the Settings page is already long. |
+| B15 | **An email warning administrators of a change never carries the institution's reply address:** not the one about reply addresses, nor the ones about payment connections. | Added after the code review. The person warned might press Reply to ask about it, and that would reach whoever made the change. |
+
 ## Out of scope
 
 - Taking a payment, provider adapters, "test this connection", webhooks and live mode (Phase 3).

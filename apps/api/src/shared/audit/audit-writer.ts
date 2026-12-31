@@ -22,6 +22,7 @@ export interface AuditEntry {
 }
 
 const GENESIS = new Uint8Array(32);
+const REQUIRED = ['actorType', 'actorId', 'action', 'entityType', 'entityId'] as const;
 const bytes = (b: Buffer): Uint8Array<ArrayBuffer> => new Uint8Array(b);
 
 /** The exact field set covered by the hash. Changing it is a format change (bump a version first). */
@@ -69,9 +70,12 @@ const equalBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.
 export class AuditWriter {
   /**
    * Appends one event inside the caller's transaction (A1). The per-tenant advisory lock serialises
-   * appends so the chain never forks (A3); it is released at commit/rollback.
+   * appends so the chain never forks (A3); it is released at commit/rollback. A field left out is refused, whatever the
+   * caller's types say: hashed as absent and stored as null, it would leave a chain that never verifies again.
    */
   async write(tx: TenantTx, tenantId: string, entry: AuditEntry): Promise<{ seq: bigint }> {
+    const missing = REQUIRED.find((k) => (entry as Partial<AuditEntry>)[k] === undefined);
+    if (missing) throw new TypeError(`audit: an entry must say its ${missing}`);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`audit:${tenantId}`}, 0))`;
     const last = await tx.auditEvent.findFirst({ orderBy: { seq: 'desc' }, select: { seq: true, hash: true } });
     const seq = (last?.seq ?? 0n) + 1n;

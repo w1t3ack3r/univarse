@@ -6,6 +6,7 @@ import type { TenantTx } from '@univarse/db';
 import { contactAad } from '../../modules/identity/contact.service.js';
 import { mfaSecretAad } from '../../modules/identity/mfa.service.js';
 import { exportPassphraseAad } from '../../modules/exports/export-keys.js';
+import { integrationSecretAad } from '../../modules/integrations/secret-aad.js';
 import { outboxAad } from '../outbox/outbox.js';
 
 /** One encrypted value, locked for re-encryption, with the AAD it was sealed under. */
@@ -160,6 +161,31 @@ export const ENCRYPTED_COLUMNS: readonly EncryptedColumn[] = [
         SELECT id::text, passphrase_enc AS value FROM data_export
         WHERE tenant_id = ${tenantId}::uuid AND passphrase_enc IS NOT NULL ORDER BY id LIMIT ${limit}`;
       return rows.map((r) => ({ id: r.id, value: r.value, aad: exportPassphraseAad(tenantId, r.id) }));
+    },
+  },
+  {
+    // Spec 0050 Q11: a payment provider's keys. Nothing else in the API reads one back (B7).
+    table: 'integration_secret',
+    column: 'value_enc',
+    async lockStale(tx, tenantId, activePrefix, afterId, limit) {
+      const rows = await tx.$queryRaw<{ id: string; value: string; connection_id: string; field: string }[]>`
+        SELECT id::text, value_enc AS value, connection_id::text, field FROM integration_secret
+        WHERE tenant_id = ${tenantId}::uuid AND id > ${afterId}::uuid AND value_enc NOT LIKE ${activePrefix}
+        ORDER BY id LIMIT ${limit} FOR UPDATE SKIP LOCKED`;
+      return rows.map((r) => ({ id: r.id, value: r.value, aad: integrationSecretAad(tenantId, r.connection_id, r.field) }));
+    },
+    swap: (tx, tenantId, id, old, next) =>
+      tx.$executeRaw`UPDATE integration_secret SET value_enc = ${next}
+        WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid AND value_enc = ${old}`,
+    count: (tx, tenantId) =>
+      tx.$queryRaw<VersionCount[]>`
+        SELECT split_part(value_enc, ':', 1) AS format, split_part(value_enc, ':', 2) AS version, count(*)::int AS n
+        FROM integration_secret WHERE tenant_id = ${tenantId}::uuid GROUP BY 1, 2`,
+    async sample(tx, tenantId, limit) {
+      const rows = await tx.$queryRaw<{ id: string; value: string; connection_id: string; field: string }[]>`
+        SELECT id::text, value_enc AS value, connection_id::text, field FROM integration_secret
+        WHERE tenant_id = ${tenantId}::uuid ORDER BY id LIMIT ${limit}`;
+      return rows.map((r) => ({ id: r.id, value: r.value, aad: integrationSecretAad(tenantId, r.connection_id, r.field) }));
     },
   },
 ];

@@ -15,7 +15,7 @@ import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/d
 import { backgroundPass } from '../../shared/observability/background.js';
 import { Outbox } from '../../shared/outbox/outbox.js';
 import { QUEUE_PREFIX } from '../provisioning/provisioning-queue.js';
-import { IT_ADMIN_PERMISSION } from './notice-board.service.js';
+import { itAdminAddresses } from './it-admins.js';
 
 export const NOTICE_QUEUE = 'platform-notices';
 /** How long after publishing a delivery's counts are kept up to date (the banner's longest life, and a day). */
@@ -92,18 +92,11 @@ export class NoticeFanOut {
   private write(noticeId: string, tenantId: string, tenant: { shardId: string; legalName: string }, notice: NoticeMail) {
     const now = new Date();
     return this.shards.tx(tenant.shardId, tenantId, async (tx) => {
-      const admins = await tx.userAccount.findMany({
-        where: {
-          status: 'ACTIVE',
-          email: { not: null },
-          roleAssignments: { some: { revokedAt: null, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }], role: { permissions: { has: IT_ADMIN_PERMISSION } } } },
-        },
-        select: { email: true },
-      });
+      const admins = await itAdminAddresses(tx, now);
       const already = await tx.outboxEvent.count({ where: { noticeId } });
       if (already > 0) return { itAdmins: admins.length, queued: Math.min(already, admins.length) };
       const mail = noticeEmail(notice, tenant.legalName);
-      for (const a of admins) if (a.email) await this.outbox.enqueueEmail(tx, tenantId, { to: a.email, ...mail }, 'core', { noticeId });
+      for (const to of admins) await this.outbox.enqueueEmail(tx, tenantId, { to, ...mail }, 'core', { noticeId });
       return { itAdmins: admins.length, queued: admins.length };
     });
   }

@@ -224,6 +224,14 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
   const job = await tx.importJob.create({ data: { tenantId, importer: 'org.units', fileId: file.id, fileSha256: bytes(), createdBy: userId, expiresAt: soon() } });
   rows.import_job = job.id;
   rows.import_row = (await tx.importRow.create({ data: { tenantId, importId: job.id, sheet: 0, n: 1, cells: ['Sweep'] } })).id;
+  // Spec 0050: a payment connection with a secret (the database takes nothing that isn't shaped as ciphertext), and how
+  // messages are signed.
+  const connection = await tx.integrationConnection.create({ data: { tenantId, provider: 'paystack', publicValues: { sweep: tag }, updatedById: userId } });
+  Object.assign(rows, {
+    integration_connection: connection.id,
+    integration_secret: (await tx.integrationSecret.create({ data: { tenantId, connectionId: connection.id, field: 'secretKey', valueEnc: 'v2:1:not:a:secret', setById: userId, setAt: new Date() } })).id,
+    messaging_identity: (await tx.messagingIdentity.create({ data: { tenantId, emailName: 'SHORT', updatedById: userId } })).id,
+  });
   return rows;
 }
 
@@ -294,7 +302,7 @@ afterAll(async () => {
   // Delete what the app role may delete (children first). Append-only rows of these random,
   // non-existent tenants remain, with the rows they name (a grant or a staff record holds its account and role: spec
   // 0044); RLS hides them from every real tenant.
-  const order = ['office_unit_type', 'session', 'mfa_factor', 'mfa_challenge', 'recovery_code', 'one_time_token', 'setting', 'import_row', 'import_mapping', 'file_object', 'sequence', 'user_account', 'role', 'org_unit'];
+  const order = ['integration_secret', 'office_unit_type', 'session', 'mfa_factor', 'mfa_challenge', 'recovery_code', 'one_time_token', 'setting', 'import_row', 'import_mapping', 'file_object', 'sequence', 'user_account', 'role', 'org_unit'];
   for (const tenant of [A, B]) {
     await raw.query('BEGIN');
     await raw.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenant]);

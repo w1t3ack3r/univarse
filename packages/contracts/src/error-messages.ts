@@ -500,6 +500,10 @@ export const ERROR_MESSAGES = {
   'curriculum.requirement_duration_invalid': 'Give the duration as a whole number of weeks or months.',
   'curriculum.requirement_course_invalid': 'A requirement’s course must be one of this curriculum’s.',
   'curriculum.requirement_conditions_long': 'Keep the conditions to 500 characters.',
+  // Spec 0050 PR B: payment connections and the messaging identity.
+  'integration.invalid_value': 'Some of those details aren’t right. Check each one.',
+  'messaging.code_invalid': 'That code isn’t right, or it has expired. Ask for a new one.',
+  'messaging.too_many_codes': 'Too many codes sent. Try again in an hour.',
 } as const satisfies Record<string, string>;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

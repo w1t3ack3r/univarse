@@ -196,3 +196,89 @@
   color: var(--uv-text-muted);
   line-height: 1.5;
 }
+/* A value that's words, not a number: an address or a sender ID. It wraps rather than overflows. */
+.setting__figure--text {
+  overflow-wrap: anywhere;
+  font-size: var(--uv-text-lg);
+  letter-spacing: -0.01em;
+}
+/* Payment connections (spec 0050 Q9): what's saved for a provider, name over value. */
+.connection {
+  display: grid;
+  gap: var(--uv-space-4) var(--uv-space-6);
+  margin: 0;
+}
+@media (min-width: 560px) {
+  .connection {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.connection__field {
+  min-width: 0;
+}
+.connection dt {
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+}
+.connection dd {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.connection__set {
+  display: flex;
+  gap: 6px;
+}
+.connection__set svg {
+  flex: none;
+  margin-top: 0.25em;
+}
+.connection__form {
+  max-width: 32rem;
+}
+/* An address waiting for its code, set apart from the one in use. */
+.setting__pending {
+  display: grid;
+  gap: var(--uv-space-3);
+  padding: var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+}
+.setting__pending .setting__form {
+  margin-top: 0;
+}
+.setting__pending strong {
+  overflow-wrap: anywhere;
+}
+/* The institution's name as people meet it: one line of an inbox. */
+.inbox {
+  display: grid;
+  gap: var(--uv-space-2);
+  max-width: 32rem;
+  margin: 0;
+}
+.inbox__caption {
+  font-size: var(--uv-text-xs);
+  color: var(--uv-text-muted);
+}
+.inbox__line {
+  display: flex;
+  align-items: center;
+  gap: var(--uv-space-3);
+  padding: var(--uv-space-3) var(--uv-space-4);
+  border-radius: var(--uv-radius);
+  background: var(--uv-offwhite);
+}
+.inbox__text {
+  display: grid;
+  min-width: 0;
+}
+.inbox__from {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.inbox__subject {
+  font-size: var(--uv-text-sm);
+  color: var(--uv-text-muted);
+}

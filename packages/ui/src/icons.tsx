@@ -46,6 +46,12 @@ export const Mail = (p: IconProps) => (
     <path d="m4 7 8 6 8-6" />
   </Icon>
 );
+export const BankCard = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M3 10h18M7 15h4" />
+  </Icon>
+);
 export const Lock = (p: IconProps) => (
   <Icon {...p}>
     <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
