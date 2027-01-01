@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The same pin as tools/stack/src/config.ts THIRD_PARTY.postgres (tools/stack's compose.spec checks they match).
-export const OPENSSL_IMAGE = 'postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336';
+export const OPENSSL_IMAGE = 'postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc';
 export const TLS_DIR = fileURLToPath(new URL('../infra/compose/vault/tls/', import.meta.url));
 
 /** The OpenSSL script: fixed commands over fixed names; no input from outside. */
