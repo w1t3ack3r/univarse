@@ -13,7 +13,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TenantModels, type PlatformClient, type TenantTx } from '@univarse/db';
-import { lagosToday, type SourceRow } from '@univarse/domain';
+import { IMPORT_SERVED_STATUSES, lagosToday, type SourceRow } from '@univarse/domain';
 import { APP_CONFIG, type AppConfig } from '../../config/config.js';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/db.module.js';
@@ -34,7 +34,6 @@ import { ReadError, type ReadBook } from './read/sheet.js';
 import { readXlsx } from './read/xlsx.js';
 
 type JobRow = TenantModels.Prisma.ImportJobGetPayload<object>;
-const SERVED = ['ACTIVE', 'ONBOARDING', 'OFFBOARDING'] as const;
 const LEASE_MS = 5 * 60_000;
 const MAX_ATTEMPTS = 3;
 const RECENT_MS = 86_400_000;
@@ -104,7 +103,7 @@ export class ImportRunner {
     const c = { steps: 0, unfinished: 0, expired: 0, purged: 0, mirrored: 0 };
     let failed = 0;
     const served = await this.platform.tenant.findMany({
-      where: { status: { in: [...SERVED] }, ...ON_SERVABLE_SHARD },
+      where: { status: { in: [...IMPORT_SERVED_STATUSES] }, ...ON_SERVABLE_SHARD },
       select: { id: true, shardId: true, shortName: true },
     });
     for (const t of served) {

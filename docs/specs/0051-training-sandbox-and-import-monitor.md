@@ -1,6 +1,6 @@
 # Spec 0051: Phase 2's P2-S8, the training sandbox and the import monitor
 
-**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting.
+**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting. **PR A is built** ([below](#pr-a-as-built)).
 **Phase:** 2, slice **P2-S8** of [spec 0040](0040-phase-2-institution-setup.md) ("The console"), the phase's last.
 **Builds on:**
 
@@ -157,6 +157,18 @@ Every change only adds, so the previous release keeps working.
 | C | Signing in to practise, practice files, the limits, the training bar, the console's screens and the go-live item (Q12 to Q15, Q20) | M |
 
 A is separate from the sandbox, so it can go first. **B isn't released without C:** until C's limits and training bar exist, a sandbox could be mistaken for the real institution.
+
+## PR A, as built
+
+What the code settled, beside Q21 to Q24:
+
+- **Paused, not stuck.** The worker doesn't touch an institution that's suspended or closed, or whose database is in maintenance. Its unfinished imports show as "Paused" in their own group, and never as needing attention. The console and the worker read the same list of states.
+- **An ended import last changed when it ended.** The clean-up after the retention touches its row months later; that doesn't bring an old failure back.
+- **A stuck import stays in the inbox until it moves,** even past 7 days: leaving by its age would look like someone had dealt with it. Failures leave after 7 days, as Q23 says. The Imports page keeps every failure under "Needs attention".
+- **Only a listed code is copied** (`IMPORT_FAILURES` in `@univarse/contracts`, held by a test to what the importers write). Anything else in that field becomes "it failed", and the table's own check refuses a text that isn't shaped like a code.
+- **Newest first, by when the import started.** That never changes, so a page can't repeat or skip an import that moves meanwhile.
+- **The copy is the worker's.** If the worker is down, working imports show as stuck after 10 minutes, which is right; a change the institution makes meanwhile isn't shown until it's back.
+- **Sandboxes:** "hidden unless asked for" (Q21) comes with PR B, which brings their kind.
 
 ## Not in S8
 

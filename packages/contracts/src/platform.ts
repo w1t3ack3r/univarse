@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { Cursor, Page, PageLimit } from './api/pagination.js';
 import { BrandColour, LogoBase64 } from './branding.js';
+import { IMPORT_FAILURES } from './imports.js';
 import { NIGERIAN_STATES } from './nigerian-states.js';
 
 /** A staff email: trimmed and lower-cased before it is used or stored. */
@@ -379,6 +380,10 @@ const incidentView = z.strictObject({
   version: z.number().int(),
 });
 
+/** Spec 0051 Q21 to Q23: an import as the console sees it, from the worker's copy. */
+const importState = z.enum(['READING', 'MAPPING', 'VALIDATING', 'PREVIEW_READY', 'COMMITTING', 'DONE', 'FAILED', 'CANCELLED', 'EXPIRED']);
+const importGroup = z.enum(['waiting', 'working', 'attention', 'finished']);
+const importFailureCode = z.enum(IMPORT_FAILURES);
 const inboxItem = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('offboarding_ending'), tenant: institution, endsAt: z.iso.datetime(), daysLeft: z.number().int() }),
   /** Spec 0038 Q15: a purge authorised and not yet run (or not yet finished) on the host. */
@@ -393,7 +398,38 @@ const inboxItem = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('shard_maintenance'), shard: shardRef, errorCode: migrationRunError.nullable(), since: z.iso.datetime(), institutions: z.number().int() }),
   /** Spec 0039 Q12: fewer dedicated databases ready than the minimum. */
   z.strictObject({ type: z.literal('ready_low'), ready: z.number().int(), minimum: z.number().int() }),
+  /** Spec 0051 Q23: an import that failed in the last 7 days (its code, if it has one), or one that stopped moving. */
+  z.strictObject({ type: z.literal('import_attention'), importId: z.uuid(), tenant: institution, importer: z.string(), reason: z.enum(['failed', 'stuck']), failure: importFailureCode.nullable(), since: z.iso.datetime() }),
 ]);
+
+/** Spec 0051 Q21, Q23. Strict: any other parameter is a 400. `group` and `state` may be given together. */
+const importsQuery = z.strictObject({ cursor: Cursor.optional(), limit: PageLimit.optional(), importer: z.string().regex(/^[a-z][a-z0-9_]{1,30}(\.[a-z][a-z0-9_]{1,30})?$/).optional(), state: importState.optional(), group: importGroup.optional() });
+const importsPage = z.strictObject({
+  data: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      institution,
+      importer: z.string(),
+      state: importState,
+      group: importGroup,
+      /** The worker isn't serving this institution now (suspended, closed, or its database in maintenance). */
+      paused: z.boolean(),
+      failure: importFailureCode.nullable(),
+      rows: z.number().int().nullable(),
+      toCreate: z.number().int().nullable(),
+      created: z.number().int().nullable(),
+      existing: z.number().int().nullable(),
+      skipped: z.number().int().nullable(),
+      errors: z.number().int().nullable(),
+      batches: z.number().int().nullable(),
+      batchesDone: z.number().int(),
+      startedAt: z.iso.datetime(),
+      changedAt: z.iso.datetime(),
+      endedAt: z.iso.datetime().nullable(),
+    }),
+  ),
+  page: Page,
+});
 
 export const PlatformOps = {
   activate: { body: z.strictObject({ email, code, password }), response: z.strictObject({ next: PlatformNext }) },
@@ -497,6 +533,9 @@ export const PlatformOps = {
       warnings: z.array(shardWarning),
     }),
   },
+  /** Spec 0051 Q21: every institution's imports, newest first. `q` finds the institution by name or subdomain. */
+  imports: { query: importsQuery.extend({ q: z.string().trim().min(2).max(80).optional() }), response: importsPage },
+  tenantImports: { query: importsQuery, response: importsPage },
   /** Spec 0033. Strict: any other parameter is a 400. The slug appears in no body, so nothing can change it. */
   tenants: {
     query: z.strictObject({ cursor: Cursor.optional(), limit: PageLimit.optional(), status: tenantStatus.optional(), type: tenantType.optional(), q: z.string().trim().min(2).max(80).optional() }),
@@ -727,6 +766,9 @@ export type PlatformApproval = z.infer<typeof PlatformOps.approval.response>;
 export type PlatformApprovalRequest = z.infer<typeof PlatformOps.requestApproval.body>;
 export type PlatformInbox = z.infer<typeof PlatformOps.inbox.response>;
 export type PlatformInboxItem = PlatformInbox['items'][number];
+/** Spec 0051 Q21: the Imports page, and an institution's imports. */
+export type PlatformImports = z.infer<typeof PlatformOps.imports.response>;
+export type PlatformImport = PlatformImports['data'][number];
 /** Spec 0039 Q12: the Shards page. */
 export type PlatformShards = z.infer<typeof PlatformOps.shards.response>;
 export type PlatformShardWarning = PlatformShards['warnings'][number];

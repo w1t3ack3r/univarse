@@ -9,6 +9,9 @@ export const POOL_NEARLY_FULL = 0.8;
 /** Q11: the worker checks every minute; a check older than three of its passes means the pass isn't running. */
 export const HEALTH_STALE_MS = 3 * 60_000;
 
+/** Spec 0039 Q10: the shard statuses whose institutions are served and worked on. */
+export const SERVABLE_SHARD_STATUSES = ['ACTIVE', 'READY'] as const;
+
 export type ShardKindName = 'POOL' | 'DEDICATED';
 export type ShardStatusName = 'READY' | 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
 

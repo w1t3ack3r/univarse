@@ -2346,3 +2346,19 @@ html {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Imports (spec 0051 Q21): what it is and where it stands, each with its plain line under it; then the counts. */
+.pc-imports__who {
+  display: block;
+  width: fit-content;
+}
+.pc-imports__line {
+  display: block;
+  max-width: 40ch;
+  margin-top: var(--uv-space-1);
+  color: var(--uv-text-muted);
+  text-wrap: pretty;
+}
+.pc-imports td {
+  vertical-align: top;
+}
