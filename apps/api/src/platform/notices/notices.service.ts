@@ -6,7 +6,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PlatformNotice, PlatformNoticeDraft, PlatformNoticeSummary } from '@univarse/contracts';
 import type { PlatformClient } from '@univarse/db';
-import { audienceOf, bannerShows, noticeProblems, shownUntil, type NoticeDraft, type ReleaseRing } from '@univarse/domain';
+import { audienceOf, bannerShows, noticeProblems, reachable, shownUntil, type NoticeDraft, type ReleaseRing } from '@univarse/domain';
 import { ProblemError } from '../../shared/errors/problem.js';
 import { stale } from '../../shared/http/etag.js';
 import { platformAudit } from '../identity/audit.js';
@@ -37,7 +37,8 @@ const VIEW = {
   author: WHO,
   publisher: WHO,
   withdrawer: WHO,
-  _count: { select: { deliveries: true } },
+  // Spec 0051 Q16: institutions are counted; a sandbox that maintenance reaches with its institution isn't one.
+  _count: { select: { deliveries: { where: { tenant: { kind: 'INSTITUTION' } } } } },
 } as const;
 
 type Row = {
@@ -208,9 +209,13 @@ export class PlatformNotices {
       if (problems.length) {
         throw Object.assign(new ProblemError(422, 'notice.not_ready', 'Not ready to publish'), { errors: problems.map(([path, code]) => ({ path, code, message: code })) });
       }
-      const tenants = await tx.tenant.findMany({ select: { id: true, status: true, releaseRing: true } });
-      const reached = audienceOf(r, tenants.map((t) => ({ id: t.id, status: t.status, releaseRing: t.releaseRing })));
-      if (reached.length === 0) throw new ProblemError(422, 'notice.no_audience', 'No institution would get it');
+      const tenants = await tx.tenant.findMany({ select: { id: true, status: true, releaseRing: true, kind: true, sandboxOf: true } });
+      const institutions = audienceOf(r, tenants.filter((t) => t.kind === 'INSTITUTION').map((t) => ({ id: t.id, status: t.status, releaseRing: t.releaseRing })));
+      // Spec 0051 Q16: a sandbox isn't a customer, but people are working in it: maintenance reaches it with its institution.
+      const told = new Set(institutions);
+      const sandboxes = r.kind === 'MAINTENANCE' ? tenants.filter((t) => t.sandboxOf !== null && told.has(t.sandboxOf) && reachable(t.status)).map((t) => t.id) : [];
+      const reached = [...institutions, ...sandboxes];
+      if (institutions.length === 0) throw new ProblemError(422, 'notice.no_audience', 'No institution would get it');
       const until = shownUntil(r.kind, now, r.endsAt);
       await tx.platformNotice.update({
         where: { id },
@@ -222,7 +227,7 @@ export class PlatformNotices {
       // What was published, by its kind, audience and size; the text stays on the notice's row (it never changes).
       await platformAudit(
         tx,
-        { actorId: actor.userId, action: 'platform.notice.published', metadata: { noticeId: id, kind: r.kind, audience: r.audience, ring: r.ring, institutions: reached.length, shownUntil: until.toISOString() } },
+        { actorId: actor.userId, action: 'platform.notice.published', metadata: { noticeId: id, kind: r.kind, audience: r.audience, ring: r.ring, institutions: institutions.length, shownUntil: until.toISOString() } },
         meta,
       );
     });

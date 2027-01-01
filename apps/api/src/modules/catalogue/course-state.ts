@@ -23,7 +23,7 @@ export type CourseState = CourseScalars & CourseParts;
 const SCALARS = { code: true, title: true, description: true, creditUnits: true, levelId: true, usualSemester: true, ownerId: true, status: true } as const;
 
 /** A course with everything its rules, its state and its policy context read. */
-const COURSE_SELECT = {
+export const COURSE_SELECT = {
   id: true,
   ...SCALARS,
   codeLockedAt: true,

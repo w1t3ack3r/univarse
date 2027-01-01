@@ -100,6 +100,18 @@ describe('[Q5, acceptance 3] the pass assigns institutions live without a profil
     }
   });
 
+  it('[0051 Q6] a training sandbox gets nothing from the pass: its profile comes with its copy', async () => {
+    const t = await institution('ACTIVE');
+    const { slug } = await migrator.tenant.findUniqueOrThrow({ where: { id: t.id }, select: { slug: true } });
+    const sandbox = await migrator.tenant.create({
+      data: { slug: `${slug}-training`, legalName: 'Profile Test sandbox', shortName: 'PT', type: 'POLYTECHNIC', ownership: 'STATE', status: 'ACTIVE', kind: 'SANDBOX', sandboxOf: t.id, shardId: poolId },
+      select: { id: true },
+    });
+    await pass.pass();
+    expect((await assignments(t.id)).map((a) => a.status)).toEqual(['ASSIGNED']);
+    expect(await assignments(sandbox.id)).toEqual([]);
+  });
+
   it('an institution provisioned from a template keeps that template; one without takes its type’s', async () => {
     expect(templateOf({ template: 'college-of-education@1', type: 'POLYTECHNIC' }).id).toBe('college-of-education');
     expect(templateOf({ template: null, type: 'COLLEGE_OF_EDUCATION' }).id).toBe('college-of-education');

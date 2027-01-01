@@ -255,6 +255,7 @@ export const PURGED_PLATFORM_TABLES = [
   'provisioning_step',
   'provisioning_job',
   'tenant_onboarding',
+  'tenant_sandbox',
   'tenant_domain',
   'tenant_product',
   'tenant_branding',
@@ -275,7 +276,10 @@ export type Refusal =
   | 'keys_not_destroyed'
   | 'unknown_tenant_table'
   | 'no_shard_url'
-  | 'certificate_hash';
+  | 'certificate_hash'
+  /** Spec 0051 Q19: an institution's training sandbox goes first; and nothing may still be writing to one. */
+  | 'sandbox_remains'
+  | 'sandbox_still_closing';
 
 export class PurgeRefused extends Error {
   constructor(readonly why: Refusal) {
@@ -289,7 +293,7 @@ export interface PurgeOptions {
   readonly reason?: string;
 }
 
-type Tenant = { id: string; slug: string; legalName: string; type: string; status: string; shardId: string };
+type Tenant = { id: string; slug: string; legalName: string; type: string; status: string; shardId: string; kind: 'INSTITUTION' | 'SANDBOX' };
 /** The client or one of its transactions: every read and step below runs on either. */
 type Db = PlatformClient | PlatformTx;
 
@@ -297,7 +301,7 @@ const progressOf = (p: { keysDestroyedAt: Date | null; rowsDeletedAt: Date | nul
   p ?? { keysDestroyedAt: null, rowsDeletedAt: null, objectsDeletedAt: null, platformDeletedAt: null, certificateAt: null };
 
 async function tenantOf(platform: Db, slug: string): Promise<Tenant> {
-  const t = await platform.tenant.findUnique({ where: { slug }, select: { id: true, slug: true, legalName: true, type: true, status: true, shardId: true } });
+  const t = await platform.tenant.findUnique({ where: { slug }, select: { id: true, slug: true, legalName: true, type: true, status: true, shardId: true, kind: true } });
   if (!t) throw new PurgeRefused('no_tenant');
   if (isDrillSlug(t.slug)) throw new PurgeRefused('drill_tenant');
   return t;
@@ -324,7 +328,9 @@ async function staff(platform: Db) {
 
 /**
  * What may happen now. A purge already begun resumes whatever its authority (it was checked when it began); a new one
- * needs an archived institution and either a usable authorisation or, solo, nobody else who could approve (Q11).
+ * needs an archived institution and either a usable authorisation or, solo, nobody else who could approve (Q11). Spec
+ * 0051 Q19: a training sandbox holds a copy and practice, so one person is enough for it, and only for it: its kind is
+ * the row's own, and the database holds the purge to it.
  */
 export async function check(platform: Db, slug: string, opts: PurgeOptions = {}, now = new Date()) {
   const t = await tenantOf(platform, slug);
@@ -334,11 +340,15 @@ export async function check(platform: Db, slug: string, opts: PurgeOptions = {},
     return { tenant: t, run, resuming: true as const, next: nextPurgeStep(progressOf(run)) };
   }
   if (t.status !== 'ARCHIVED') throw new PurgeRefused('not_archived');
+  if (t.kind === 'SANDBOX') {
+    const s = await platform.tenantSandbox.findUnique({ where: { tenantId: t.id }, select: { sessionsEndedAt: true } });
+    if (!s?.sessionsEndedAt) throw new PurgeRefused('sandbox_still_closing');
+  } else if ((await platform.tenant.count({ where: { sandboxOf: t.id, status: { not: 'PURGED' } } })) > 0) throw new PurgeRefused('sandbox_remains');
   const a = await authorisationFor(platform, t);
   if (opts.solo) {
     if (purgeReasonProblem(opts.reason)) throw new PurgeRefused('reason');
     if (a && a.executedAt && authorisationUsable({ executedAt: a.executedAt, usedBy: a.purge?.id ?? null }, now)) throw new PurgeRefused('solo_and_authorised');
-    if (!soloPurgeAllowed(await staff(platform))) throw new PurgeRefused('solo_not_allowed');
+    if (t.kind !== 'SANDBOX' && !soloPurgeAllowed(await staff(platform))) throw new PurgeRefused('solo_not_allowed');
     return { tenant: t, run: null, resuming: false as const, next: 'keys' as PurgeStep, authorisation: null };
   }
   if (!a || !a.executedAt) throw new PurgeRefused('no_authorisation');
@@ -355,10 +365,10 @@ export async function begin(platform: PlatformClient, slug: string, opts: PurgeO
     const c = await check(tx, slug, opts, now);
     if (c.resuming) return c.run;
     const run = await tx.platformTenantPurge.create({
-      data: { tenantId: c.tenant.id, approvalId: c.authorisation?.id ?? null, solo: opts.solo === true, reason: opts.solo ? (opts.reason ?? '').trim() : null, startedAt: now },
+      data: { tenantId: c.tenant.id, approvalId: c.authorisation?.id ?? null, solo: opts.solo === true, sandbox: opts.solo === true && c.tenant.kind === 'SANDBOX', reason: opts.solo ? (opts.reason ?? '').trim() : null, startedAt: now },
     });
     // The reason is the owner's own words: on the row and the certificate, never the audit chain (as every note).
-    await writePlatformAudit(tx, { actorId: null, tenantId: c.tenant.id, action: 'platform.tenant.purge_started', metadata: { purgeId: run.id, slug, solo: run.solo, approvalId: run.approvalId } });
+    await writePlatformAudit(tx, { actorId: null, tenantId: c.tenant.id, action: 'platform.tenant.purge_started', metadata: { purgeId: run.id, slug, solo: run.solo, sandbox: run.sandbox, approvalId: run.approvalId } });
     return run;
   });
 }
@@ -527,6 +537,7 @@ export async function platformRows(platform: PlatformClient, slug: string, now =
         provisioning_step: (await tx.provisioningStep.deleteMany({ where: { job: { tenantId: id } } })).count,
         provisioning_job: (await tx.provisioningJob.deleteMany({ where: { tenantId: id } })).count,
         tenant_onboarding: (await tx.tenantOnboarding.deleteMany({ where: { tenantId: id } })).count,
+        tenant_sandbox: (await tx.tenantSandbox.deleteMany({ where: { tenantId: id } })).count,
         tenant_domain: (await tx.tenantDomain.deleteMany({ where: { tenantId: id } })).count,
         tenant_product: (await tx.tenantProduct.deleteMany({ where: { tenantId: id } })).count,
         tenant_branding: (await tx.tenantBranding.deleteMany({ where: { tenantId: id } })).count,
@@ -552,7 +563,7 @@ export async function facts(platform: PlatformClient, slug: string) {
   return {
     institution: { id: t.id, slug: t.slug, legalName: t.legalName, type: t.type, status: t.status },
     authority: run.solo
-      ? { solo: true, reason: run.reason }
+      ? { solo: true, sandbox: run.sandbox, reason: run.reason }
       : { solo: false, approvalId: run.approval?.id ?? null, askedBy: run.approval?.requester.displayName ?? null, approvedBy: run.approval?.decider?.displayName ?? null, approvedAt: run.approval?.executedAt?.toISOString() ?? null },
     startedAt: run.startedAt.toISOString(),
     keys: { op: run.keysOp, destroyedAt: run.keysDestroyedAt?.toISOString() ?? null },

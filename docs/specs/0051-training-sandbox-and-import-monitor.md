@@ -1,6 +1,6 @@
 # Spec 0051: Phase 2's P2-S8, the training sandbox and the import monitor
 
-**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting. **PR A is built** ([below](#pr-a-as-built); A1 to A9 approved 2027-01-01).
+**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting. **PR A is built** ([below](#pr-a-as-built); A1 to A9 approved 2027-01-01). **PR B is built** ([below](#pr-b-as-built); B1 to B18 approved 2027-01-01).
 **Phase:** 2, slice **P2-S8** of [spec 0040](0040-phase-2-institution-setup.md) ("The console"), the phase's last.
 **Builds on:**
 
@@ -173,6 +173,31 @@ What the code settled, beside Q21 to Q24. **Approved by the owner on 2027-01-01.
 | A7 | **The console shows the worker's copy.** While the worker is down, working imports show as stuck after 10 minutes, and a change the institution makes isn't shown until it's back. It then copies every import the copy still holds as unfinished, however old the change. | The console holds no tenant credential (A2 of spec 0025). |
 | A8 | **Failures copied before this release** say their reason wasn't recorded, unless the worker copies them again. | The old copy never held it. |
 | A9 | **"Hidden unless asked for" (Q21), for sandboxes,** comes with PR B. | PR B brings their kind. |
+
+## PR B, as built
+
+What the code settled, beside Q2 to Q11 and Q16 to Q19. **B1 to B18 approved by the owner on 2027-01-01.** B4, B7 and B12 go past the decisions' words.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| B1 | **A sandbox's own record is a small platform table,** `tenant_sandbox`: what was copied (counts), who closed it and when, and when its sessions had ended. Each is written once. | "Its sessions have ended" also means nothing is still writing to it, which the purge needs to know. |
+| B2 | **A sandbox goes straight to active** when it's built. | It has nothing to go live with. |
+| B3 | **Its name is its institution's, with "(Training)".** The next one's address is `-training2`, then `-training3`; an address is never used again. | Lists, emails and the certificate then say what it is. |
+| B4 | **The console's actions on an institution refuse a sandbox:** suspending it, its departure, going live, its agreement, its record. | It follows its institution (Q17). One changed on its own would drift from it. |
+| B5 | **Suspending the institution suspends its active sandbox too, with the same reason.** One still being built stops at its next step, and can be resumed once the institution is back. | Q17, for every state a sandbox can be in. |
+| B6 | **A sandbox whose sessions are still being ended doesn't hold up its institution's return.** It stays suspended until somebody resumes it, which they can a moment later; nothing resumes it automatically. | The real institution comes first. |
+| B7 | **While the institution is leaving (offboarding), its sandbox stays open,** and closes in the same moment as the archive. No new one can be made then. | Its people still work there until the archive. |
+| B8 | **Closing names the sandbox being closed,** and a sandbox still being built may be closed too. | A page left open can't close the next one by mistake. |
+| B9 | **One that closes before it has a key is given one.** | A purge starts by destroying a key. Without one, the sandbox could never be purged, and nor could its institution. |
+| B10 | **An idempotency key used for something else is refused,** not answered with that other thing. | Making an institution and making a sandbox share one table of keys. |
+| B11 | **Equivalences are made in the `records` step,** with the curricula and sessions, and not in `copy`. | Each needs somebody to propose it and somebody to record the decision. |
+| B12 | **A curriculum nobody in the sandbox can decide is left waiting in its review,** and counted. So is a record added to the institution between two steps: it's left out, and counted. | Q10: no rule is relaxed. The console can then say what didn't come across. |
+| B13 | **Left out, beside Q7's list:** calendar overrides, accreditation records, and the edition of a regulator's document a course cites. | Overrides and accreditation are decisions about the real institution. The edition is free text. |
+| B14 | **The made-up staff:** three in each academic unit and two in each other one, four in the Registry, and one more for each office, chair and secretary. Two of the Registry's prepare and record, and hold no office. | No stage of an approval falls to somebody who decided another. |
+| B15 | **Usernames `TRN` and a number are kept for them,** so an administrator can't be given one. | A real person would take a made-up one's place. |
+| B16 | **Nothing is ever sent to an address ending `.invalid`,** from any institution. | The made-up staff are ordinary accounts, so a later feature that emails staff would otherwise try. |
+| B17 | **Incidents, announcements and release notes don't reach a sandbox;** maintenance notices do, when they reach its institution. | Q16. People work in both, and read them in the real one. |
+| B18 | **The one-person purge still needs a written reason,** and its certificate says it was a training sandbox. | It's still a deletion, and the record should explain itself. |
 
 ## Not in S8
 

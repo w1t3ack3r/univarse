@@ -93,6 +93,14 @@ describe('[B2] encrypted payloads, wiped after delivery', () => {
     expect(h.outbox.at(-1)).toMatchObject({ subject: 'Secret code', text: 'Your code is 424242' });
   });
 
+  it('[0051 Q11] nothing is sent to an address that can’t exist: its event is finished, its payload gone', async () => {
+    const ids = [await enqueue({ to: 'trn0003@training.invalid', text: 'for nobody' }), await enqueue({ to: 'someone@invalid.test.local', text: 'for somebody' })];
+    await h.deliver();
+    for (const id of ids) expect(await event(id)).toMatchObject({ status: 'SENT', payloadEnc: null, attempts: 1, lastError: null });
+    expect(h.outbox.filter((m) => m.text === 'for nobody')).toEqual([]);
+    expect(h.outbox.filter((m) => m.text === 'for somebody')).toHaveLength(1);
+  });
+
   it('[B2] a payload copied onto another row does not decrypt (AAD binds the event id)', async () => {
     const a = await enqueue({ text: 'for A' });
     const b = await enqueue({ text: 'for B' });

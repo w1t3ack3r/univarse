@@ -11,6 +11,7 @@ import { ON_SERVABLE_SHARD, PLATFORM_DB, ShardRegistry } from '../../shared/db/d
 import { backgroundPass } from '../../shared/observability/background.js';
 import { Outbox } from '../../shared/outbox/outbox.js';
 import { itAdminAddresses } from '../notices/it-admins.js';
+import { SandboxClosing } from '../sandbox/sandbox-closing.js';
 import { OffboardingArchive } from './offboarding-archive.js';
 
 const day = new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' });
@@ -46,6 +47,7 @@ export class OffboardingPass {
     private readonly shards: ShardRegistry,
     private readonly outbox: Outbox,
     private readonly archiver: OffboardingArchive,
+    private readonly sandboxes: SandboxClosing,
   ) {}
 
   /** One pass over every open offboarding. One institution's failure doesn't hold the others. */
@@ -63,6 +65,8 @@ export class OffboardingPass {
         this.logger.warn({ event: 'offboarding.tenant_failed', tenantId: o.tenantId, error: err instanceof Error ? err.name : 'unknown' }, 'An offboarding step failed; the next pass tries again');
       }
     }
+    // Spec 0051 Q17, Q19: then the closed training sandboxes' sessions, whatever closed them.
+    await this.sandboxes.pass(now);
     if (failed) throw new Error(`${String(failed)} offboarding(s) failed`);
   }
 

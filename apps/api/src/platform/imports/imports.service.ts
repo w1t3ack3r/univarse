@@ -101,6 +101,8 @@ export class PlatformImportsView {
         AND: [
           q.state ? { state: q.state } : {},
           q.group ? groupWhere(q.group, now) : {},
+          // Spec 0051 A9: practice imports are out of the page unless asked for. An institution's own list is its own.
+          tenantId === undefined && q.sandboxes !== 'true' ? { tenant: { kind: 'INSTITUTION' } } : {},
           term ? { tenant: { OR: [{ legalName: term }, { shortName: term }, { slug: term }] } } : {},
           after ? { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] } : {},
         ],
@@ -121,7 +123,7 @@ export class PlatformImportsView {
    */
   async attention(now: Date): Promise<(PlatformImport & { reason: 'failed' | 'stuck' })[]> {
     const rows = await this.db.platformTenantImport.findMany({
-      where: { OR: [{ state: 'FAILED', changedAt: { gt: new Date(now.getTime() - IMPORT_FAILED_FOR_MS) } }, stuckWhere(now)] },
+      where: { tenant: { kind: 'INSTITUTION' }, OR: [{ state: 'FAILED', changedAt: { gt: new Date(now.getTime() - IMPORT_FAILED_FOR_MS) } }, stuckWhere(now)] },
       orderBy: [{ changedAt: 'asc' }, { id: 'asc' }],
       select: SELECT,
     });

@@ -133,7 +133,8 @@ export class PlatformIncidents {
     const problems = openingProblems({ title: body.title, publicText: body.publicText, internalNote, scope: body.scope, tenantIds: chosen, startedAt, awareAt }, now);
     if (problems.length) throw invalid(problems);
     const id = await this.db.$transaction(async (tx) => {
-      const tenants = await tx.tenant.findMany({ select: { id: true, status: true } });
+      // Spec 0051 Q16: institutions only. What happens to one is told to the people who work there.
+      const tenants = await tx.tenant.findMany({ where: { kind: 'INSTITUTION' }, select: { id: true, status: true } });
       const affected = tenants.filter((t) => reachable(t.status) && (body.scope === 'ALL' || chosen.includes(t.id))).map((t) => t.id);
       if (affected.length === 0) throw new ProblemError(422, 'incident.no_institutions', 'No institution affected');
       // Raw and by column: the console role inserts only these (the migration's grants).

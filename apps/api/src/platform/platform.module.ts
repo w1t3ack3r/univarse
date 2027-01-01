@@ -24,6 +24,8 @@ import { PlatformTenantsController } from './registry/tenant-registry.controller
 import { PlatformIncidentsController } from './incidents/incidents.controller.js';
 import { PlatformImportsController } from './imports/imports.controller.js';
 import { PlatformImportsView } from './imports/imports.service.js';
+import { PlatformSandboxesController } from './sandboxes/sandboxes.controller.js';
+import { PlatformSandboxesService } from './sandboxes/sandboxes.service.js';
 import { PlatformShardsController } from './shards/shards.controller.js';
 import { PlatformShardsView } from './shards/shards.service.js';
 import { PlatformIncidents } from './incidents/incidents.service.js';
@@ -60,6 +62,7 @@ export const PLATFORM_CONTROLLERS = [
   PlatformIncidentsController,
   PlatformShardsController,
   PlatformImportsController,
+  PlatformSandboxesController,
   PlatformInboxController,
 ] as const;
 
@@ -119,6 +122,7 @@ export class PlatformModule {
         PlatformInboxView,
         PlatformShardsView,
         PlatformImportsView,
+        PlatformSandboxesService,
         ...(overrides.extraProviders ?? []),
         ...(overrides.onShutdown ? [shutdownHook(overrides.onShutdown)] : []),
       ],

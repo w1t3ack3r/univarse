@@ -5,8 +5,10 @@ import {
   maskEmail,
   nextStep,
   PROVISIONING_STEPS,
+  SANDBOX_STEPS,
   slugProblem,
   statusBeforeStep,
+  stepsFor,
   templateForType,
   templateRef,
   TEMPLATES,
@@ -21,16 +23,28 @@ describe('spec 0034: provisioning rules', () => {
     }
     expect(slugProblem('console')).toBe('reserved');
     expect(slugProblem('www')).toBe('reserved');
+    // Spec 0051 Q3: a training sandbox's endings.
+    for (const s of ['fed-poly-training', 'fed-poly-training2', 'fed-poly-training10', 'a-training']) expect([s, slugProblem(s)]).toEqual([s, 'reserved']);
+    for (const s of ['training', 'training-college', 'fed-trainings', 'teacher-training-coe', 'pre-training-a']) expect([s, slugProblem(s)]).toEqual([s, null]);
   });
 
   it('[Q5] eight steps in order; a resumed job starts at the first one not done', () => {
     expect(PROVISIONING_STEPS).toEqual(['place', 'key', 'seed', 'template', 'host', 'products', 'invite', 'done']);
-    expect(nextStep(new Set())).toBe('place');
-    expect(nextStep(new Set(['place', 'key']))).toBe('seed');
-    expect(nextStep(new Set(['place', 'seed']))).toBe('key');
-    expect(nextStep(new Set(PROVISIONING_STEPS))).toBeNull();
+    expect(nextStep(new Set(), 'INSTITUTION')).toBe('place');
+    expect(nextStep(new Set(['place', 'key']), 'INSTITUTION')).toBe('seed');
+    expect(nextStep(new Set(['place', 'seed']), 'INSTITUTION')).toBe('key');
+    expect(nextStep(new Set(PROVISIONING_STEPS), 'INSTITUTION')).toBeNull();
     expect(statusBeforeStep('place')).toBe('REQUESTED');
-    for (const s of PROVISIONING_STEPS.slice(1)) expect(statusBeforeStep(s)).toBe('PROVISIONING');
+    for (const s of [...PROVISIONING_STEPS.slice(1), ...SANDBOX_STEPS.slice(1)]) expect(statusBeforeStep(s)).toBe('PROVISIONING');
+  });
+
+  it('[0051 Q4] a sandbox runs copy, people and records in place of the template', () => {
+    expect(stepsFor('INSTITUTION')).toBe(PROVISIONING_STEPS);
+    expect(stepsFor('SANDBOX')).toEqual(['place', 'key', 'seed', 'copy', 'people', 'records', 'host', 'products', 'invite', 'done']);
+    expect(nextStep(new Set(['place', 'key', 'seed']), 'SANDBOX')).toBe('copy');
+    expect(nextStep(new Set(['place', 'key', 'seed']), 'INSTITUTION')).toBe('template');
+    expect(nextStep(new Set(['place', 'key', 'seed', 'copy', 'records']), 'SANDBOX')).toBe('people');
+    expect(nextStep(new Set(SANDBOX_STEPS), 'SANDBOX')).toBeNull();
   });
 
   it('[Q6] each type proposes its own template, versioned', () => {

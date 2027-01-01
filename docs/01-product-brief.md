@@ -68,7 +68,7 @@ Design for the **largest realistic single tenant: 60,000 active students and 3,0
 | **Institution IT Admin (ICT)** | `/staff/admin` | Institution setup, users, roles, imports, settings, integrations, **enabling products**, first-line technical support, liaison with UniVarse (§5.3, §5.4) |
 | **Management (VC/DVC)** | `/staff` | Dashboards, KPIs (read-only) |
 | **External verifier** | `/verify` (public) | Verify a transcript, certificate or receipt by code/QR |
-| **UniVarse platform staff (Super Admin)** | `console.univarse.ng` | Onboard tenants, provisioning, billing, platform health, **support for institution IT Admins** |
+| **UniVarse platform staff (Super Admin)** | `console.univarse.ng` | Onboard tenants, provisioning, each institution's training sandbox, billing, platform health, **support for institution IT Admins** |
 
 The staff surface is **one workspace whose navigation and actions are driven by permissions and scopes**. A person who is Lecturer + HOD + Level Adviser sees one merged experience. There are no separate portals per role.
 

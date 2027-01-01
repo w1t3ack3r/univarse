@@ -140,6 +140,12 @@ model ShardHealth {
   @@map("shard_health")
 }
 
+/// Spec 0051 Q2 (ADR-044): what a tenant is. Set when it's created; a trigger refuses any change.
+enum TenantKind {
+  INSTITUTION
+  SANDBOX
+}
+
 model Tenant {
   id                     String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Immutable; becomes the subdomain.
@@ -163,6 +169,9 @@ model Tenant {
   releaseRing            ReleaseRing     @default(GENERAL) @map("release_ring")
   /// Spec 0050 Q7: how many bytes of documents it may hold. The console's alone: the tenant API's role can't update it.
   storageLimitBytes      BigInt          @default(1073741824) @map("storage_limit_bytes")
+  kind                   TenantKind      @default(INSTITUTION)
+  /// A training sandbox's institution; null for an institution. One open per institution (a partial unique index).
+  sandboxOf              String?         @map("sandbox_of") @db.Uuid
   createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   version                Int             @default(0)
@@ -186,8 +195,12 @@ model Tenant {
   imports                  PlatformTenantImport[]
   purge                    PlatformTenantPurge?
   profileAssignments       TenantProfileAssignment[]
+  institution              Tenant?                     @relation("TenantSandbox", fields: [sandboxOf], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sandboxes                Tenant[]                    @relation("TenantSandbox")
+  sandbox                  TenantSandbox?
 
   @@index([releaseRing])
+  @@index([sandboxOf])
   @@map("tenant")
 }
 
@@ -414,13 +427,36 @@ model TenantDpa {
 
 /// Spec 0034 Q9: facts the worker reports from the tenant side, with no personal data.
 model TenantOnboarding {
-  tenantId     String    @id @map("tenant_id") @db.Uuid
-  adminReadyAt DateTime? @map("admin_ready_at") @db.Timestamptz(3)
-  checkedAt    DateTime  @default(now()) @map("checked_at") @db.Timestamptz(3)
+  tenantId        String    @id @map("tenant_id") @db.Uuid
+  adminReadyAt    DateTime? @map("admin_ready_at") @db.Timestamptz(3)
+  checkedAt       DateTime  @default(now()) @map("checked_at") @db.Timestamptz(3)
+  /// Spec 0051 Q20, a sandbox's only: how many people have signed in, when its administrator first did, and when a
+  /// second person did.
+  peopleSignedIn  Int       @default(0) @map("people_signed_in")
+  adminSignedInAt DateTime? @map("admin_signed_in_at") @db.Timestamptz(3)
+  otherSignedInAt DateTime? @map("other_signed_in_at") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("tenant_onboarding")
+}
+
+/// Spec 0051 PR B: what a training sandbox adds to its tenant row. Counts and dates, each written once (a trigger).
+model TenantSandbox {
+  tenantId        String    @id @map("tenant_id") @db.Uuid
+  copied          Json?
+  copiedAt        DateTime? @map("copied_at") @db.Timestamptz(3)
+  /// Null when it closed with its institution.
+  closedBy        String?   @map("closed_by") @db.Uuid
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
+  sessionsEndedAt DateTime? @map("sessions_ended_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  closer PlatformUser? @relation("SandboxClosedBy", fields: [closedBy], references: [id], onDelete: Restrict)
+
+  @@map("tenant_sandbox")
 }
 
 enum DomainKind {
@@ -489,6 +525,7 @@ model PlatformUser {
   offboardingsStarted   PlatformTenantOffboarding[] @relation("OffboardingStartedBy")
   offboardingsCancelled PlatformTenantOffboarding[] @relation("OffboardingCancelledBy")
   offboardingsExtended  PlatformTenantOffboarding[] @relation("OffboardingExtendedBy")
+  sandboxesClosed       TenantSandbox[]             @relation("SandboxClosedBy")
 
   @@map("platform_user")
 }
@@ -1163,6 +1200,8 @@ model PlatformTenantPurge {
   /// The executed `tenant.purge` approval it used, or null when solo.
   approvalId        String?   @unique @map("approval_id") @db.Uuid
   solo              Boolean
+  /// Spec 0051 Q19: one person purged it because it's a training sandbox (a trigger holds that it is one).
+  sandbox           Boolean   @default(false)
   reason            String?
   startedAt         DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
   keysOp            String?   @map("keys_op") @db.Uuid

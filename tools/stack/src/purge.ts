@@ -78,7 +78,7 @@ const ok = (r: JobRun, what: string): Record<string, unknown> => {
 export function certificateText(c: Record<string, unknown>): string {
   const f = c as {
     institution: { id: string; slug: string; legalName: string; type: string };
-    authority: { solo: boolean; reason?: string | null; askedBy?: string | null; approvedBy?: string | null; approvedAt?: string | null; approvalId?: string | null };
+    authority: { solo: boolean; sandbox?: boolean; reason?: string | null; askedBy?: string | null; approvedBy?: string | null; approvedAt?: string | null; approvalId?: string | null };
     keys: { op: string | null; destroyedAt: string | null };
     rows: { deletedAt: string | null; perTable: Record<string, number> | null };
     objects: { deletedAt: string | null; perBucket: Record<string, number> | null };
@@ -92,7 +92,7 @@ export function certificateText(c: Record<string, unknown>): string {
     '',
     `Institution: ${f.institution.legalName} (${f.institution.slug}, ${f.institution.type}), id ${f.institution.id}`,
     f.authority.solo
-      ? `Authority: one person (solo), because no second person could approve it. Reason: ${f.authority.reason ?? ''}`
+      ? `Authority: one person (solo), because ${f.authority.sandbox ? 'it was a training sandbox: a copy of an institution’s configuration, with made-up staff' : 'no second person could approve it'}. Reason: ${f.authority.reason ?? ''}`
       : `Authority: asked by ${f.authority.askedBy ?? 'a former member'} and approved by ${f.authority.approvedBy ?? 'a former member'} on ${f.authority.approvedAt ?? ''} (approval ${f.authority.approvalId ?? ''})`,
     '',
     `1. Encryption keys: every data key destroyed at ${f.keys.destroyedAt ?? ''} (shred ledger op ${f.keys.op ?? ''}). Every later restore of any backup re-destroys them.`,

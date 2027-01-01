@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint .",
+    "lint": "node --max-old-space-size=6144 ../../node_modules/eslint/bin/eslint.js .",
     "dev": "tsc-watch -p tsconfig.build.json --onSuccess \"node scripts/dev-run.mjs\"",
     "start": "node --enable-source-maps --import ./dist/otel.js dist/main.js",
     "start:worker": "node --enable-source-maps --import ./dist/otel.js dist/worker.js",
