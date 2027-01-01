@@ -21,6 +21,7 @@ export const IMPORT_MIRRORED = {
   batches: true,
   batchesDone: true,
   failure: true,
+  version: true,
   updatedAt: true,
 } as const;
 
@@ -39,6 +40,7 @@ export interface MirroredImport {
   batches: number | null;
   batchesDone: number;
   failure: string | null;
+  version: number;
   updatedAt: Date;
 }
 
@@ -47,6 +49,10 @@ export class ImportMirror {
   constructor(@Inject(PLATFORM_DB) private readonly platform: PlatformClient) {}
 
   async write(tenantId: string, r: MirroredImport, now = new Date()): Promise<void> {
+    // Every real change has its own version. Picking an import up, and trying it again, touch only its `updatedAt`: taken
+    // as a move, they'd keep an import that fails or crashes the worker each time from ever showing as stuck.
+    const held = await this.platform.platformTenantImport.findUnique({ where: { id: r.id }, select: { version: true, changedAt: true } });
+    const moved = held?.version === r.version ? held.changedAt : r.updatedAt;
     const copied = {
       state: r.state,
       endedAt: r.endedAt,
@@ -61,7 +67,8 @@ export class ImportMirror {
       // A code off the list (an old one, or a text that should never have been there) is never passed on.
       failure: r.state === 'FAILED' ? importFailure(r.failure) : null,
       // The retention clean-up touches an ended import's row long after: that isn't the import moving.
-      changedAt: r.endedAt ?? r.updatedAt,
+      changedAt: r.endedAt ?? moved,
+      version: r.version,
       updatedAt: now,
     };
     await this.platform.platformTenantImport.upsert({

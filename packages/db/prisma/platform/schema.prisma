@@ -1141,6 +1141,8 @@ model PlatformTenantImport {
   batchesDone  Int       @default(0) @map("batches_done")
   /// One of IMPORT_FAILURES (@univarse/contracts), for a failed import only.
   failure      String?
+  /// The import's own version when it was last copied: `changedAt` moves only with it.
+  version      Int?
   /// When the import itself last changed; an ended one's is when it ended. `updatedAt` is when it was last copied.
   changedAt    DateTime  @default(now()) @map("changed_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)

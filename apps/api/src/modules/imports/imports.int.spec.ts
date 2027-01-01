@@ -452,6 +452,43 @@ describe('[spec 0051 Q22, acceptance 1] what the platform is told', () => {
     expect(done.updatedAt.getTime()).toBeGreaterThan(ended?.getTime() ?? Infinity);
     expect(await mirror(id)).toMatchObject({ state: 'CANCELLED', changedAt: ended });
   });
+
+  it('an import picked up and tried again hasn’t moved, so one that fails every time can show as stuck', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const sid = await signIn(i, reg, true);
+    const id = await started(i, reg, sid, 'Name\nFaculty of Law');
+    const layout = { kind: 'list', name: { column: 0 }, defaultTypeId: i.types.get('faculty') };
+    expect((await call(i.host, 'PUT', `/api/v1/imports/${id}/mapping`, { cookie: sid, body: { sheet: 0, headerRow: 1, layout }, headers: { 'if-match': await etag(i, sid, id) } })).status).toBe(202);
+    await worker.get(ImportMirror).write(i.id, await job(i, id));
+    const { changedAt } = await mirror(id);
+    const importer = worker.get(ImporterRegistry).get('org.units');
+    if (!importer) throw new Error('no importer');
+    const broken = vi.spyOn(importer, 'check').mockRejectedValueOnce(new Error('down'));
+    const later = new Date(changedAt.getTime() + 11 * 60_000);
+    try {
+      await runner.step(tref(i), id, 'VALIDATING', later);
+    } finally {
+      broken.mockRestore();
+    }
+    expect(await job(i, id)).toMatchObject({ state: 'VALIDATING', attempts: 1, updatedAt: later });
+    expect(await mirror(id)).toMatchObject({ state: 'VALIDATING', changedAt });
+    // It works at last: that's a move.
+    const done = new Date(later.getTime() + 60_000);
+    await runner.step(tref(i), id, 'VALIDATING', done);
+    expect(await mirror(id)).toMatchObject({ state: 'PREVIEW_READY', changedAt: done });
+  });
+
+  it('one that ended more than a day ago while nothing was copied is copied when the worker is back', async () => {
+    const i = await institution();
+    const reg = await person(i, 'REGISTRAR');
+    const id = await started(i, reg, await signIn(i, reg, true), 'Name\nFaculty of Law');
+    expect((await mirror(id)).state).toBe('MAPPING');
+    const ended = new Date(Date.now() - 30 * 3_600_000);
+    await forTenant(shard, i.id).importJob.update({ where: { id }, data: { state: 'CANCELLED', endedAt: ended, purgeAfter: new Date(Date.now() + 86_400_000), updatedAt: ended, version: { increment: 1 } } });
+    await runner.pass();
+    expect(await mirror(id)).toMatchObject({ state: 'CANCELLED', changedAt: ended });
+  });
 });
 
 describe('[Q10, Q11, Q12] commits', () => {
