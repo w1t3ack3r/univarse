@@ -919,7 +919,7 @@ describe('[F1] a large commit takes turns with the other imports', () => {
     expect(await job(a, large)).toMatchObject({ state: 'COMMITTING', batches: 3, batchesDone: 1, attempts: 0, leaseToken: null, leaseUntil: null });
     expect(await staffNumbers(a)).toEqual(['L1', 'L2', 'L3']);
     // The console sees how far it has got.
-    expect(await migrator.platformTenantImport.findFirstOrThrow({ where: { tenantId: a.id, id: large }, select: { state: true, createdCount: true } })).toEqual({ state: 'COMMITTING', createdCount: 3 });
+    expect(await migrator.platformTenantImport.findFirstOrThrow({ where: { tenantId: a.id, id: large }, select: { state: true, createdCount: true, batches: true, batchesDone: true, failure: true } })).toEqual({ state: 'COMMITTING', createdCount: 3, batches: 3, batchesDone: 1, failure: null });
 
     expect(await runner.runDue(tref(a))).toEqual({ steps: 1, unfinished: 1 });
     expect(await runner.runDue(tref(a))).toEqual({ steps: 1, unfinished: 0 });

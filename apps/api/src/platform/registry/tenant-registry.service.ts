@@ -11,6 +11,7 @@ import { colourRefused, logoRefused } from '../../shared/branding/refusals.js';
 import { ProblemError } from '../../shared/errors/problem.js';
 import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import { stale } from '../../shared/http/etag.js';
+import { literal } from '../../shared/http/search.js';
 import { platformAudit, type PlatformAuditInput } from '../identity/audit.js';
 import type { PlatformActor, PlatformTx, RequestMeta } from '../identity/types.js';
 import { CONSOLE_DB } from '../platform-config.js';
@@ -27,7 +28,6 @@ const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
 const badCursor = () => new ProblemError(400, 'request.invalid_cursor', 'Invalid cursor');
 const closed = () => new ProblemError(409, 'tenant.closed', 'This institution is archived');
 
-/** Prisma's `contains` passes `%` and `_` through as wildcards: a search for a percent sign means a percent sign. */
 type AssignmentView = NonNullable<Detail['profileAssignment']>;
 const ASSIGNMENT_ERRORS: readonly string[] = ['shard_unavailable', 'hash_mismatch', 'database', 'unexpected'] satisfies AssignmentView['errorCode'][];
 
@@ -39,8 +39,6 @@ function assignmentView(
   const errorCode = a.errorCode !== null && ASSIGNMENT_ERRORS.includes(a.errorCode) ? (a.errorCode as AssignmentView['errorCode']) : null;
   return { template: a.template, templateVersion: a.templateVersion, contentHash: a.contentHash, source: a.source, status: a.status, errorCode, assignedAt: a.assignedAt?.toISOString() ?? null };
 }
-
-const literal = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 const SUMMARY = { id: true, slug: true, legalName: true, shortName: true, type: true, ownership: true, status: true, tier: true, releaseRing: true } as const;
 

@@ -16,6 +16,7 @@ import { BrandingSection } from './branding';
 import { ProductsSection } from './products';
 import { ProfileForm, RegulatoryForm } from './forms';
 import { GoLiveSection } from './go-live';
+import { ImportsSection } from './imports';
 import { ProvisioningSection } from './provisioning';
 import { OffboardingSection } from './offboarding';
 import { ReleaseSection } from './release';
@@ -175,6 +176,7 @@ export function InstitutionView() {
       <ProductsSection tenant={t} canEntitle={canEntitle} changing={changing} />
       <StorageSection key={`s${String(t.storageLimitBytes)}`} tenant={t} canEntitle={canEntitle} changing={changing} />
       <ReleaseSection tenant={t} canRing={canRing} changing={changing} />
+      {t.status === 'PURGED' ? null : <ImportsSection tenantId={t.id} />}
 
       {canEdit ? (
         <div className="pc-twin">

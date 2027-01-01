@@ -1,6 +1,6 @@
 # Spec 0051: Phase 2's P2-S8, the training sandbox and the import monitor
 
-**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting.
+**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting. **PR A is built** ([below](#pr-a-as-built); A1 to A9 approved 2027-01-01).
 **Phase:** 2, slice **P2-S8** of [spec 0040](0040-phase-2-institution-setup.md) ("The console"), the phase's last.
 **Builds on:**
 
@@ -111,7 +111,7 @@ On the institution's side, the public profile gains `training: true`, and the im
 
 - **Platform `tenant`:** `kind`, `sandbox_of`, a partial unique index (one open sandbox per institution), and the trigger that fixes both.
 - **Platform `tenant_onboarding`:** when the sandbox's people first signed in, as counts and dates.
-- **Platform `platform_tenant_import`:** `batches`, `batches_done`, `failure`, `changed_at`.
+- **Platform `platform_tenant_import`:** `batches`, `batches_done`, `failure`, `changed_at`, `version`.
 - **Tenant:** no new table.
 
 Every change only adds, so the previous release keeps working.
@@ -157,6 +157,22 @@ Every change only adds, so the previous release keeps working.
 | C | Signing in to practise, practice files, the limits, the training bar, the console's screens and the go-live item (Q12 to Q15, Q20) | M |
 
 A is separate from the sandbox, so it can go first. **B isn't released without C:** until C's limits and training bar exist, a sandbox could be mistaken for the real institution.
+
+## PR A, as built
+
+What the code settled, beside Q21 to Q24. **Approved by the owner on 2027-01-01.** A3 goes past Q23's words.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| A1 | **Paused, not stuck:** an unfinished import at an institution that's suspended or closed, or whose database is in maintenance, shows as "Paused" and never as needing attention. | The worker doesn't touch those institutions, so nothing is wrong. Both read one list of states. |
+| A2 | **An import moves when something in it changes** (its version), not when the worker picks it up or tries it again. An ended one last moved when it ended. | An import that crashes the worker each time would otherwise never show as stuck, and the clean-up after the retention would bring an old failure back. |
+| A3 | **A stuck import stays in the inbox until it moves,** even past 7 days. Failures leave after 7 days, as Q23 says. | Leaving by its age would look like someone had dealt with it. |
+| A4 | **Only a listed code is copied** (`IMPORT_FAILURES` in `@univarse/contracts`, held by a test to what the importers write). Anything else becomes "it failed", and the table's own check refuses a text that isn't shaped like a code. | A file's name or a value that reached that field by mistake stops there. |
+| A5 | **Newest first, by when the import started.** | That never changes, so a page can't repeat or skip an import that moves meanwhile. |
+| A6 | **One inbox item for each import,** for everyone with `platform.tenant.read` (every role has it). The Imports page keeps every failure under "Needs attention", with no time limit. | Nothing in the console marks a failure as dealt with; the institution starts it again. |
+| A7 | **The console shows the worker's copy.** While the worker is down, working imports show as stuck after 10 minutes, and a change the institution makes isn't shown until it's back. It then copies every import the copy still holds as unfinished, however old the change. | The console holds no tenant credential (A2 of spec 0025). |
+| A8 | **Failures copied before this release** say their reason wasn't recorded, unless the worker copies them again. | The old copy never held it. |
+| A9 | **"Hidden unless asked for" (Q21), for sandboxes,** comes with PR B. | PR B brings their kind. |
 
 ## Not in S8
 

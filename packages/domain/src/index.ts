@@ -20,6 +20,7 @@ export * from './platform/offboarding.js';
 export * from './data-export.js';
 export * from './platform/purge.js';
 export * from './platform/shards.js';
+export * from './platform/import-monitor.js';
 export * from './org/tree.js';
 export * from './imports/cells.js';
 export * from './imports/plan-support.js';

@@ -1,5 +1,6 @@
 // Spec 0031 Q4, Q13: what staff read instead of machine names. A test requires every audit action and security event
 // the code writes to have words here. An unknown one still shows, as its raw name: the log never hides a row.
+import type { ImportFailure } from './imports.js';
 
 /** The audit log's actions, in plain words. */
 export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -136,3 +137,31 @@ export const SECURITY_EVENT_TEXT: Readonly<Record<string, { readonly label: stri
 
 export const securityEventText = (event: string): { readonly label: string; readonly todo: string } =>
   SECURITY_EVENT_TEXT[event] ?? { label: event, todo: 'This event has no guidance yet. Treat it with care.' };
+
+/** Spec 0051 Q21: what each importer brings in, as staff read it. A test holds this to the importers the API registers. */
+export const IMPORTER_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  'org.units': 'Faculties and departments',
+  'staff.profiles': 'Staff',
+  'catalogue.programmes': 'Programmes',
+  'catalogue.courses': 'Courses',
+  'curriculum.versions': 'Curricula',
+});
+
+/** Spec 0051 Q22: why an import failed, for UniVarse's staff. The institution's own page says what to do about the file. */
+export const IMPORT_FAILURE_TEXT: Readonly<Record<ImportFailure, string>> = Object.freeze({
+  'import.failed': 'It stopped unexpectedly, after three tries',
+  'import.importer_unavailable': 'That kind of import is off for this institution',
+  'import.committer_inactive': 'The account of the person who confirmed it can’t be used now',
+  'import.committer_not_permitted': 'The person who confirmed it may no longer import these records',
+  'import.file.not_utf8': 'The CSV file isn’t UTF-8 text',
+  'import.file.not_text': 'The file isn’t a CSV',
+  'import.file.too_many_rows': 'The file has more rows than this import takes',
+  'import.file.too_many_sheets': 'The workbook has too many sheets',
+  'import.file.too_wide': 'A sheet has more than 256 columns',
+  'import.file.zip_limits': 'The workbook is too large when unpacked',
+  'import.file.encrypted': 'The workbook is password-protected',
+  'import.file.doctype': 'The workbook holds something UniVarse doesn’t read',
+  'import.file.macros': 'The workbook holds macros',
+  'import.file.not_workbook': 'The file isn’t an XLSX workbook',
+  'import.file.malformed': 'The workbook is damaged',
+});

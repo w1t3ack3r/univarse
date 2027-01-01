@@ -18,12 +18,12 @@ import {
   type TenantTx,
   type TenantTxOptions,
 } from '@univarse/db';
+import { SERVABLE_SHARD_STATUSES } from '@univarse/domain';
 import { APP_CONFIG, type AppConfig } from '../../config/config.js';
 
 export const PLATFORM_DB = Symbol('PLATFORM_DB');
 
-/** Spec 0039 Q10: the shard statuses whose institutions are served and worked on. */
-export const SERVABLE_SHARD_STATUSES = ['ACTIVE', 'READY'] as const;
+export { SERVABLE_SHARD_STATUSES };
 /**
  * Spec 0039 Q10: a platform `where` (on `tenant`, or on a relation to it) leaving out institutions whose shard is in
  * maintenance or retired, so a worker pass skips them rather than failing on each one.

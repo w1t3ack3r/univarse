@@ -1,11 +1,12 @@
 'use client';
 
 import { securityEventText, type PlatformInbox, type PlatformInboxItem } from '@univarse/contracts';
-import { Activity, AlertCircle, ArrowRight, Building, Check, Clock, Database, Notice, Users } from '@univarse/ui';
+import { Activity, AlertCircle, ArrowRight, Building, Check, Clock, Database, Notice, Upload, Users } from '@univarse/ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { STEP } from '../institutions/labels';
 import { APPROVAL_KIND_LABEL, APPROVAL_STATUS, timeLeft } from '../../lib/approvals';
+import { attentionText } from '../../lib/imports';
 import { clockText, INCIDENT_STATUS, SEVERITY } from '../../lib/incidents';
 import { api, ApiError, asApiError } from '../../lib/api';
 import { when } from '../../lib/device';
@@ -73,6 +74,8 @@ function keyOf(i: PlatformInboxItem): string {
       return `${i.type}:${i.tenant.id}`;
     case 'shard_maintenance':
       return `${i.type}:${i.shard.id}`;
+    case 'import_attention':
+      return `${i.type}:${i.importId}`;
     case 'ready_low':
       return i.type;
   }
@@ -107,6 +110,11 @@ function Item({ item }: { item: PlatformInboxItem }) {
     case 'ready_low': {
       const t = warningText(item);
       return <Row href="/shards" icon={<Database />} title={t.title} meta={t.todo} chip={<span className="pc-status pc-status--wait">Low</span>} />;
+    }
+    case 'import_attention': {
+      const t = attentionText(item);
+      const query = new URLSearchParams({ ...(item.tenant.slug ? { q: item.tenant.slug } : {}), group: 'attention' });
+      return <Row href={`/imports?${query.toString()}`} icon={<Upload />} title={t.title} meta={`${t.why} Last moved ${when(item.since)}.`} chip={<span className="pc-status pc-status--off">{item.reason === 'stuck' ? 'Stuck' : 'Failed'}</span>} />;
     }
     case 'incident_open': {
       const clock = item.breachDeadline ? clockText(item.breachDeadline) : null;

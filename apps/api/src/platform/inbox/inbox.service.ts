@@ -20,6 +20,7 @@ import {
 } from '@univarse/domain';
 import { MINIMUM_READY } from '@univarse/db';
 import { NO_TENANT } from '../../shared/observability/security-rollup.js';
+import { PlatformImportsView } from '../imports/imports.service.js';
 import { PlatformShardsView } from '../shards/shards.service.js';
 import type { PlatformActor } from '../identity/types.js';
 import { CONSOLE_DB } from '../platform-config.js';
@@ -39,6 +40,7 @@ export class PlatformInboxView {
   constructor(
     @Inject(CONSOLE_DB) private readonly db: PlatformClient,
     private readonly shards: PlatformShardsView,
+    private readonly imports: PlatformImportsView,
   ) {}
 
   async read(actor: PlatformActor, now = new Date()): Promise<PlatformInbox> {
@@ -53,6 +55,7 @@ export class PlatformInboxView {
       ...(can('platform.tenant.offboard') ? await this.offboardingEnding(now) : []),
       ...(can('platform.tenant.offboard') ? await this.purgesWaiting(now) : []),
       ...(can('platform.shard.read') ? await this.shardItems() : []),
+      ...(can('platform.tenant.read') ? await this.importsNeedingAttention(now) : []),
     ];
     return { items, count: items.length };
   }
@@ -212,6 +215,11 @@ export class PlatformInboxView {
     });
     if (ready < MINIMUM_READY) items.push({ type: 'ready_low', ready, minimum: MINIMUM_READY });
     return items;
+  }
+
+  /** Spec 0051 Q23: imports that failed in the last 7 days or stopped moving, as the Imports page groups them. */
+  private async importsNeedingAttention(now: Date): Promise<PlatformInboxItem[]> {
+    return (await this.imports.attention(now)).map((i) => ({ type: 'import_attention' as const, importId: i.id, tenant: i.institution, importer: i.importer, reason: i.reason, failure: i.failure, since: i.changedAt }));
   }
 
   /** Spec 0031 Q12's "act" events in the last day, per event and institution: "S3 shows; S6 tells". */
