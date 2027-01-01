@@ -1,6 +1,6 @@
 # Spec 0051: Phase 2's P2-S8, the training sandbox and the import monitor
 
-**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting. **PR A is built** ([below](#pr-a-as-built)).
+**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting. **PR A is built** ([below](#pr-a-as-built); A1 to A9 approved 2027-01-01).
 **Phase:** 2, slice **P2-S8** of [spec 0040](0040-phase-2-institution-setup.md) ("The console"), the phase's last.
 **Builds on:**
 
@@ -160,7 +160,7 @@ A is separate from the sandbox, so it can go first. **B isn't released without C
 
 ## PR A, as built
 
-What the code settled, beside Q21 to Q24. A3 goes past Q23's words.
+What the code settled, beside Q21 to Q24. **Approved by the owner on 2027-01-01.** A3 goes past Q23's words.
 
 | # | Decision | Why |
 | --- | --- | --- |
