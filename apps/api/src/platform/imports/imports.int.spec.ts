@@ -243,7 +243,8 @@ describe('the inbox (Q23, acceptance 3)', () => {
 
 describe('filters and pages, with 1,000 imports (Q21, acceptance 3)', () => {
   it('walks every import once, newest first, whether the page ends between two that started together or not', async () => {
-    for (const limit of [7, 100]) {
+    // Four start together, and neither size is a multiple of four: pages end between two of them.
+    for (const limit of [7, 90]) {
       const ids: string[] = [];
       const starts: string[] = [];
       let cursor: string | null = null;
@@ -254,9 +255,9 @@ describe('filters and pages, with 1,000 imports (Q21, acceptance 3)', () => {
         starts.push(...p.data.map((i) => i.startedAt));
         cursor = p.page.nextCursor;
         expect(p.page.hasMore).toBe(cursor !== null);
-      } while (cursor && (limit === 100 || ids.length < 70));
+      } while (cursor && (limit === 90 || ids.length < 70));
       expect(new Set(ids).size).toBe(ids.length);
-      expect(ids.length).toBe(limit === 100 ? 1000 : 70);
+      expect(ids.length).toBe(limit === 90 ? 1000 : 70);
       expect(starts).toEqual([...starts].sort().reverse());
     }
   });

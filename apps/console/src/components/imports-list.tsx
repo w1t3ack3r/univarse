@@ -118,11 +118,19 @@ function ImportRow({ i, one }: { i: PlatformImport; one: boolean }) {
         <span className={`pc-status ${s.tone}`}>{s.label}</span>
         <span className="pc-imports__line">{s.line}</span>
       </td>
-      <td data-label="Created" className="pc-table__num">{counted(i.created)}</td>
-      <td data-label="Already there" className="pc-table__num">{counted(i.existing)}</td>
-      <td data-label="Skipped" className="pc-table__num">{counted(i.skipped)}</td>
-      <td data-label="In error" className="pc-table__num">{counted(i.errors)}</td>
+      <Count label="Created" n={i.created} />
+      <Count label="Already there" n={i.existing} />
+      <Count label="Skipped" n={i.skipped} />
+      <Count label="In error" n={i.errors} />
       <td data-label="Last moved">{when(i.changedAt)}</td>
     </tr>
+  );
+}
+
+function Count({ label, n }: { label: string; n: number | null }) {
+  return (
+    <td data-label={label} data-none={n === null ? '' : undefined} className="pc-table__num">
+      {counted(n)}
+    </td>
   );
 }

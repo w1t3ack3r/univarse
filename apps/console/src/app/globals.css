@@ -2362,3 +2362,14 @@ html {
 .pc-imports td {
   vertical-align: top;
 }
+@media (min-width: 720px) {
+  .pc-imports th.pc-table__num {
+    text-align: right;
+  }
+}
+@media (max-width: 719px) {
+  /* A card has no columns to keep in line: a count there's nothing to count yet is left out. */
+  .pc-imports td[data-none] {
+    display: none;
+  }
+}
