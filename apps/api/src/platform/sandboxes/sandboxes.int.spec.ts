@@ -85,6 +85,16 @@ describe('[Q4, Q5] making one', () => {
     expect(await migrator.tenant.count({ where: { sandboxOf: i.id } })).toBe(1);
   });
 
+  it('one request sent twice at once makes one, and each gets its answer', async () => {
+    const i = await institution('university');
+    const [key, body] = [randomUUID(), adminOf()];
+    const results = await Promise.all([1, 2, 3].map(() => consoleCall('POST', `/tenants/${i.id}/sandbox`, { body, key })));
+    expect(results.map((r) => r.status)).toEqual([202, 202, 202]);
+    expect(new Set(results.map((r) => JSON.stringify(r.body))).size).toBe(1);
+    expect(results.filter((r) => r.headers['idempotent-replayed'] === 'true')).toHaveLength(2);
+    expect(await migrator.tenant.count({ where: { sandboxOf: i.id } })).toBe(1);
+  });
+
   it('only for an institution, onboarding or live; a sandbox has none of its own', async () => {
     const i = await institution('university');
     await migrator.tenant.update({ where: { id: i.id }, data: { status: 'OFFBOARDING' } });

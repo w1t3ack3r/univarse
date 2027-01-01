@@ -66,8 +66,11 @@ export class PlatformSandboxesService {
     // Sealed before the transaction: a Vault call never holds a database transaction open.
     const inviteEnc = await sealInvite(this.keys, tenantId, body.admin);
     try {
-      const jobId = await this.db.$transaction(async (tx) => {
+      return await this.db.$transaction(async (tx) => {
         const i = await this.lock(tx, institutionId);
+        // The same request sent twice at once: the first finished while this one waited for the row, so it has its answer.
+        const first = await this.replay(actor.userId, idempotencyKey, institutionId, tx);
+        if (first) return { ...first, replayed: true };
         this.allowed(i);
         const earlier = await tx.tenant.findMany({ where: { slug: { startsWith: `${i.slug}-training` } }, select: { slug: true, status: true, sandboxOf: true } });
         if (earlier.some((t) => t.sandboxOf === i.id && sandboxOpen(t.status))) throw alreadyOpen();
@@ -89,9 +92,8 @@ export class PlatformSandboxesService {
           RETURNING id::text`;
         if (!job) throw new Error('provisioning_job insert returned nothing');
         await platformAudit(tx, { actorId: actor.userId, tenantId, action: 'platform.tenant.sandbox_requested', metadata: { institutionId: i.id, slug, jobId: job.id, shardId } }, meta);
-        return job.id;
+        return { tenantId, jobId: job.id, replayed: false };
       });
-      return { tenantId, jobId, replayed: false };
     } catch (err) {
       if (err instanceof ProblemError) throw err;
       const placement = placementOn(err);
@@ -191,8 +193,8 @@ export class PlatformSandboxesService {
   }
 
   /** The first answer to this key, if it was this institution's sandbox; a key used for anything else is refused. */
-  private async replay(requestedBy: string, idempotencyKey: string, institutionId: string) {
-    const job = await this.db.provisioningJob.findUnique({ where: { requestedBy_idempotencyKey: { requestedBy, idempotencyKey } }, select: { id: true, tenantId: true, tenant: { select: { sandboxOf: true } } } });
+  private async replay(requestedBy: string, idempotencyKey: string, institutionId: string, db: PlatformClient | PlatformTx = this.db) {
+    const job = await db.provisioningJob.findUnique({ where: { requestedBy_idempotencyKey: { requestedBy, idempotencyKey } }, select: { id: true, tenantId: true, tenant: { select: { sandboxOf: true } } } });
     if (!job) return null;
     if (job.tenant.sandboxOf !== institutionId) throw keyReused();
     return { tenantId: job.tenantId, jobId: job.id };
