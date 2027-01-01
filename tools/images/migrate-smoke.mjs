@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { sh } from './release-lib.mjs';
 
 /** postgres:18, pinned (the stack pins the same digest). */
-export const POSTGRES_IMAGE = 'postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336';
+export const POSTGRES_IMAGE = 'postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc';
 const HARDENED = ['--read-only', '--user', '65532:65532', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m'];
 const DOMAIN = 'smoke.univarse.localhost';
 
