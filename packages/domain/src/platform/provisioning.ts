@@ -4,6 +4,7 @@
  */
 import { PROFILES, type InstitutionProfile } from './profiles.js';
 import { isReservedName } from './reserved-names.js';
+import { isTrainingSlug, type TenantKindName } from './sandbox.js';
 import type { TenantStatusName, TenantTypeName } from './tenant-registry.js';
 
 // ── The slug (Q5 step 0)
@@ -19,7 +20,8 @@ export type SlugProblem = 'format' | 'reserved';
 /** Why a slug can't be used, or null. Uniqueness is the database's to decide. */
 export function slugProblem(slug: string): SlugProblem | null {
   if (!SLUG.test(slug)) return 'format';
-  if (isReservedName(slug)) return 'reserved';
+  // Spec 0051 Q3: a training sandbox's address, which no institution may look like.
+  if (isReservedName(slug) || isTrainingSlug(slug)) return 'reserved';
   return null;
 }
 
@@ -47,7 +49,16 @@ export function choosePool(pools: readonly PoolLoad[]): string | null {
 
 /** In order. Each is idempotent; a resumed job starts at the first one that isn't done. */
 export const PROVISIONING_STEPS = ['place', 'key', 'seed', 'template', 'host', 'products', 'invite', 'done'] as const;
-export type ProvisioningStepKey = (typeof PROVISIONING_STEPS)[number];
+
+/**
+ * Spec 0051 Q4: a training sandbox's. The same job, with three steps in place of the template: `records` (curricula and
+ * sessions) comes after `people`, because its approvals need somebody to decide them.
+ */
+export const SANDBOX_STEPS = ['place', 'key', 'seed', 'copy', 'people', 'records', 'host', 'products', 'invite', 'done'] as const;
+export type ProvisioningStepKey = (typeof PROVISIONING_STEPS)[number] | (typeof SANDBOX_STEPS)[number];
+
+/** The steps a tenant of this kind is provisioned with, in order. */
+export const stepsFor = (kind: TenantKindName): readonly ProvisioningStepKey[] => (kind === 'SANDBOX' ? SANDBOX_STEPS : PROVISIONING_STEPS);
 
 /**
  * The fixed codes a failed step reports (Q4). Never a message from a driver or Vault: these are all the console ever
@@ -61,12 +72,14 @@ export const PROVISIONING_ERRORS = [
   'state_conflict',
   'database',
   'unexpected',
+  /** Spec 0051 Q17: a sandbox's institution was suspended or closed meanwhile. Resume once it's open again. */
+  'institution_closed',
 ] as const;
 export type ProvisioningErrorCode = (typeof PROVISIONING_ERRORS)[number];
 
 /** The step a job runs next, from its finished steps, or null when every step is done. */
-export function nextStep(done: ReadonlySet<ProvisioningStepKey>): ProvisioningStepKey | null {
-  return PROVISIONING_STEPS.find((s) => !done.has(s)) ?? null;
+export function nextStep(done: ReadonlySet<ProvisioningStepKey>, kind: TenantKindName): ProvisioningStepKey | null {
+  return stepsFor(kind).find((s) => !done.has(s)) ?? null;
 }
 
 /** Each step expects the tenant in one status; anything else is a conflict, never a guess. */

@@ -115,8 +115,8 @@ const shardWarning = z.discriminatedUnion('type', [
 ]);
 
 /** Spec 0034. */
-const provisioningStepKey = z.enum(['place', 'key', 'seed', 'template', 'host', 'products', 'invite', 'done']);
-const provisioningError = z.enum(['no_shard', 'shard_unavailable', 'key_unavailable', 'invite_unreadable', 'state_conflict', 'database', 'unexpected']);
+const provisioningStepKey = z.enum(['place', 'key', 'seed', 'template', 'copy', 'people', 'records', 'host', 'products', 'invite', 'done']);
+const provisioningError = z.enum(['no_shard', 'shard_unavailable', 'key_unavailable', 'invite_unreadable', 'state_conflict', 'database', 'unexpected', 'institution_closed']);
 const provisioningView = z.strictObject({
   jobId: z.uuid(),
   tenantId: z.uuid(),
@@ -431,6 +431,27 @@ const importsPage = z.strictObject({
   page: Page,
 });
 
+const adminUsername = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9/._-]{2,39}$/, 'letters, digits and / . _ -, 3 to 40'));
+const sandboxView = z.strictObject({
+  id: z.uuid(),
+  slug: z.string(),
+  hostname: z.string().nullable(),
+  status: tenantStatus,
+  createdAt: z.iso.datetime(),
+  /** How many rows of each table the copy wrote or made up; null until it has. */
+  copied: z.record(z.string(), z.number().int()).nullable(),
+  copiedAt: z.iso.datetime().nullable(),
+  /** Counts and dates, never who (ADR-035). */
+  peopleSignedIn: z.number().int(),
+  adminSignedInAt: z.iso.datetime().nullable(),
+  otherSignedInAt: z.iso.datetime().nullable(),
+  provisioning: provisioningView,
+});
+
 export const PlatformOps = {
   activate: { body: z.strictObject({ email, code, password }), response: z.strictObject({ next: PlatformNext }) },
   login: { body: z.strictObject({ email, password }), response: z.strictObject({ next: PlatformNext }) },
@@ -534,7 +555,7 @@ export const PlatformOps = {
     }),
   },
   /** Spec 0051 Q21: every institution's imports, newest first. `q` finds the institution by name or subdomain. */
-  imports: { query: importsQuery.extend({ q: z.string().trim().min(2).max(80).optional() }), response: importsPage },
+  imports: { query: importsQuery.extend({ q: z.string().trim().min(2).max(80).optional(), sandboxes: z.enum(['true', 'false']).optional() }), response: importsPage },
   tenantImports: { query: importsQuery, response: importsPage },
   /** Spec 0033. Strict: any other parameter is a 400. The slug appears in no body, so nothing can change it. */
   tenants: {
@@ -655,16 +676,25 @@ export const PlatformOps = {
       admin: z.strictObject({
         displayName,
         email,
-        username: z
-          .string()
-          .trim()
-          .toUpperCase()
-          .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9/._-]{2,39}$/, 'letters, digits and / . _ -, 3 to 40')),
+        username: adminUsername,
       }),
     }),
     response: z.strictObject({ tenantId: z.uuid(), jobId: z.uuid() }),
   },
   provisioning: { response: provisioningView },
+  /**
+   * Spec 0051 Q4, Q16, Q19: an institution's training sandbox. Creating one asks only for its administrator: everything
+   * else is the institution's. Closing names the one being looked at, so a page left open can't close the next.
+   */
+  createSandbox: { body: z.strictObject({ admin: z.strictObject({ displayName, email, username: adminUsername }) }), response: z.strictObject({ tenantId: z.uuid(), jobId: z.uuid() }) },
+  closeSandbox: { body: z.strictObject({ sandboxId: z.uuid() }) },
+  sandbox: {
+    response: z.strictObject({
+      mayCreate: z.boolean(),
+      current: sandboxView.nullable(),
+      closed: z.array(z.strictObject({ id: z.uuid(), slug: z.string(), closedAt: z.iso.datetime().nullable(), closedBy: who.nullable(), sessionsEndedAt: z.iso.datetime().nullable(), purgedAt: z.iso.datetime().nullable() })),
+    }),
+  },
   goLive: {
     response: z.strictObject({
       status: tenantStatus,
@@ -761,6 +791,10 @@ export type PlatformSecuritySummary = z.infer<typeof PlatformOps.security.respon
 export type PlatformAccessReview = z.infer<typeof PlatformOps.accessReview.response>;
 export type PlatformCreateTenant = z.infer<typeof PlatformOps.createTenant.body>;
 export type PlatformProvisioning = z.infer<typeof PlatformOps.provisioning.response>;
+/** Spec 0051 Q4, Q16. */
+export type PlatformCreateSandbox = z.infer<typeof PlatformOps.createSandbox.body>;
+export type PlatformSandbox = z.infer<typeof sandboxView>;
+export type PlatformSandboxes = z.infer<typeof PlatformOps.sandbox.response>;
 export type PlatformGoLive = z.infer<typeof PlatformOps.goLive.response>;
 export type PlatformApproval = z.infer<typeof PlatformOps.approval.response>;
 export type PlatformApprovalRequest = z.infer<typeof PlatformOps.requestApproval.body>;

@@ -3,26 +3,11 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, Res } from '@nestjs/common';
 import { PlatformOps } from '@univarse/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
-import { ProblemError } from '../../shared/errors/problem.js';
 import { parse } from '../../shared/http/validate.js';
 import { CurrentPlatformActor, RequirePlatformPermission, requestMeta } from '../identity/access.js';
 import type { PlatformActor } from '../identity/types.js';
+import { idempotencyKey } from './idempotency-key.js';
 import { PlatformProvisioning } from './provisioning.service.js';
-
-const IdempotencyKey = z.uuid();
-
-/** Q12: required on create. A missing or malformed key is refused before anything is read. */
-function idempotencyKey(req: FastifyRequest): string {
-  const raw = req.headers['idempotency-key'];
-  const parsed = IdempotencyKey.safeParse(Array.isArray(raw) ? undefined : raw);
-  if (!parsed.success) {
-    throw Object.assign(new ProblemError(400, 'request.invalid', 'An Idempotency-Key header (a UUID) is required'), {
-      errors: [{ path: 'Idempotency-Key', code: 'required', message: 'A UUID is required' }],
-    });
-  }
-  return parsed.data;
-}
 
 @Controller('api/platform/v1/tenants')
 export class PlatformProvisioningController {

@@ -16,6 +16,8 @@ import { emailIdentity, type EmailIdentity } from '../../modules/integrations/em
 import { EMAIL_EVENT, outboxAad } from './outbox.js';
 
 const BATCH = 10;
+/** An address at a name reserved so that it can never exist (RFC 2606). */
+const UNDELIVERABLE = /\.invalid$/i;
 /** Covers a full batch at the SMTP timeout; the row locks are what make the claim exclusive (B6). */
 const TX_TIMEOUT_MS = 120_000;
 /** Tenants whose events are delivered. Suspended tenants' events wait (design decisions). */
@@ -159,7 +161,8 @@ export class OutboxWorker {
       const { replyTo, ...named } = identity;
       const signed = alert || replyTo === undefined ? named : { ...named, replyTo };
       // B6: stable Message-ID, so a re-send after a crash can be de-duplicated by the receiver.
-      await this.mailer.send({ ...mail, ...signed, messageId: `<${row.id}@${this.mailDomain}>` });
+      // Spec 0051 Q11: a training sandbox's made-up staff have addresses that can't exist (RFC 2606): nothing is sent to one.
+      if (!UNDELIVERABLE.test(mail.to)) await this.mailer.send({ ...mail, ...signed, messageId: `<${row.id}@${this.mailDomain}>` });
     } catch (err) {
       const dead = attempts >= MAX_ATTEMPTS;
       await tx.outboxEvent.update({

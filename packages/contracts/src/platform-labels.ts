@@ -44,6 +44,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = Object.free
   'platform.tenant.provisioning_failed': 'Provisioning stopped at a step',
   'platform.tenant.provisioning_resumed': 'Resumed a provisioning',
   'platform.tenant.admin_ready': "An institution's administrator finished setting up",
+  'platform.tenant.sandbox_requested': 'Asked for a training sandbox',
+  'platform.tenant.sandbox_closed': 'Closed a training sandbox',
   'platform.tenant.dpa_recorded': "Recorded an institution's data processing agreement",
   'platform.tenant.went_live': 'Took an institution live',
   'platform.tenant.suspended': 'Suspended an institution',

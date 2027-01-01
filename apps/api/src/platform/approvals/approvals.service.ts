@@ -281,6 +281,8 @@ export class PlatformApprovals {
       if (!t) throw notFound();
       if (t.status !== 'ARCHIVED' || isDrillSlug(t.slug)) throw new ProblemError(409, 'tenant.not_purgeable', 'Not purgeable');
       if (t.purge) throw new ProblemError(409, 'approval.not_applicable', 'Nothing would change');
+      // Spec 0051 Q19: its training sandboxes first.
+      if (t.sandboxes.length > 0) throw new ProblemError(409, 'tenant.sandbox_remains', 'Its training sandbox is purged first');
       if (await this.standingAuthorisation(tx, t.id, new Date())) throw new ProblemError(409, 'approval.not_applicable', 'Nothing would change');
     },
     'staff.make_owner': async (tx, payload, actor) => {
@@ -326,7 +328,7 @@ export class PlatformApprovals {
   /** The institution a purge payload names, only if its id and slug agree (the shown hash names it by both, T36). */
   private async purgeTarget(tx: PlatformTx, payload: Readonly<Record<string, unknown>>) {
     const id = typeof payload.tenantId === 'string' ? payload.tenantId : '';
-    const t = await tx.tenant.findUnique({ where: { id }, select: { id: true, slug: true, status: true, purge: { select: { id: true } } } });
+    const t = await tx.tenant.findUnique({ where: { id }, select: { id: true, slug: true, status: true, purge: { select: { id: true } }, sandboxes: { where: { status: { not: 'PURGED' } }, select: { id: true }, take: 1 } } });
     return t && t.slug === payload.slug ? t : null;
   }
 

@@ -116,7 +116,8 @@ export class PlatformInboxView {
   /** Provisionings stopped at a step (spec 0034 Q8): they wait for someone to resume them. */
   private async failedProvisioning(): Promise<PlatformInboxItem[]> {
     const jobs = await this.db.provisioningJob.findMany({
-      where: { status: 'FAILED' },
+      // Spec 0051: a sandbox closed before it was finished waits for nobody.
+      where: { status: 'FAILED', tenant: { status: { notIn: ['ARCHIVED', 'PURGED'] } } },
       orderBy: { updatedAt: 'asc' },
       select: { errorStep: true, errorCode: true, updatedAt: true, tenant: { select: { id: true, slug: true, shortName: true } } },
     });
@@ -154,7 +155,7 @@ export class PlatformInboxView {
     const rows = await this.db.platformNotice.findMany({
       where: { kind: 'MAINTENANCE', status: 'PUBLISHED', startsAt: { gt: now, lte: new Date(now.getTime() + MAINTENANCE_SOON_MS) } },
       orderBy: { startsAt: 'asc' },
-      select: { id: true, title: true, startsAt: true, _count: { select: { deliveries: true } } },
+      select: { id: true, title: true, startsAt: true, _count: { select: { deliveries: { where: { tenant: { kind: 'INSTITUTION' } } } } } },
     });
     return rows
       .filter((r): r is typeof r & { startsAt: Date } => r.startsAt !== null)
@@ -199,7 +200,7 @@ export class PlatformInboxView {
    */
   private async shardItems(): Promise<PlatformInboxItem[]> {
     const [down, ready] = await Promise.all([
-      this.db.shard.findMany({ where: { status: 'MAINTENANCE' }, orderBy: { statusChangedAt: 'asc' }, select: { id: true, name: true, statusChangedAt: true, _count: { select: { tenants: { where: { status: { not: 'PURGED' } } } } } } }),
+      this.db.shard.findMany({ where: { status: 'MAINTENANCE' }, orderBy: { statusChangedAt: 'asc' }, select: { id: true, name: true, statusChangedAt: true, _count: { select: { tenants: { where: { status: { not: 'PURGED' }, kind: 'INSTITUTION' } } } } } }),
       this.db.shard.count({ where: { kind: 'DEDICATED', status: 'READY' } }),
     ]);
     const runs = down.length ? await this.shards.lastRuns() : new Map<string, never>();

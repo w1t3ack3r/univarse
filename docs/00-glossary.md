@@ -70,7 +70,8 @@ Shared vocabulary for code, UI and docs. **Use these exact terms in code identif
 
 | Term | Meaning |
 |------|---------|
-| **Tenant** | One institution on the platform. Everything tenant-owned carries `tenant_id` |
+| **Tenant** | One institution on the platform, or its training sandbox. Everything tenant-owned carries `tenant_id` |
+| **Training sandbox** | A practice copy of one institution: its configuration in a tenant of its own (`kind = SANDBOX`), with made-up staff. It follows its institution, and is never counted as a customer ([spec 0051](specs/0051-training-sandbox-and-import-monitor.md), ADR-044) |
 | **Platform / control plane** | Cross-tenant layer: tenant registry, provisioning, billing, platform staff. Lives in the `platform` database |
 | **Pool / pooled tenant** | Tenant whose data lives in a shared tenant database, isolated by RLS |
 | **Silo / dedicated tenant** | Tenant with its own database (same schema). Premium/regulatory tier |

@@ -7,6 +7,7 @@ import type { PlatformClient } from '@univarse/db';
 import { daysLeft, testClockArchiveProblem, type TestClockProblem } from '@univarse/domain';
 import { AuditWriter } from '../../shared/audit/audit-writer.js';
 import { PLATFORM_DB, ShardRegistry } from '../../shared/db/db.module.js';
+import { closeWithInstitution } from '../sandbox/sandbox-closing.js';
 
 /** Q-D2: what the test clock did, or why it refused. */
 export type TestClockOutcome =
@@ -33,6 +34,8 @@ export class OffboardingArchive {
         tenantId: o.tenantId,
         metadata: { offboardingId: o.id, endedAt: o.endsAt.toISOString(), daysLeft: daysLeft(o.endsAt, now), ...(testClock ? { testClock: true } : {}) },
       });
+      // Spec 0051 Q17: its training sandbox closes with it.
+      await closeWithInstitution(tx, o.tenantId, now);
     });
   }
 

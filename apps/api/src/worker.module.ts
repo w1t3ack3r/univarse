@@ -62,6 +62,10 @@ import { StaffAuthority } from './modules/staff/authority.js';
 import { StaffDirectory } from './modules/staff/directory.js';
 import { StaffImporter } from './modules/staff/staff.importer.js';
 import { StaffService } from './modules/staff/staff.service.js';
+import { StageHolderDirectory } from './modules/curriculum/stage-holders.js';
+import { SandboxClosing } from './modules/sandbox/sandbox-closing.js';
+import { SandboxCopy } from './modules/sandbox/sandbox-copy.js';
+import { SandboxPeople } from './modules/sandbox/sandbox-people.js';
 import { ProvisioningQueue } from './modules/provisioning/provisioning-queue.js';
 import { PROVISIONING_OPEN_KEYS, ProvisioningRunner, TENANT_KEYS } from './modules/provisioning/provisioning-runner.js';
 
@@ -153,6 +157,10 @@ export class WorkerModule {
         NoticeFanOut,
         // Spec 0038 Q4, Q5: offboarding's warnings, the archive and its session ending.
         OffboardingArchive,
+        // Spec 0051 Q17: a closed training sandbox's sessions. It may have to make a key (one that failed before its own
+        // was made), so the provider is here whether or not this worker provisions.
+        { provide: TENANT_KEYS, useFactory: () => overrides.tenantKeys ?? keyProviderFrom(config) },
+        SandboxClosing,
         OffboardingPass,
         // Spec 0038 Q7, Q8: the exports: mirrored, queued, built (one at a time) and expired.
         ExportMirror,
@@ -218,8 +226,11 @@ function provisioningProviders(config: AppConfig, overrides: WorkerOverrides) {
   if (!inviteKeys) return [];
   return [
     { provide: PROVISIONING_OPEN_KEYS, useValue: inviteKeys },
-    { provide: TENANT_KEYS, useFactory: () => overrides.tenantKeys ?? keyProviderFrom(config) },
     { provide: 'PROVISIONING_RETRY_DELAYS', useValue: overrides.provisioningRetryDelays ?? [500, 2_000] },
+    // Spec 0051: a training sandbox's copy and its made-up staff.
+    StageHolderDirectory,
+    SandboxCopy,
+    SandboxPeople,
     ProvisioningRunner,
     ProvisioningQueue,
   ];

@@ -798,6 +798,7 @@ Alternatives considered: option — why not.
 **Consequences:**
 - Each new tenant table or column has to be classified for the copy, as it already is for the export.
 - A sandbox takes one of its pool's places.
+- The console's actions on an institution (suspending, its departure, going live, its agreement, its record) refuse a sandbox: it follows its institution.
 - Lists, totals, notices and billing have to leave sandboxes out.
 
 **Alternatives considered:**

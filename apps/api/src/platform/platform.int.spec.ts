@@ -169,6 +169,8 @@ describe('[P5] the console role, in the database', () => {
         tenant_onboarding: 'S',
         tenant_product: 'SIU',
         tenant_regulatory_profile: 'SIU',
+        // Spec 0051: it starts a sandbox's record (its id only) and closes it; the rest is the worker's.
+        tenant_sandbox: 'SU',
       });
       // Spec 0034 Q-A2, Q7: a new institution can only start REQUESTED, and the sealed invite is never read back.
       for (const [table, column, privilege, expected] of [
@@ -191,6 +193,15 @@ describe('[P5] the console role, in the database', () => {
         ['platform_notice', 'published_at', 'INSERT', false],
         ['platform_notice_delivery', 'tenant_id', 'UPDATE', false],
         ['platform_notice_delivery', 'withdrawn_at', 'UPDATE', true],
+        // Spec 0051 Q2: a tenant's kind is set with its row and never after; what was copied is the worker's to record.
+        ['tenant', 'kind', 'INSERT', true],
+        ['tenant', 'kind', 'UPDATE', false],
+        ['tenant', 'sandbox_of', 'UPDATE', false],
+        ['tenant_sandbox', 'tenant_id', 'INSERT', true],
+        ['tenant_sandbox', 'closed_at', 'INSERT', false],
+        ['tenant_sandbox', 'closed_at', 'UPDATE', true],
+        ['tenant_sandbox', 'copied', 'UPDATE', false],
+        ['tenant_sandbox', 'sessions_ended_at', 'UPDATE', false],
       ] as const) {
         const [row] = await db.$queryRawUnsafe<{ ok: boolean }[]>(`SELECT has_column_privilege(current_user, '${table}', '${column}', '${privilege}') AS ok`);
         expect([table, column, privilege, row?.ok]).toEqual([table, column, privilege, expected]);
@@ -199,7 +210,7 @@ describe('[P5] the console role, in the database', () => {
       const tenantColumns = await db.$queryRaw<{ column_name: string }[]>`
         SELECT column_name FROM information_schema.columns
          WHERE table_name = 'tenant' AND has_column_privilege(current_user, 'tenant', column_name, 'SELECT') ORDER BY column_name`;
-      expect(tenantColumns.map((c) => c.column_name)).toEqual(['created_at', 'id', 'legal_name', 'offboarding_started_at', 'ownership', 'purge_after', 'purge_certificate_sha256', 'purged_at', 'release_ring', 'shard_id', 'short_name', 'slug', 'status', 'storage_limit_bytes', 'suspended_reason', 'template', 'tier', 'type', 'updated_at', 'version']);
+      expect(tenantColumns.map((c) => c.column_name)).toEqual(['created_at', 'id', 'kind', 'legal_name', 'offboarding_started_at', 'ownership', 'purge_after', 'purge_certificate_sha256', 'purged_at', 'release_ring', 'sandbox_of', 'shard_id', 'short_name', 'slug', 'status', 'storage_limit_bytes', 'suspended_reason', 'template', 'tier', 'type', 'updated_at', 'version']);
       for (const [table, column] of [['shard', 'secret_ref'], ['tenant_domain', 'verification_token'], ['tenant_data_key', 'wrapped_dek']] as const) {
         const [row] = await db.$queryRawUnsafe<{ ok: boolean }[]>(`SELECT has_column_privilege(current_user, '${table}', '${column}', 'SELECT') AS ok`);
         expect([table, column, row?.ok]).toEqual([table, column, false]);

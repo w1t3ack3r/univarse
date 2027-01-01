@@ -18,12 +18,14 @@ import {
   soloPurgeAllowed,
   windowEnd,
   type OffboardingReason,
+  type TenantKindName,
   type TenantStatusName,
 } from '@univarse/domain';
 import { ProblemError } from '../../shared/errors/problem.js';
 import { platformAudit } from '../identity/audit.js';
 import type { PlatformActor, PlatformTx, RequestMeta } from '../identity/types.js';
 import { CONSOLE_DB } from '../platform-config.js';
+import { institutionOnly } from '../sandboxes/sandbox-guard.js';
 
 const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -210,10 +212,11 @@ export class TenantOffboarding {
     return tx.platformTenantOffboarding.findFirst({ where: { tenantId, cancelledAt: null }, select: { id: true, endsAt: true, previousStatus: true, extendedAt: true } });
   }
 
-  /** Locks the institution's row, so a start, a cancel, a suspension or the worker's archive can't cross. */
+  /** Locks the institution's row (never a sandbox's: it follows its institution, spec 0051 Q17), so a start, a cancel, a suspension or the worker's archive can't cross. */
   private async lock(tx: PlatformTx, tenantId: string): Promise<TenantStatusName> {
-    const [row] = await tx.$queryRaw<{ status: TenantStatusName }[]>`SELECT status::text AS status FROM tenant WHERE id = ${tenantId}::uuid FOR UPDATE`;
+    const [row] = await tx.$queryRaw<{ status: TenantStatusName; kind: TenantKindName }[]>`SELECT status::text AS status, kind::text AS kind FROM tenant WHERE id = ${tenantId}::uuid FOR UPDATE`;
     if (!row) throw notFound();
+    institutionOnly(row);
     return row.status;
   }
 }

@@ -79,7 +79,7 @@ export class ProfileAssigner {
    * staff groups (spec 0044 Q2).
    */
   async snapshot(tx: TenantTx, tenantId: string, t: InstitutionTemplate, open: OpenAssignment): Promise<boolean> {
-    const { created, contentHash } = await recordProfileSnapshot(tx, tenantId, { template: t.id, templateVersion: t.version, canonical: open.canonical, source: open.source });
+    const created = await this.record(tx, tenantId, t, open);
     await projectUnitTypes(tx, tenantId, t.profile.unitTypes);
     // Spec 0044 Q2: and its staff catalogues, offices and governance bodies, each group only if it has none of it.
     await projectStaff(tx, tenantId, staffProjection(t.profile));
@@ -89,6 +89,12 @@ export class ProfileAssigner {
     await projectApprovalChain(tx, tenantId, approvalChainProjection(t.profile));
     // Spec 0049 Q8: and its period and window types.
     await projectCalendar(tx, tenantId, calendarProjection(t.profile));
+    return created;
+  }
+
+  /** The snapshot and its audit alone: a training sandbox's lists are its institution's, not the profile's (spec 0051 Q6). */
+  async record(tx: TenantTx, tenantId: string, t: InstitutionTemplate, open: OpenAssignment): Promise<boolean> {
+    const { created, contentHash } = await recordProfileSnapshot(tx, tenantId, { template: t.id, templateVersion: t.version, canonical: open.canonical, source: open.source });
     if (created) {
       await this.audit.write(tx, tenantId, {
         actorType: 'SYSTEM',

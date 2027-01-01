@@ -15,6 +15,7 @@ import { literal } from '../../shared/http/search.js';
 import { platformAudit, type PlatformAuditInput } from '../identity/audit.js';
 import type { PlatformActor, PlatformTx, RequestMeta } from '../identity/types.js';
 import { CONSOLE_DB } from '../platform-config.js';
+import { institutionOnly } from '../sandboxes/sandbox-guard.js';
 
 type ListQuery = z.infer<typeof PlatformOps.tenants.query>;
 type ListResponse = z.infer<typeof PlatformOps.tenants.response>;
@@ -57,7 +58,7 @@ export class TenantRegistry {
     return platformAudit(tx, { actorId: actor.userId, tenantId, action, metadata }, meta);
   }
 
-  /** Q2, Q8: by legal name, then id; a page at a time. */
+  /** Q2, Q8: by legal name, then id; a page at a time. Institutions only: a sandbox is on its institution's page (spec 0051 Q16). */
   async list(q: ListQuery): Promise<ListResponse> {
     const limit = q.limit ?? DEFAULT_PAGE_LIMIT;
     let after: { id: string; legalName: string } | null = null;
@@ -69,6 +70,7 @@ export class TenantRegistry {
     const term = q.q ? literal(q.q) : null;
     const rows = await this.db.tenant.findMany({
       where: {
+        kind: 'INSTITUTION',
         ...(q.status ? { status: q.status } : {}),
         ...(q.type ? { type: q.type } : {}),
         AND: [
@@ -162,10 +164,11 @@ export class TenantRegistry {
     };
   }
 
-  /** The tenant, locked for this change, or 404. An archived or purged one takes no change at all. */
+  /** The tenant, locked for this change, or 404. An archived or purged one takes no change at all, nor does a sandbox. */
   private async writable(tx: PlatformTx, id: string) {
-    const t = await tx.tenant.findUnique({ where: { id }, select: { id: true, slug: true, status: true, version: true, legalName: true, shortName: true, ownership: true, type: true } });
+    const t = await tx.tenant.findUnique({ where: { id }, select: { id: true, slug: true, status: true, kind: true, version: true, legalName: true, shortName: true, ownership: true, type: true } });
     if (!t) throw notFound();
+    institutionOnly(t);
     if (!registryWritable(t.status)) throw closed();
     return t;
   }

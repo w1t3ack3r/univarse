@@ -83,7 +83,7 @@ In this PR: [18](../18-roadmap.md). In the implementation PRs: [03](../03-domain
 - **Custom domains** (A10, the hosting decision) and **dedicated shards**.
 - **Plans** driving entitlements (S10); products are chosen by hand here.
 - **Grading schemes, session structure and carry-over rules as settings** (Academics, Phase 3; Q6).
-- **The training sandbox** (E17, Phase 2).
+- **The training sandbox** (E17, Phase 2). Built in [spec 0051](0051-training-sandbox-and-import-monitor.md): the same job and queue, with the steps `copy`, `people` and `records` in place of `template`, ending at `ACTIVE`.
 - **The NDPA registers** beyond the DPA record (S11).
 
 ## PR A: what was built

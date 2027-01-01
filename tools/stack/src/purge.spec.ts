@@ -9,7 +9,7 @@ const NOW = new Date('2026-12-01T10:00:00Z');
 const TENANT = '0196f3a2-1b2c-7d3e-8f40-123456789abc';
 
 /** A purge job that keeps its steps' state, as the real one does on its row; `calls` is every command run, in order. */
-function world(over: { solo?: boolean; refuse?: string; keysOp?: string | null; failAt?: string; committed?: string | null; destroy?: Result } = {}) {
+function world(over: { solo?: boolean; sandbox?: boolean; refuse?: string; keysOp?: string | null; failAt?: string; committed?: string | null; destroy?: Result } = {}) {
   const state: Record<string, string | null> = { keys: over.keysOp ?? null, rows: null, objects: null, platform: null, certificate: null };
   const calls: string[] = [];
   const written: { name: string; json: string; text: string }[] = [];
@@ -18,7 +18,7 @@ function world(over: { solo?: boolean; refuse?: string; keysOp?: string | null; 
   const run = (json: Record<string, unknown>, status = 0): JobRun => ({ status, json, error: '' });
   const facts = () => ({
     institution: { id: TENANT, slug: 'old-poly', legalName: 'Old Polytechnic', type: 'POLYTECHNIC', status: state.platform ? 'PURGED' : 'ARCHIVED' },
-    authority: over.solo ? { solo: true, reason: 'The only owner, before a second member joins' } : { solo: false, approvalId: 'a1', askedBy: 'Ada', approvedBy: 'Bola', approvedAt: '2026-11-30T09:00:00.000Z' },
+    authority: over.solo ? { solo: true, sandbox: over.sandbox === true, reason: 'The only owner, before a second member joins' } : { solo: false, approvalId: 'a1', askedBy: 'Ada', approvedBy: 'Bola', approvedAt: '2026-11-30T09:00:00.000Z' },
     startedAt: '2026-12-01T09:00:00.000Z',
     keys: { op: state.keys, destroyedAt: state.keys ? '2026-12-01T09:01:00.000Z' : null },
     rows: { deletedAt: state.rows, perTable: state.rows ? { user_account: 3, audit_event: 5 } : null },
@@ -134,6 +134,13 @@ describe('pnpm stack:purge (spec 0038 Q10, Q-C3)', () => {
     await purge(w.deps, { slug: 'old-poly', solo: true, reason: 'The only owner, before a second member joins' });
     expect(calls[0]).toEqual(['check', 'old-poly', '--solo', '--reason', 'The only owner, before a second member joins']);
     expect(w.written[0]?.text).toMatch(/one person \(solo\), because no second person could approve it/);
+  });
+
+  it('spec 0051 Q19: a training sandbox’s certificate says that’s what it was, and keeps the reason', async () => {
+    const w = world({ solo: true, sandbox: true });
+    await purge(w.deps, { slug: 'old-poly', solo: true, reason: 'The only owner, before a second member joins' });
+    expect(w.written[0]?.text).toMatch(/one person \(solo\), because it was a training sandbox: .*with made-up staff\. Reason: The only owner/);
+    expect(w.written[0]?.text).not.toContain('no second person');
   });
 
   it('parses its arguments: a reason belongs to a solo purge only', () => {

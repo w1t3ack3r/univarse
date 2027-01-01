@@ -33,7 +33,8 @@ export class ProfilePass {
   /** One pass. Returns how many it assigned and how many failed (counts only: never a name). */
   async pass(): Promise<{ assigned: number; failed: number }> {
     const due = await this.platform.tenant.findMany({
-      where: { status: { in: [...PROFILE_PASS_STATUSES] }, ...ON_SERVABLE_SHARD, profileAssignments: { none: { status: 'ASSIGNED' } } },
+      // Spec 0051 Q6: a sandbox's comes with its copy.
+      where: { kind: 'INSTITUTION', status: { in: [...PROFILE_PASS_STATUSES] }, ...ON_SERVABLE_SHARD, profileAssignments: { none: { status: 'ASSIGNED' } } },
       select: { id: true, shardId: true, type: true, template: true },
       orderBy: { id: 'asc' },
     });

@@ -8,12 +8,12 @@ import { ALWAYS_ON, isProduct, type PlatformCreateTenant, type PlatformGoLive, t
 import { sealInvite, type KeyProvider } from '@univarse/crypto';
 import type { PlatformClient } from '@univarse/db';
 import {
-  choosePool,
   goLiveChecklist,
   maskEmail,
-  PROVISIONING_STEPS,
   registryWritable,
+  sandboxOpen,
   slugProblem,
+  stepsFor,
   TEMPLATES,
   templateRef,
   type ProvisioningErrorCode,
@@ -23,41 +23,16 @@ import { ProblemError } from '../../shared/errors/problem.js';
 import { platformAudit } from '../identity/audit.js';
 import type { PlatformActor, PlatformTx, RequestMeta } from '../identity/types.js';
 import { CONSOLE_DB } from '../platform-config.js';
+import { institutionOnly } from '../sandboxes/sandbox-guard.js';
+import { keyReused } from './idempotency-key.js';
+import { noPoolRoom, pickPool, placementOn, provisioningUnavailable, uniqueOn } from './placement.js';
 
 export const PROVISIONING_KEYS = Symbol('PROVISIONING_KEYS');
 
 const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
-const unavailable = () => new ProblemError(503, 'provisioning.unavailable', 'Provisioning is not set up');
-const noPoolRoom = () => new ProblemError(409, 'provisioning.no_pool_room', 'Every pool is full: add one before provisioning');
 const noReadyShard = () => new ProblemError(409, 'provisioning.no_ready_shard', 'No dedicated database is ready: run pnpm stack:shards ready');
 const invalid = (code: string, path: string, message: string) =>
   Object.assign(new ProblemError(422, code, message), { errors: [{ path, code: code.split('.')[1] ?? code, message }] });
-
-const errorText = (err: unknown) => {
-  const e = err as { meta?: { message?: string }; message?: string };
-  return `${e.meta?.message ?? ''} ${e.message ?? ''}`;
-};
-
-/** Spec 0039 Q7: the placement trigger's refusal (its fixed prefix, never a value), or null. */
-function placementOn(err: unknown): 'full' | 'not_open' | null {
-  const text = errorText(err);
-  if (text.includes('tenant_shard_full')) return 'full';
-  if (text.includes('tenant_shard_not_open')) return 'not_open';
-  return null;
-}
-
-/**
- * Which unique constraint a failed insert hit, by name. The inserts are raw (step 0's named columns), so Postgres's
- * 23505 arrives inside Prisma's raw-query error; its constraint's name is in the message, never a value.
- */
-function uniqueOn(err: unknown): 'slug' | 'idempotency' | null {
-  const e = err as { code?: string; meta?: { code?: string } };
-  const text = errorText(err);
-  if (e.code !== 'P2010' && e.code !== 'P2002' && e.meta?.code !== '23505') return null;
-  if (text.includes('tenant_slug_key')) return 'slug';
-  if (text.includes('provisioning_job_requested_by_idempotency_key_key')) return 'idempotency';
-  return null;
-}
 
 @Injectable()
 export class PlatformProvisioning {
@@ -70,7 +45,7 @@ export class PlatformProvisioning {
   async create(actor: PlatformActor, idempotencyKey: string, body: PlatformCreateTenant, meta: RequestMeta): Promise<{ tenantId: string; jobId: string; replayed: boolean }> {
     const replay = await this.replay(actor.userId, idempotencyKey);
     if (replay) return { ...replay, replayed: true };
-    if (!this.keys) throw unavailable();
+    if (!this.keys) throw provisioningUnavailable();
 
     const problem = slugProblem(body.slug);
     if (problem === 'format') throw invalid('tenant.slug_invalid', 'slug', 'Not a valid subdomain');
@@ -82,7 +57,7 @@ export class PlatformProvisioning {
 
     // Spec 0039 Q7: a pooled institution's pool is chosen here, under its capacity; a dedicated one claims its database
     // inside the transaction below. Either way the worker's first step checks the shard answers before writing to it.
-    const poolId = body.level === 'POOLED' ? await this.choosePool() : null;
+    const poolId = body.level === 'POOLED' ? await pickPool(this.db) : null;
 
     const tenantId = randomUUID();
     // Sealed before the transaction: a Vault call never holds a database transaction open.
@@ -121,7 +96,7 @@ export class PlatformProvisioning {
       // refusal stays an error.
       const placement = body.level === 'POOLED' ? placementOn(err) : null;
       if (placement === 'full') throw noPoolRoom();
-      if (placement === 'not_open') throw new ProblemError(503, 'provisioning.unavailable', 'No active shard');
+      if (placement === 'not_open') throw provisioningUnavailable('No active shard');
       const on = uniqueOn(err);
       if (on === 'slug') throw new ProblemError(409, 'tenant.slug_taken', 'That subdomain is taken');
       if (on === 'idempotency') {
@@ -130,17 +105,6 @@ export class PlatformProvisioning {
       }
       throw err;
     }
-  }
-
-  /** Spec 0039 Q7: the active pool with the fewest institutions not purged, under its capacity. */
-  private async choosePool(): Promise<string> {
-    const pools = await this.db.shard.findMany({ where: { kind: 'POOL', status: 'ACTIVE' }, select: { id: true, capacity: true } });
-    if (pools.length === 0) throw new ProblemError(503, 'provisioning.unavailable', 'No active shard');
-    const counts = await this.db.tenant.groupBy({ by: ['shardId'], where: { shardId: { in: pools.map((p) => p.id) }, status: { not: 'PURGED' } }, _count: { _all: true } });
-    const held = new Map(counts.map((c) => [c.shardId, c._count._all]));
-    const id = choosePool(pools.map((p) => ({ id: p.id, capacity: p.capacity, held: held.get(p.id) ?? 0 })));
-    if (!id) throw noPoolRoom();
-    return id;
   }
 
   /**
@@ -154,8 +118,11 @@ export class PlatformProvisioning {
   }
 
   private async replay(requestedBy: string, idempotencyKey: string) {
-    const job = await this.db.provisioningJob.findUnique({ where: { requestedBy_idempotencyKey: { requestedBy, idempotencyKey } }, select: { id: true, tenantId: true } });
-    return job ? { tenantId: job.tenantId, jobId: job.id } : null;
+    const job = await this.db.provisioningJob.findUnique({ where: { requestedBy_idempotencyKey: { requestedBy, idempotencyKey } }, select: { id: true, tenantId: true, tenant: { select: { kind: true } } } });
+    if (!job) return null;
+    // Spec 0051: the same keys serve a training sandbox's making. One used there never answers here as an institution.
+    if (job.tenant.kind !== 'INSTITUTION') throw keyReused();
+    return { tenantId: job.tenantId, jobId: job.id };
   }
 
   /** Q13: every step, in order; one not yet reached is PENDING. */
@@ -173,6 +140,7 @@ export class PlatformProvisioning {
         errorCode: true,
         createdAt: true,
         finishedAt: true,
+        tenant: { select: { kind: true } },
         steps: { select: { step: true, status: true, attempts: true, errorCode: true, startedAt: true, finishedAt: true } },
       },
     });
@@ -184,7 +152,7 @@ export class PlatformProvisioning {
       template: `${job.template}@${String(job.templateVersion)}`,
       status: job.status,
       invite: job.inviteMasked,
-      steps: PROVISIONING_STEPS.map((step) => {
+      steps: stepsFor(job.tenant.kind).map((step) => {
         const r = rows.get(step);
         return {
           step,
@@ -204,8 +172,10 @@ export class PlatformProvisioning {
   /** Q8: a failed job goes back to the queue; the worker starts at the failed step. */
   async resume(actor: PlatformActor, tenantId: string, meta: RequestMeta): Promise<void> {
     await this.db.$transaction(async (tx) => {
-      const job = await tx.provisioningJob.findUnique({ where: { tenantId }, select: { id: true, status: true, version: true, errorStep: true, errorCode: true } });
+      const job = await tx.provisioningJob.findUnique({ where: { tenantId }, select: { id: true, status: true, version: true, errorStep: true, errorCode: true, tenant: { select: { status: true } } } });
       if (!job) throw notFound();
+      // Spec 0051 Q19: a sandbox closed before it was finished stays closed.
+      if (!sandboxOpen(job.tenant.status)) throw new ProblemError(409, 'tenant.closed', 'Closed');
       if (job.status !== 'FAILED') throw new ProblemError(409, 'provisioning.not_failed', 'Not failed');
       const n = await tx.provisioningJob.updateMany({
         where: { id: job.id, status: 'FAILED', version: job.version },
@@ -225,6 +195,7 @@ export class PlatformProvisioning {
       where: { id: tenantId },
       select: {
         status: true,
+        kind: true,
         products: { where: { entitled: true }, select: { product: true } },
         branding: { select: { primaryColor: true } },
         regulatoryProfile: { select: { state: true, operatingStatus: true } },
@@ -233,6 +204,7 @@ export class PlatformProvisioning {
       },
     });
     if (!t) throw notFound();
+    institutionOnly(t);
     const checklist = goLiveChecklist({
       status: t.status,
       adminReadyAt: t.onboarding?.adminReadyAt ?? null,
@@ -262,8 +234,9 @@ export class PlatformProvisioning {
   async recordDpa(actor: PlatformActor, tenantId: string, body: { dpaVersion: string; signedOn: string; reference: string }, meta: RequestMeta, now = new Date()): Promise<void> {
     if (body.signedOn > now.toISOString().slice(0, 10)) throw invalid('tenant.dpa_date', 'signedOn', 'In the future');
     await this.db.$transaction(async (tx) => {
-      const t = await tx.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
+      const t = await tx.tenant.findUnique({ where: { id: tenantId }, select: { status: true, kind: true } });
       if (!t) throw notFound();
+      institutionOnly(t);
       if (!registryWritable(t.status)) throw new ProblemError(409, 'tenant.closed', 'Archived');
       const before = await tx.tenantDpa.findUnique({ where: { tenantId }, select: { dpaVersion: true, signedOn: true, reference: true } });
       const data = { dpaVersion: body.dpaVersion, signedOn: new Date(`${body.signedOn}T00:00:00Z`), reference: body.reference, recordedBy: actor.userId, recordedAt: now };
