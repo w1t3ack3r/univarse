@@ -779,3 +779,28 @@ Alternatives considered: option — why not.
 - **Showing a secret's last four characters:** useful for comparison, but it's part of the secret, and the phase's exit says none comes back.
 - **Keeping gateway settings in Bursary:** Admissions takes payments too, and secrets would end up in two places.
 - **Trusting the fixed value because it arrives over TLS:** TLS protects the message on its way to us; it doesn't show who sent it.
+
+## ADR-044 — A training sandbox is a tenant of its own, with a kind that never changes
+**Status:** Accepted (2027-01-01), the owner's decision with [spec 0051](specs/0051-training-sandbox-and-import-monitor.md). Builds on invariant 1 (tenant isolation) and refines [spec 0025](specs/0025-phase-1-control-plane.md) A7 (two people for destructive actions).
+
+**Context:**
+- Staff need to practise work that can't be undone on the real institution: publishing a curriculum, rolling a session over, a large import.
+- The practice place has to look like their institution, and must never hold its people or secrets.
+- Nothing today reads one institution in order to write another, and nothing marks an institution as not real.
+
+**Decision:**
+- **A sandbox is a tenant** with `kind = SANDBOX` and `sandbox_of`, both set when it's created and fixed by a trigger. It has its own key, rows and address, so row-level security already separates it.
+- **One worker file copies the configuration,** in two separate transactions: a read under the institution's context, then a write under the sandbox's. No transaction sees both. A test allows no other file to do it.
+- **Every table and column is classified** as copied, remapped, made up or left out. An unclassified one fails the build.
+- **No database rule is relaxed for a sandbox.** Copied curricula and sessions go through their real steps.
+- **One person may close and purge a sandbox.** Every other purge still needs two.
+
+**Consequences:**
+- Each new tenant table or column has to be classified for the copy, as it already is for the export.
+- A sandbox takes one of its pool's places.
+- Lists, totals, notices and billing have to leave sandboxes out.
+
+**Alternatives considered:**
+- **A "practice mode" inside the real institution:** every query would have to remember it, and one that forgot would mix practice with real records.
+- **Restoring a backup under another name:** it's a copy of real people's data, which spec 0025 E17 rules out.
+- **One shared demonstration institution:** simpler, but nobody would recognise their own structure, and institutions would see each other's practice.
