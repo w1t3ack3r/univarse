@@ -160,15 +160,19 @@ A is separate from the sandbox, so it can go first. **B isn't released without C
 
 ## PR A, as built
 
-What the code settled, beside Q21 to Q24:
+What the code settled, beside Q21 to Q24. A3 goes past Q23's words.
 
-- **Paused, not stuck.** The worker doesn't touch an institution that's suspended or closed, or whose database is in maintenance. Its unfinished imports show as "Paused" in their own group, and never as needing attention. The console and the worker read the same list of states.
-- **An ended import last changed when it ended.** The clean-up after the retention touches its row months later; that doesn't bring an old failure back.
-- **A stuck import stays in the inbox until it moves,** even past 7 days: leaving by its age would look like someone had dealt with it. Failures leave after 7 days, as Q23 says. The Imports page keeps every failure under "Needs attention".
-- **Only a listed code is copied** (`IMPORT_FAILURES` in `@univarse/contracts`, held by a test to what the importers write). Anything else in that field becomes "it failed", and the table's own check refuses a text that isn't shaped like a code.
-- **Newest first, by when the import started.** That never changes, so a page can't repeat or skip an import that moves meanwhile.
-- **The copy is the worker's.** If the worker is down, working imports show as stuck after 10 minutes, which is right; a change the institution makes meanwhile isn't shown until it's back.
-- **Sandboxes:** "hidden unless asked for" (Q21) comes with PR B, which brings their kind.
+| # | Decision | Why |
+| --- | --- | --- |
+| A1 | **Paused, not stuck:** an unfinished import at an institution that's suspended or closed, or whose database is in maintenance, shows as "Paused" and never as needing attention. | The worker doesn't touch those institutions, so nothing is wrong. Both read one list of states. |
+| A2 | **An ended import last moved when it ended.** | The clean-up after the retention touches its row months later, and would bring an old failure back. |
+| A3 | **A stuck import stays in the inbox until it moves,** even past 7 days. Failures leave after 7 days, as Q23 says. | Leaving by its age would look like someone had dealt with it. |
+| A4 | **Only a listed code is copied** (`IMPORT_FAILURES` in `@univarse/contracts`, held by a test to what the importers write). Anything else becomes "it failed", and the table's own check refuses a text that isn't shaped like a code. | A file's name or a value that reached that field by mistake stops there. |
+| A5 | **Newest first, by when the import started.** | That never changes, so a page can't repeat or skip an import that moves meanwhile. |
+| A6 | **One inbox item for each import,** for everyone with `platform.tenant.read` (every role has it). The Imports page keeps every failure under "Needs attention", with no time limit. | Nothing in the console marks a failure as dealt with; the institution starts it again. |
+| A7 | **The console shows the worker's copy.** While the worker is down, working imports show as stuck after 10 minutes, and a change the institution makes isn't shown until it's back. | The console holds no tenant credential (A2 of spec 0025). |
+| A8 | **Failures copied before this release** say their reason wasn't recorded, unless the worker copies them again. | The old copy never held it. |
+| A9 | **"Hidden unless asked for" (Q21), for sandboxes,** comes with PR B. | PR B brings their kind. |
 
 ## Not in S8
 
