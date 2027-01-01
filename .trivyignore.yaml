@@ -9,8 +9,8 @@ vulnerabilities:
   - id: CVE-2026-146838
     purls:
       - pkg:deb/debian/libc6@2.41-12%2Bdeb13u6?arch=amd64&distro=debian-13.8
-    statement: "Not reachable in the pgbouncer image (verified 2026-12-22). The flaw is a buffer overflow in glibc's character conversion routines (iconv and its gconv modules), so a process must convert attacker-supplied text between character sets. Of all the ELFs in the image, only libc.so.6 itself contains iconv, iconv_open or the gconv loader; pgbouncer references only nl_langinfo, and libssl, libcrypto, libevent, libz and libzstd reference none of them. PgBouncer passes client_encoding through to PostgreSQL and converts no text itself, and the image runs in the C locale. Debian 13 has no fixed libc6 yet (the base carries 2.41-12+deb13u6). The owner approved this exception for 14 days on 2026-12-22. Remove when the base image carries the fix."
+    statement: "Not reachable in any of the five images (api, web, console, migrate, pgbouncer), re-verified 2027-01-01. The flaw (GLIBC-SA-2026-0036) is a buffer overflow in wcrtomb and wcsrtombs when the process's locale uses the CP1255 charset, which only the yi_US locale does. The images hold no locale files at all, and the libc in each loads only the C locale: setlocale refuses yi_US, yi_US.CP1255 and even C.UTF-8. No image sets LANG, LC_* or LOCPATH. What doesn't protect them: each image carries glibc's CP1255 converter, and libstdc++ (four images) and libvips (web, console) refer to these functions. This corrects the first statement (2026-12-22), which described iconv. Debian 13 has no fixed libc6 and plans no advisory (no-dsa, minor issue); the pinned bases are Google's newest. The owner renewed this exception on 2027-01-01. Remove when the base image carries the fix, and check again before adding any locale to an image."
     owner: samuel
-    expired_at: 2027-01-05
+    expired_at: 2027-01-31
 secrets: []
 misconfigurations: []

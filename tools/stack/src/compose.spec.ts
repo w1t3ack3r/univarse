@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { envText } from './render.js';
 import { generateSecrets } from './secrets.js';
-import { APP_DYNAMIC_RANGE, APP_SUBNET, CADDY_IP, COMPOSE_FILE, EDGE_GATEWAY, EDGE_SUBNET, isDigestRef, MEMORY_BUDGET_MB, PROJECT, ROLE_VARS, THIRD_PARTY, WEB_IP } from './config.js';
+import { APP_DYNAMIC_RANGE, APP_SUBNET, CADDY_IP, COMPOSE_FILE, EDGE_GATEWAY, EDGE_SUBNET, isDigestRef, MEMORY_BUDGET_MB, PROJECT, REPO, ROLE_VARS, THIRD_PARTY, WEB_IP } from './config.js';
 
 interface Service {
   image: string;
@@ -173,6 +173,13 @@ describe('[LS2] only digests', () => {
   it('[LS2] every image is pinned by digest; the third-party pins are the trusted ones', () => {
     for (const [name, s] of Object.entries(config.services)) expect([name, isDigestRef(s.image)]).toEqual([name, true]);
     for (const [name, ref] of Object.entries(THIRD_PARTY)) expect([name, svc(name).image]).toEqual([name, ref]);
+  });
+
+  it('[LS2] every PostgreSQL pin is the same: the stack, its backups, a restore, the migrate smoke and the certificate tool', () => {
+    for (const f of ['infra/stack/compose.yml', 'infra/stack/restore.compose.yml', 'tools/images/migrate-smoke.mjs', 'tools/vault-tls.mjs']) {
+      const pins = readFileSync(join(REPO, f), 'utf8').match(/postgres:\d+@sha256:[0-9a-f]{64}/g) ?? [];
+      expect([f, [...new Set(pins)]]).toEqual([f, [THIRD_PARTY.postgres]]);
+    }
   });
 
   it('[LS2] the compose file names no UniVarse image: the five come from the deploy\'s variables', () => {
