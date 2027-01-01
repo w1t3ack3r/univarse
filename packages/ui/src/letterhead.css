@@ -1,0 +1,81 @@
+/* The letterhead, template 1 (spec 0050 C10). `--mm` is one millimetre of an A4 page at the width it's drawn, so the
+   preview on a phone and a printed page have the same proportions and break their lines in the same places. */
+.lh {
+  container-type: inline-size;
+}
+.lh__page {
+  --mm: calc(100cqi / 210);
+  min-height: calc(var(--mm) * 88);
+  padding: calc(var(--mm) * 15) calc(var(--mm) * 18) 0;
+  background: #ffffff;
+  color: #2b3330;
+  font-family: var(--uv-font, 'Poppins', system-ui, sans-serif);
+}
+.lh__head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 6);
+}
+.lh__logo {
+  flex: none;
+  max-width: calc(var(--mm) * 34);
+  height: calc(var(--mm) * 24);
+  object-fit: contain;
+}
+.lh__who {
+  flex: 1;
+  min-width: 0;
+}
+.lh__name,
+.lh__motto,
+.lh__contact p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lh__name {
+  font-size: calc(var(--mm) * 6.4);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.lh__motto {
+  margin-top: calc(var(--mm) * 1.8);
+  font-size: calc(var(--mm) * 3.5);
+  line-height: 1.4;
+}
+.lh__contact {
+  display: grid;
+  flex: none;
+  gap: calc(var(--mm) * 1.6);
+  width: calc(var(--mm) * 54);
+  font-size: calc(var(--mm) * 3.1);
+  line-height: 1.45;
+}
+.lh__contact span {
+  display: block;
+}
+/* Heavy under the name, fine under the way to reach it. */
+.lh__rule {
+  position: relative;
+  height: calc(var(--mm) * 1.3);
+  margin-top: calc(var(--mm) * 6);
+}
+.lh__rule::before,
+.lh__rule::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  background: var(--lh-brand, #2b3330);
+  print-color-adjust: exact;
+}
+.lh__rule::before {
+  left: 0;
+  right: calc(var(--mm) * 60);
+  height: 100%;
+}
+.lh__rule::after {
+  right: 0;
+  width: calc(var(--mm) * 54);
+  height: calc(var(--mm) * 0.5);
+}

@@ -231,6 +231,7 @@ async function buildFixtures(tx: TenantTx, tenantId: string): Promise<Record<str
     integration_connection: connection.id,
     integration_secret: (await tx.integrationSecret.create({ data: { tenantId, connectionId: connection.id, field: 'secretKey', valueEnc: 'v2:1:not:a:secret', setById: userId, setAt: new Date() } })).id,
     messaging_identity: (await tx.messagingIdentity.create({ data: { tenantId, emailName: 'SHORT', updatedById: userId } })).id,
+    letterhead_version: (await tx.letterheadVersion.create({ data: { tenantId, address: [tag], phones: [], updatedById: userId } })).id,
   });
   return rows;
 }

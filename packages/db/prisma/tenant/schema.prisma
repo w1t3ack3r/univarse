@@ -2620,3 +2620,39 @@ model MessagingIdentity {
   @@unique([tenantId])
   @@map("messaging_identity")
 }
+
+enum LetterheadStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Spec 0050 Q18: the letterhead: one draft, and the versions published from it. A published version holds everything it
+/// shows (C5) and never changes (a trigger); its number is the next one, from 1.
+model LetterheadVersion {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String           @map("tenant_id") @db.Uuid
+  status         LetterheadStatus @default(DRAFT)
+  number         Int?
+  motto          String?
+  address        String[]
+  phones         String[]
+  email          String?
+  website        String?
+  /// From here to `template`: null on a draft, copied in when it's published.
+  registeredName String?          @map("registered_name")
+  colour         String?
+  logo           Bytes?
+  logoMime       String?          @map("logo_mime")
+  logoSha256     String?          @map("logo_sha256")
+  template       Int?
+  updatedById    String           @map("updated_by_id") @db.Uuid
+  publishedById  String?          @map("published_by_id") @db.Uuid
+  publishedAt    DateTime?        @map("published_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version        Int              @default(0)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@map("letterhead_version")
+}

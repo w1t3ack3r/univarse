@@ -254,6 +254,25 @@ describe('reach another institution, or UniVarse’s staff', () => {
     expect(await forTenant(h.shard, other.id).userAccount.findUniqueOrThrow({ where: { id: stranger.id }, select: { email: true } })).toEqual({ email: stranger.email });
   });
 
+  it('its colour, logo and letterhead are out of reach, through the API and the database', async () => {
+    const brand = () => migrator.tenantBranding.findUnique({ where: { tenantId: other.id }, select: { primaryColor: true, logoSha256: true, updatedAt: true } });
+    const before = await brand();
+    for (const [method, url, body] of [
+      ['PUT', '/api/v1/branding/colour', { primaryColor: '#0B3D91' }],
+      ['DELETE', '/api/v1/branding/logo', undefined],
+      ['GET', '/api/v1/letterhead', undefined],
+    ] as const)
+      expect([url, (await h.call(method, other.host, url, { cookie: admin.cookie, ...(body ? { body } : {}) })).statusCode]).toEqual([url, 401]);
+    expect((await call('PUT', '/api/v1/branding/colour', { primaryColor: '#0B3D91' })).statusCode).toBe(200); // their own
+    expect(await brand()).toEqual(before);
+    expect(await attempt(`INSERT INTO letterhead_version (tenant_id, address, phones, updated_by_id, updated_at) VALUES ('${other.id}', '{x}', '{}', '${admin.id}', now())`)).toMatch(/row-level security/);
+    // Nor can a published letterhead of their own be rewritten or removed.
+    const set = `INSERT INTO letterhead_version (tenant_id, status, number, address, phones, registered_name, template, updated_by_id, published_by_id, published_at, updated_at) VALUES ('${i.id}', 'PUBLISHED', 1, '{x}', '{}', 'x', 1, '${admin.id}', '${admin.id}', now(), now())`;
+    expect(await attempt(set)).toBe('it went through (1 rows)');
+    expect(await attempt(set, `UPDATE letterhead_version SET motto = 'y'`)).toMatch(/never changes/);
+    expect(await attempt(set, `DELETE FROM letterhead_version`)).toMatch(/permission denied/);
+  });
+
   it('nor through the database as this institution: its rows are neither read, changed nor added', async () => {
     const seen = await withTenantTx(h.shard, i.id, async (tx) => ({
       all: await tx.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM user_account WHERE tenant_id = '${other.id}'`),

@@ -12,6 +12,7 @@ export const TENANT_TABLES = [
   'integration_secret',
   'integration_connection',
   'messaging_identity',
+  'letterhead_version',
   // Spec 0043: an import's staged rows, the imports (before their files) and saved mappings.
   'import_row',
   'import_job',

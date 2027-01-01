@@ -5,11 +5,13 @@ import type { NavItem } from '@/lib/nav';
 
 export interface SettingLink extends NavItem {
   readonly holds: string;
-  /** What changing it takes. */
-  readonly manage: Permission;
+  /** What changing it takes. The checklist has nothing to change. */
+  readonly manage?: Permission;
 }
 
 export const SETTING_LINKS: readonly SettingLink[] = [
+  { href: '/workspace/settings/setup', label: 'Setup checklist', icon: 'settings', product: 'core', requires: 'settings.tenant.view', holds: 'What your institution still has to set up, and where.' },
+  { href: '/workspace/settings/branding', label: 'Branding', icon: 'settings', product: 'core', requires: 'settings.tenant.view', holds: 'Your colour and logo, and the letterhead your documents will carry.', manage: 'settings.branding.manage' },
   { href: '/workspace/settings/payments', label: 'Payment connections', icon: 'settings', product: 'core', requires: 'settings.tenant.view', holds: 'The providers your institution will collect fees through, and their keys.', manage: 'settings.integration.manage' },
   { href: '/workspace/settings/messaging', label: 'Email and SMS', icon: 'settings', product: 'core', requires: 'settings.tenant.view', holds: 'The name on your emails, where replies go, and your SMS sender ID.', manage: 'settings.branding.manage' },
   { href: '/workspace/products', label: 'Products', icon: 'products', product: 'core', requires: 'settings.product.manage', holds: 'The parts of UniVarse your institution has switched on.', manage: 'settings.product.manage' },

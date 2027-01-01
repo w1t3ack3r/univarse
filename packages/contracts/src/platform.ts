@@ -2,6 +2,7 @@
 // unknown field is refused. Not part of the tenant API's OpenAPI document: the platform API serves the console only.
 import { z } from 'zod';
 import { Cursor, Page, PageLimit } from './api/pagination.js';
+import { BrandColour, LogoBase64 } from './branding.js';
 import { NIGERIAN_STATES } from './nigerian-states.js';
 
 /** A staff email: trimmed and lower-cased before it is used or stored. */
@@ -650,9 +651,9 @@ export const PlatformOps = {
       jambCode: nullableTrimmed(16, /^[A-Za-z0-9]+$/),
     }),
   },
-  tenantColor: { body: z.strictObject({ primaryColor: z.string().regex(/^#[0-9A-F]{6}$/, 'a colour as #RRGGBB, in capitals').nullable() }) },
+  tenantColor: { body: z.strictObject({ primaryColor: BrandColour.nullable() }) },
   /** Base64 of at most 256 KB; the bytes are judged in `packages/domain`. */
-  tenantLogo: { body: z.strictObject({ base64: z.string().min(1).max(360_000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }) },
+  tenantLogo: { body: z.strictObject({ base64: LogoBase64 }) },
   tenantProduct: {
     body: z.strictObject({
       entitled: z.boolean(),

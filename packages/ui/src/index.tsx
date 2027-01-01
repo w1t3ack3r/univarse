@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { AlertCircle, Check, InfoCircle } from './icons';
 
 export * from './icons';
+export * from './letterhead';
 
 type Variant = 'action' | 'quiet' | 'plain';
 

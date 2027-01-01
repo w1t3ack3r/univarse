@@ -4,6 +4,7 @@ export * from './error-messages.js';
 export * from './settings.js';
 export * from './integrations.js';
 export * from './messaging.js';
+export * from './branding.js';
 export * from './cache.js';
 export * from './api/index.js';
 export * from './platform.js';

@@ -286,6 +286,9 @@ importers:
       '@univarse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@univarse/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@univarse/ui':
         specifier: workspace:*
         version: link:../../packages/ui

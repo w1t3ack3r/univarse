@@ -35,6 +35,19 @@ import { ExportsService } from './modules/exports/exports.service.js';
 import { IntegrationsController, MessagingController } from './modules/integrations/integrations.controller.js';
 import { IntegrationsService } from './modules/integrations/integrations.service.js';
 import { MessagingService } from './modules/integrations/messaging.service.js';
+import { MessagingSetup } from './modules/integrations/setup-check.js';
+import { BrandingController, LetterheadController } from './modules/branding/branding.controller.js';
+import { BrandingService } from './modules/branding/branding.service.js';
+import { LetterheadService } from './modules/branding/letterhead.service.js';
+import { BrandingSetup } from './modules/branding/setup-check.js';
+import { SetupChecks } from './modules/setup/setup-checks.js';
+import { SetupController } from './modules/setup/setup.controller.js';
+import { SetupService } from './modules/setup/setup.service.js';
+import { CalendarSetup } from './modules/calendar/setup-check.js';
+import { CatalogueSetup } from './modules/catalogue/setup-check.js';
+import { CurriculumSetup } from './modules/curriculum/setup-check.js';
+import { OrgSetup } from './modules/org/setup-check.js';
+import { StaffSetup } from './modules/staff/setup-check.js';
 import { SettingsCache } from './modules/settings/settings-cache.js';
 import { SettingsController } from './modules/settings/settings.controller.js';
 import { SETTINGS_REGISTRY, SettingsReader, settingsRegistryProvider, type SettingsRegistry } from './modules/settings/settings-reader.js';
@@ -109,6 +122,9 @@ export const API_CONTROLLERS = [
   SettingsController,
   IntegrationsController,
   MessagingController,
+  BrandingController,
+  LetterheadController,
+  SetupController,
   FilesController,
   StorageController,
   ExportsController,
@@ -189,6 +205,18 @@ export class AppModule {
         // Spec 0050 PR B: payment connections, and how messages are signed.
         IntegrationsService,
         MessagingService,
+        // Spec 0050 PR C: the colour, logo and letterhead; and the setup checklist, whose checks the modules register.
+        BrandingService,
+        LetterheadService,
+        SetupChecks,
+        SetupService,
+        OrgSetup,
+        StaffSetup,
+        CatalogueSetup,
+        CurriculumSetup,
+        CalendarSetup,
+        BrandingSetup,
+        MessagingSetup,
         FileStorage,
         FilesService,
         ExportsService,

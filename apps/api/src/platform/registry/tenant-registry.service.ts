@@ -5,8 +5,9 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ALWAYS_ON, BYTES_PER_GB, DEFAULT_PAGE_LIMIT, isProduct, PRODUCTS, type PlatformOps } from '@univarse/contracts';
 import type { PlatformClient } from '@univarse/db';
-import { checkLogo, isTemplateId, registryWritable, regulatorForType, textColorOn, typeMayChange, type LogoProblem } from '@univarse/domain';
+import { checkLogo, isTemplateId, registryWritable, regulatorForType, textColorOn, typeMayChange } from '@univarse/domain';
 import type { z } from 'zod';
+import { colourRefused, logoRefused } from '../../shared/branding/refusals.js';
 import { ProblemError } from '../../shared/errors/problem.js';
 import { decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import { stale } from '../../shared/http/etag.js';
@@ -25,11 +26,6 @@ type ProductBody = z.infer<typeof PlatformOps.tenantProduct.body>;
 const notFound = () => new ProblemError(404, 'resource.not_found', 'Not found');
 const badCursor = () => new ProblemError(400, 'request.invalid_cursor', 'Invalid cursor');
 const closed = () => new ProblemError(409, 'tenant.closed', 'This institution is archived');
-const LOGO_REFUSED: Readonly<Record<LogoProblem, string>> = {
-  too_large: 'The logo must be 256 KB or smaller',
-  not_png_or_webp: 'The logo must be a PNG or WebP image',
-  too_many_pixels: 'The logo must be 1024 × 1024 pixels or smaller',
-};
 
 /** Prisma's `contains` passes `%` and `_` through as wildcards: a search for a percent sign means a percent sign. */
 type AssignmentView = NonNullable<Detail['profileAssignment']>;
@@ -212,7 +208,7 @@ export class TenantRegistry {
   /** Q10. An absolute value: the last writer wins, and the audit log shows both. */
   async setColor(actor: PlatformActor, id: string, primaryColor: string | null, meta: RequestMeta): Promise<void> {
     if (primaryColor !== null && textColorOn(primaryColor) === null) {
-      throw Object.assign(new ProblemError(422, 'tenant.color_contrast', 'That colour can’t carry readable text'), { errors: [{ path: 'primaryColor', code: 'contrast', message: 'Neither white nor the brand ink reaches 4.5:1 on this colour' }] });
+      throw colourRefused();
     }
     await this.db.$transaction(async (tx) => {
       await this.writable(tx, id);
@@ -227,7 +223,7 @@ export class TenantRegistry {
   async setLogo(actor: PlatformActor, id: string, base64: string, meta: RequestMeta): Promise<void> {
     const bytes = new Uint8Array(Buffer.from(base64, 'base64'));
     const check = checkLogo(bytes);
-    if (!check.ok) throw Object.assign(new ProblemError(422, 'tenant.logo_refused', LOGO_REFUSED[check.problem]), { errors: [{ path: 'logo', code: check.problem, message: LOGO_REFUSED[check.problem] }] });
+    if (!check.ok) throw logoRefused(check.problem);
     const logoSha256 = createHash('sha256').update(bytes).digest('hex');
     await this.db.$transaction(async (tx) => {
       await this.writable(tx, id);

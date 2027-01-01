@@ -522,6 +522,52 @@ async function integrationsAtB(): Promise<void> {
   await db('B').integrationSecret.create({ data: { tenantId: tenant.B, connectionId: c.id, field: 'secretKey', valueEnc, setById: randomUUID(), setAt: new Date() } });
   await db('B').messagingIdentity.create({ data: { tenantId: tenant.B, senderId: 'SWEEPB', senderStatus: 'REQUESTED', senderRequestedAt: new Date(), updatedById: randomUUID() } });
 }
+// Spec 0050 PR C: B's letterhead and its logo are markers that must never reach A.
+const LH = { mottoB: `Letterhead B ${run}`, addressB: `B Road ${run}` };
+/** A PNG's signature and header, then `mark`: enough for the API, which checks the header only. */
+const sweepPng = (mark: string): Uint8Array<ArrayBuffer> => {
+  const head = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
+  head.writeUInt32BE(13, 8);
+  head.write('IHDR', 12, 'ascii');
+  head.writeUInt32BE(8, 16);
+  head.writeUInt32BE(8, 20);
+  return new Uint8Array(Buffer.concat([head, Buffer.from(mark)]));
+};
+async function publishedLetterhead(t: 'A' | 'B', motto: string, address: string): Promise<number> {
+  const number = ((await db(t).letterheadVersion.aggregate({ _max: { number: true } }))._max.number ?? 0) + 1;
+  const logo = sweepPng(motto);
+  const by = randomUUID();
+  await db(t).letterheadVersion.create({
+    data: { tenantId: tenant[t], status: 'PUBLISHED', number, motto, address: [address], phones: [], registeredName: motto, logo, logoMime: 'image/png', logoSha256: createHash('sha256').update(logo).digest('hex'), template: 1, updatedById: by, publishedById: by, publishedAt: new Date() },
+  });
+  return number;
+}
+/** By the table's owner: the app can't delete a version. Only the sweep's own (test-poly is seeded and stays). */
+const clearLetterheadAtB = () => forTenant(tenantMigrator, tenant.B).letterheadVersion.deleteMany({ where: { motto: { startsWith: 'Letterhead B ' } } });
+const letterheadNow = async () => json(await send({ method: 'GET', host: A, url: '/api/v1/letterhead', cookie: regA.session })) as { fingerprint: string; version: number };
+const brandingAtB = () => h.platform.tenantBranding.findUnique({ where: { tenantId: tenant.B }, select: { primaryColor: true, logoSha256: true } });
+/** A write of A's own colour or logo: B's is as it was. */
+const ownBranding = (method: 'PUT' | 'DELETE', part: string, body: object | undefined, after: object): Decl => {
+  const req = (cookie?: string): Req => ({ method, host: A, url: `/api/v1/branding/${part}`, ...(cookie ? { cookie } : {}), ...(body ? { body } : {}) });
+  return {
+    auth: 'session',
+    classes: ['self'],
+    ...(body ? { strictBody: true } : {}),
+    skeleton: req,
+    prepare: async () => {
+      const before = await brandingAtB();
+      return {
+        req: req(await intSession()),
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject(after);
+          expect(await brandingAtB()).toEqual(before);
+        },
+      };
+    },
+  };
+};
 const ownRead = (url: () => string, skeleton: string, after: () => object, strictQuery = false): Decl => ({
   auth: 'session',
   classes: [],
@@ -1518,6 +1564,80 @@ const DECLS: Record<RouteKey, Decl> = {
       };
     },
   },
+
+  // Spec 0050 PR C: the colour and logo, the letterhead, and the setup checklist.
+  'PUT /api/v1/branding/colour': ownBranding('PUT', 'colour', { primaryColor: '#0B3D91' }, { primaryColor: '#0B3D91' }),
+  'PUT /api/v1/branding/logo': ownBranding('PUT', 'logo', { base64: Buffer.from(sweepPng('A')).toString('base64') }, { logoSha256: createHash('sha256').update(sweepPng('A')).digest('hex') }),
+  'DELETE /api/v1/branding/logo': ownBranding('DELETE', 'logo', undefined, { logoSha256: null }),
+  'GET /api/v1/letterhead': {
+    auth: 'session',
+    classes: [],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/letterhead', ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const number = await publishedLetterhead('A', 'Letterhead A', 'A Road');
+      return {
+        req: { method: 'GET', host: A, url: '/api/v1/letterhead', cookie: regA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect((json(r).versions as { number: number }[])[0]).toMatchObject({ number, sheet: { motto: 'Letterhead A' } });
+          expect(containsAny(r.body, [LH.mottoB, LH.addressB])).toEqual([]);
+        },
+      };
+    },
+  },
+  'PUT /api/v1/letterhead/draft': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'PUT', host: A, url: '/api/v1/letterhead/draft', ...(cookie ? { cookie } : {}), body: { motto: null, address: ['A Road'], phones: [], email: null, website: null }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const motto = `Draft A ${randomBytes(4).toString('hex')}`;
+      return {
+        req: { method: 'PUT', host: A, url: '/api/v1/letterhead/draft', cookie: await intSession(), body: { motto, address: ['A Road'], phones: [], email: null, website: null }, headers: { 'if-match': `"v${String((await letterheadNow()).version)}"` } },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect(json(r)).toMatchObject({ preview: { motto, address: ['A Road'] } });
+          expect(await db('B').letterheadVersion.count({ where: { motto } })).toBe(0);
+        },
+      };
+    },
+  },
+  'POST /api/v1/letterhead/publish': {
+    auth: 'session',
+    classes: ['self'],
+    strictBody: true,
+    skeleton: (cookie) => ({ method: 'POST', host: A, url: '/api/v1/letterhead/publish', ...(cookie ? { cookie } : {}), body: { fingerprint: '0'.repeat(64) }, headers: { 'if-match': '"v0"' } }),
+    prepare: async () => {
+      const cookie = await intSession();
+      const motto = `Published A ${randomBytes(4).toString('hex')}`;
+      expectStatus(await send({ method: 'PUT', host: A, url: '/api/v1/letterhead/draft', cookie, body: { motto, address: ['A Road'], phones: [], email: null, website: null }, headers: { 'if-match': `"v${String((await letterheadNow()).version)}"` } }), 200);
+      const now = await letterheadNow();
+      return {
+        req: { method: 'POST', host: A, url: '/api/v1/letterhead/publish', cookie, body: { fingerprint: now.fingerprint }, headers: { 'if-match': `"v${String(now.version)}"` } },
+        verify: async (r) => {
+          expectStatus(r, 200);
+          expect((json(r).versions as object[])[0]).toMatchObject({ sheet: { motto } });
+          expect(await db('B').letterheadVersion.count({ where: { motto } })).toBe(0);
+        },
+      };
+    },
+  },
+  'GET /api/v1/letterhead/versions/:number/logo': {
+    auth: 'session',
+    classes: ['keyed'],
+    skeleton: (cookie) => ({ method: 'GET', host: A, url: '/api/v1/letterhead/versions/1/logo', ...(cookie ? { cookie } : {}) }),
+    prepare: async () => {
+      const number = await publishedLetterhead('A', 'Letterhead A', 'A Road');
+      return {
+        req: { method: 'GET', host: A, url: `/api/v1/letterhead/versions/${String(number)}/logo`, cookie: regA.session },
+        verify: (r) => {
+          expectStatus(r, 200);
+          expect([r.headers['content-type'], r.body.includes('Letterhead A'), r.body.includes(LH.mottoB)]).toEqual(['image/png', true, false]);
+        },
+      };
+    },
+  },
+  'GET /api/v1/setup': ownRead(() => '/api/v1/setup', '/api/v1/setup', () => ({ complete: false })),
 
   // Files (spec 0010): one creation route, one collection, four resource routes (RS6, FU2).
   'POST /api/v1/files/uploads': {
@@ -2983,6 +3103,8 @@ beforeAll(async () => {
   exportB = (await readyExport('B')).id;
   intA = await mfaPerson('A', 'INSTITUTION_ADMIN');
   await integrationsAtB();
+  await clearLetterheadAtB(); // of a run that stopped halfway
+  await publishedLetterhead('B', LH.mottoB, LH.addressB);
   // Spec 0042: the seed's units (A's Faculty of Science, B's school), and two faculties of the sweep's own.
   org.sci = (await db('A').orgUnit.findFirstOrThrow({ where: { code: 'SCI' }, select: { id: true } })).id;
   org.unitB = (await db('B').orgUnit.findFirstOrThrow({ where: { code: 'SICT' }, select: { id: true } })).id;
@@ -3106,6 +3228,7 @@ afterAll(async () => {
   await step(() => setProduct(tenant.B, 'admissions', false));
   await step(() => db('B').setting.deleteMany({ where: { key: 'registration.unitLimits' } }));
   await step(() => clearIntegrationsAtB());
+  await step(() => clearLetterheadAtB());
   // Spec 0047: the sweep's programmes, with their records and history, and its list entries: the app deletes none of them.
   for (const [t, name] of [['B', cat.nameB]] as const) {
     await step(async () => {
@@ -3225,6 +3348,7 @@ describe('[OA2] the OpenAPI document covers exactly the routes the app serves', 
     'PUT /api/v1/admin/products/:product': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { enabled: true } },
     'PUT /api/v1/integrations/:provider': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { publicValues: {}, secrets: {} }, headers: { 'if-match': '"v0"' } },
     'POST /api/v1/integrations/:provider/remove': { role: 'INSTITUTION_ADMIN', stepUp: true, headers: { 'if-match': '"v0"' } },
+    'GET /api/v1/letterhead/versions/:number/logo': { role: 'REGISTRAR' },
     'POST /api/v1/users/:id/email': { role: 'INSTITUTION_ADMIN', stepUp: true, body: { email: 'x@sweep.test', oldAddressWrong: false } },
     'POST /api/v1/notices/:id/dismiss': { role: 'STUDENT' },
     'GET /api/v1/exports/:id/content': { role: 'INSTITUTION_ADMIN', stepUp: true },

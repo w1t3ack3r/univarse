@@ -43,6 +43,7 @@ export * from './curriculum/changes.js';
 export * from './curriculum/chain.js';
 export * from './calendar/calendar.js';
 export * from './calendar/rollover.js';
+export * from './setup/checklist.js';
 export * from './imports/catalogue-plan.js';
 export * from './imports/curriculum-plan.js';
 export * from './imports/programme-plan.js';

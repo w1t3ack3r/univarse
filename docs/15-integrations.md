@@ -81,6 +81,7 @@ interface PaymentGateway {
 ## 8. Document generation (Gotenberg, internal)
 
 - Templates: HTML + CSS (print), rendered server-side from typed data, then sent to Gotenberg → PDF → stored in object storage with SHA-256 → `IssuedDocument` + QR (`https://{tenant-host}/verify/{code}`).
+- The institution's letterhead is a published `LetterheadVersion` ([spec 0050](specs/0050-settings-integrations-branding.md) Q18, PR C) drawn with the shared `Letterhead` component (`packages/ui`), the one its Settings page previews. A document names the version it was made with. How a template looks never changes once it's in use: a new look is a new template number.
 - Deterministic output (fixed fonts bundled, no remote assets, the timestamp is taken from the data rather than render time), so re-rendering is verifiable.
 - Digital signatures (PAdES) on transcripts are `[PHASE 8+]`. For now, integrity comes from QR verification + the stored hash.
 
