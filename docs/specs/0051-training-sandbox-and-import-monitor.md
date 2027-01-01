@@ -1,6 +1,6 @@
 # Spec 0051: Phase 2's P2-S8, the training sandbox and the import monitor
 
-**Status:** **Proposed (2027-01-01).** Q1 to Q24, the threat rows T53 to T55 and ADR-044 wait for the owner's approval. No code is written before it.
+**Status:** **Approved by the owner on 2027-01-01, all as written** (Q1 to Q24, the threat rows T53 to T55, ADR-044). The questions for the pilot institution wait for the owner's official meeting.
 **Phase:** 2, slice **P2-S8** of [spec 0040](0040-phase-2-institution-setup.md) ("The console"), the phase's last.
 **Builds on:**
 
@@ -27,7 +27,7 @@
   - **progress:** it holds no batch counts and no failure code, so a long commit shows only "committing";
   - **when the import last moved:** its `updated_at` is when the row was copied, not when the import changed, so a stuck import can't be told from a slow one.
 
-## Decisions (proposed)
+## Decisions
 
 ### The sandbox: what it is
 
@@ -71,13 +71,13 @@
 | # | Decision | Recommendation, and why |
 | --- | --- | --- |
 | Q18 | **No reset in place.** "Replace" closes the old sandbox and makes a new one from today's configuration, at the next address (`-training2`). | Resetting would mean deleting an audit chain in place, which only a purge may do. |
-| Q19 | **One person can close a sandbox, at once, and purge it without a second approval:** `platform.tenant.offboard`, step-up, and the host's purge command with its steps, ledger and certificate. Only when the kind is `SANDBOX`. An institution can't be purged while its sandbox remains. | The 60 days and the two people protect real data. **This narrows A7, so it's the owner's call.** The alternative is two people here as well. |
+| Q19 | **One person can close a sandbox, at once, and purge it without a second approval:** `platform.tenant.offboard`, step-up, and the host's purge command with its steps, ledger and certificate. Only when the kind is `SANDBOX`. An institution can't be purged while its sandbox remains. | The 60 days and the two people protect real data. **This narrows A7, for sandboxes only** (the owner's decision). The alternative was two people here as well. |
 
 ### Go-live
 
 | # | Decision | Recommendation, and why |
 | --- | --- | --- |
-| Q20 | **"Staff have practised" joins the go-live checklist, computed:** the sandbox is ready, and its administrator and at least one other person have signed in to it. It applies to institutions still onboarding. | Spec 0034 Q9: computed, never ticked. It shows people were there, not that they learned. **The alternative** is a training date recorded by hand, as the data agreement is. |
+| Q20 | **"Staff have practised" joins the go-live checklist, computed:** the sandbox is ready, and its administrator and at least one other person have signed in to it. It applies to institutions still onboarding. | Spec 0034 Q9: computed, never ticked. It shows people were there, not that they learned. **The alternative** was a training date recorded by hand, as the data agreement is. |
 
 ### The import monitor
 
@@ -170,6 +170,8 @@ A is separate from the sandbox, so it can go first. **B isn't released without C
 - Who should practise first, and on which process?
 - Would they rather record a training date than have it computed (Q20)?
 
-## Docs this will change, once approved
+## Docs this changes
 
-[00](../00-glossary.md) (sandbox), [01](../01-product-brief.md), [03](../03-domain-model.md) (`tenant`), [05 §1](../05-modules-and-features.md), [06](../06-api-guidelines.md), [07](../07-data-and-database.md) (the copy), [08](../08-security.md) (T53 to T55), [12](../12-testing-strategy.md), [18](../18-roadmap.md), [19](../19-decision-log.md) (ADR-044), and notes in specs 0034 (the steps and the checklist) and 0038 (the one-person purge).
+With the approval: [08](../08-security.md) (T53 to T55), [18](../18-roadmap.md) and [19](../19-decision-log.md) (ADR-044). With the code:
+
+[00](../00-glossary.md) (sandbox), [01](../01-product-brief.md), [03](../03-domain-model.md) (`tenant`), [05 §1](../05-modules-and-features.md), [06](../06-api-guidelines.md), [07](../07-data-and-database.md) (the copy), [12](../12-testing-strategy.md), and notes in specs 0034 (the steps and the checklist) and 0038 (the one-person purge).
