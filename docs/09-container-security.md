@@ -85,6 +85,40 @@ Gotenberg, ClamAV, Caddy, Valkey, SeaweedFS: official images **pinned by digest*
 - **Scanner responsibility is fixed by provenance, never by whichever scanner reports less.** Genuine Debian packages are gated by Trivy. The source-built component is gated by Grype's CPE match against a freshness-checked database (`tools/images/pgbouncer-grype-gate.mjs`). Both fail on HIGH/CRITICAL, and severity disagreements are disclosed.
 - **Coverage controls** prove the gate catches what it should: a known-vulnerable version, lying metadata, edited inventories, and database failures. A check also fails when upstream publishes a newer release than the pin, as happened with PgBouncer 1.26.1 and 1.26.2, both security releases (spec 0017 revisions 5 and 6).
 
+#### 2.3.1 The PostgreSQL image, reviewed 2027-01-01
+
+The stack's `postgres:18` pin moved from 18.6 to **18.7** (released 2026-11-12), which fixes dozens of CVEs in PostgreSQL itself. Trivy reports none of those: PostgreSQL comes from its own package repository, which Debian's security data doesn't cover. **So a clean scan doesn't show that PostgreSQL is current: follow its minor releases** (quarterly, and out of schedule when needed).
+
+Trivy 0.76.2, database of 2026-12-31, HIGH and CRITICAL. Trivy lists a flaw once per affected package, so "entries" counts more than "flaws".
+
+| Image | Entries | Flaws |
+| --- | --- | --- |
+| 18.6, the old pin | 188 (2 CRITICAL) | 79 |
+| 18.7, the new pin | 117 (2 CRITICAL) | 58, none of them new |
+
+**How the image runs,** in two ways:
+
+- **The services** (the database, the backup job and a restore's database): user 999 from the start, no capabilities, `no-new-privileges`, a read-only root, an internal network, and SCRAM over TLS as the only login from it. Only these run: `postgres` and its `archive_command` (`sh`, `cmp`, `cp`, `sync`, `mv`), `pg_isready`, `psql` and `pg_basebackup` (the last three through a Perl wrapper).
+- **Short-lived helpers,** started by the tools. Several run **as root with Docker's default capabilities**: those that fill and own volumes, make certificates, prepare a restore and copy Vault's storage. They have no network, skip the image's entrypoint, and run fixed commands (`sh`, `cp`, `chown`, `chmod`, `find`, `du`, `df`, `tar`, `openssl`) on folders and volumes the stack made. `pnpm stack:pools` runs `psql` as user 999 on the internal network.
+
+The release's migrate smoke also starts a throwaway server as root, on its own internal network.
+
+**None of the 58 is reachable** by someone who can't already run their own SQL:
+
+| Package | Flaws | Why not |
+| --- | --- | --- |
+| `gosu` 1.20 (Go 1.24.6) | 30, with CRITICAL CVE-2025-68121 | The entrypoint calls it only when started as root: never in the stack, only in the migrate smoke. Either way its binary holds no function from the packages that carry these flaws (`net`, `net/http`, `crypto/tls`, `crypto/x509` and the rest): a scanner matches the Go version alone |
+| libxml2 | 7, with CRITICAL CVE-2026-6653 | PostgreSQL loads it, but only SQL's XML functions call it. The app calls them in one place, the backup's row counts (`backup-checks.ts`), on XML that PostgreSQL itself has just made, with no DTD. PostgreSQL calls neither XInclude nor XPointer, and the Python bindings aren't installed |
+| SQLite | 7 | Only GnuPG, `lslogins` and `liblastlog2` load it, and none of them runs |
+| util-linux | 4 | `mount` and `nsenter` need privileges, and here set-user-ID programs gain none |
+| Kerberos | 3 | Two are in the KDC and `kadmind`, which aren't installed. The third needs GSSAPI login, and `pg_hba.conf` allows only SCRAM |
+| glibc CVE-2026-146838 | 1 | It needs a CP1255 or CP1258 locale; the image has only `C`, `POSIX`, `C.utf8` and `en_US.utf8` |
+| Perl CVE-2026-9538 | 1 | It is in `Archive::Tar`, which the PostgreSQL wrapper doesn't load |
+| libacl CVE-2026-54369 | 1 | `cp` and `mv` load it, but it needs a privileged caller working on a path an attacker controls. The helpers that run as root work only on the stack's own folders and volumes, with no network |
+| GnuPG, dpkg, ncurses, systemd | 1 each | The flaws are in `tpm2daemon`, `systemd-homed` (neither installed), `dpkg` and `infocmp` (neither run) |
+
+**What remains:** libxml2's seven. Someone who could already run their own SQL as the app could reach some of them through the XML functions, and Debian 13 has no fix yet. **Review again** when Debian ships one, at each PostgreSQL minor release, and if a service starts the image as root, a helper running as root gains a network or reads files from outside the stack, GSSAPI login is turned on, or the app parses XML it didn't make.
+
 ## 3. Build pipeline: scan, SBOM, sign, attest
 
 **As built (spec 0013, [ADR-030](19-decision-log.md) fully local):**

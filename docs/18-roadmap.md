@@ -144,7 +144,7 @@ Each roadmap line checked against the repository, CI and the decision log.
   - libxml2 CVE-2026-6653 needs SQL access to XML functions the app doesn't use, on the internal `db` network, and Debian 13 has no fix yet;
   - Go's crypto/tls CVE-2025-68121 is in `gosu`, the entrypoint's privilege drop, which makes no TLS connection.
 
-  mailpit moved to v1.32.0, with 0 CRITICAL and 0 HIGH. **Carried into Phase 1** (owner's decision, 2026-10-28): the 86 HIGH are reviewed one by one there, listed in its build list below, with a recheck when Debian ships the libxml2 fix.
+  mailpit moved to v1.32.0, with 0 CRITICAL and 0 HIGH. **Carried into Phase 1** (owner's decision, 2026-10-28): the 86 HIGH are reviewed one by one there, listed in its build list below, with a recheck when Debian ships the libxml2 fix. **Reviewed 2027-01-01** on PostgreSQL 18.7's image: [09 §2.3.1](09-container-security.md).
 - **Owner housekeeping:**
   - delete the old backup key file once every set sealed to it is pruned, around 2026-12-01;
   - delete the old Vault file storage `univarse-stack_vault-data` when the owner chooses (B-4);
@@ -171,7 +171,7 @@ Each roadmap line checked against the repository, CI and the decision log.
 | **S8** Shards and migrations | The shard view; migration runs per shard; with [spec 0036](specs/0036-hybrid-tenancy.md) (approved): shard kinds and capacity, ready dedicated databases, placement by level | [0039](specs/0039-shards-and-migrations.md): **done** (2026-11-25). PR A (servers and shard status, migration runs per shard, maintenance, #196), PR B (`pnpm stack:shards`: ready, migrate, retire, drill; PgBouncer's fallback for dedicated databases, #197), PR C (placement by level, claimed at creation; shard health; the second-server and isolation tests, #198) and PR D (the console's Shards page, each institution's level, the inbox's shard items, #199) merged; released as `1f6f2ea`; the owner made two ready databases, provisioned a dedicated institution onto one, saw both on the Shards page and ran the migration drill on the stack |
 
 - **Every slice S0 to S8 is done (2026-11-25).** **Owner's decision (2026-11-26):** Phase 2 starts now; the item carried from Phase 0, just below, stays open and is done alongside it, and Phase 1's exit criteria are confirmed with it.
-- **Carried from Phase 0 (owner decision 2026-10-28), still open, alongside Phase 2:** a one-by-one review of the pinned postgres image's 86 HIGH findings: each one reachable or not from how the stack runs PostgreSQL, and what follows. Recheck its 2 assessed CRITICALs, and move the pin when Debian ships the libxml2 fix.
+- **Carried from Phase 0 (owner decision 2026-10-28), reviewed 2027-01-01:** the pinned postgres image's HIGH and CRITICAL findings, each one reachable or not from how the stack runs PostgreSQL ([09 §2.3.1](09-container-security.md)). The pin moved from 18.6 to 18.7. Still to do: move it again when Debian ships the libxml2 fix.
 - **Out of Phase 1, with their triggers (spec 0025):** custom domains (TXT verification, on-demand TLS) wait for hosting (Phase 8); platform invoices and usage wait for students to count (Phase 4); the support channel, plans, and the compliance and operations features are Phase 1b; WebAuthn stays Phase 8. Console screens that watch something built later arrive with it: Phase 2 (the training sandbox, the import monitor), Phase 3 (messaging delivery, integration status) and Phase 6 (the verification monitor).
 
 **Exit:**
@@ -213,7 +213,7 @@ The rest of [spec 0025](specs/0025-phase-1-control-plane.md) (owner decision 202
 | **P2-S8** The console (spec 0025 E17, E21) | [Spec 0051](specs/0051-training-sandbox-and-import-monitor.md), **approved by the owner on 2027-01-01** (Q1 to Q24, T53 to T55, ADR-044): three PRs (the import monitor; the sandbox and its copy; practising in it, and the screens). A training sandbox per institution: its configuration in a tenant of its own, with made-up data and never a copy of real data; and the import monitor (progress and error counts, never rows). **The next release waits for it** (the owner's decision, 2027-01-01) |
 
 - **Carried in:** ADR-028's `ORG_UNIT` and `PROGRAMME` scopes, checked against the loaded resource, with positive and negative tests.
-- **Alongside it (owner's decision, 2026-11-26):** the review of the postgres image's 86 HIGH findings, carried from Phase 0.
+- **Alongside it (owner's decision, 2026-11-26):** the review of the postgres image's 86 HIGH findings, carried from Phase 0. **Done 2027-01-01** ([09 §2.3.1](09-container-security.md)).
 - **Pilot data:** a synthetic stand-in set (a fictional private university, with deliberate real-world messiness and an answer key) is held locally for building the importer; the exit still needs a real institution's anonymised files.
 
 **Exit (spec 0040):** J2 E2E green; a pilot institution's real spreadsheets (anonymised) import its structure, programmes, courses and curricula without code changes; all three institution types provision from their profiles, a dual-mandate college holding NCE and degree programmes side by side; scopes tested both ways; a published curriculum can't be changed; the rollover's dry run changes nothing; integration secrets never come back.

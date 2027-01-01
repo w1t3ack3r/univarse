@@ -15,10 +15,11 @@ export const PROJECT = 'univarse-stack';
 
 /**
  * D8: third-party images, pinned by digest (the deploy scans and reports them; ADR-029 D4 governs only the images
- * UniVarse builds). Versions are the tags each digest was resolved from on 2026-10-19.
+ * UniVarse builds). Versions are the tags each digest was resolved from on 2026-10-19; postgres moved from 18.6 to 18.7
+ * on 2027-01-01.
  */
 export const THIRD_PARTY = Object.freeze({
-  postgres: 'postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336',
+  postgres: 'postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc',
   valkey: 'valkey/valkey:8-alpine@sha256:081c2f5cb575efc901aa80ff9cdbd1ec6a301682fd35e1ebb4b0990a4a4a8507',
   seaweedfs: 'chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d',
   mailpit: 'axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498',
