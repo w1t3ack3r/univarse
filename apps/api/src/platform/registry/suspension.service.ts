@@ -53,7 +53,7 @@ export class TenantSuspension {
   /**
    * Q6, Q7: SUSPENDED → the status it had, once the worker has ended the sessions. Spec 0051 Q17: its training sandbox
    * with it. A sandbox whose own sessions are still being ended never holds its institution up: it stays suspended, and
-   * is resumed by itself once they are.
+   * somebody resumes it separately once they are.
    */
   async resume(actor: PlatformActor, tenantId: string, meta: RequestMeta): Promise<void> {
     await this.db.$transaction(async (tx) => {

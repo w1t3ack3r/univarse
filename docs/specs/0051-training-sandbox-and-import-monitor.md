@@ -185,7 +185,7 @@ What the code settled, beside Q2 to Q11 and Q16 to Q19. **B1 to B18 wait for the
 | B3 | **Its name is its institution's, with "(Training)".** The next one's address is `-training2`, then `-training3`; an address is never used again. | Lists, emails and the certificate then say what it is. |
 | B4 | **The console's actions on an institution refuse a sandbox:** suspending it, its departure, going live, its agreement, its record. | It follows its institution (Q17). One changed on its own would drift from it. |
 | B5 | **Suspending the institution suspends its active sandbox too, with the same reason.** One still being built stops at its next step, and can be resumed once the institution is back. | Q17, for every state a sandbox can be in. |
-| B6 | **A sandbox whose sessions are still being ended doesn't hold up its institution's return.** It stays suspended, and is resumed by itself a moment later. | The real institution comes first. |
+| B6 | **A sandbox whose sessions are still being ended doesn't hold up its institution's return.** It stays suspended until somebody resumes it, which they can a moment later; nothing resumes it automatically. | The real institution comes first. |
 | B7 | **While the institution is leaving (offboarding), its sandbox stays open,** and closes in the same moment as the archive. No new one can be made then. | Its people still work there until the archive. |
 | B8 | **Closing names the sandbox being closed,** and a sandbox still being built may be closed too. | A page left open can't close the next one by mistake. |
 | B9 | **One that closes before it has a key is given one.** | A purge starts by destroying a key. Without one, the sandbox could never be purged, and nor could its institution. |
